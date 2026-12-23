@@ -6,6 +6,7 @@ folders, pins and tracking choices, so each test writes the old form literally.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import tempfile
@@ -37,8 +38,8 @@ class OldDataCase(unittest.TestCase):
         self.home = self.root / "home"
         self.home.mkdir()
         self.data = self.root / "data"
-        saved = {key: os.environ.get(key) for key in ("HOME", "SKILLS_MANAGER_DATA")}
-        os.environ.update(HOME=str(self.home), SKILLS_MANAGER_DATA=str(self.data))
+        saved = {key: os.environ.get(key) for key in ("HOME", "SNECK_DATA")}
+        os.environ.update(HOME=str(self.home), SNECK_DATA=str(self.data))
         cwd = os.getcwd()
         os.chdir(self.home)
 

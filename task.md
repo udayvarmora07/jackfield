@@ -1,5 +1,13 @@
 # Task Checklist — Sneck
 
+- [/] Sneck is the only name (2026-12-23), owner request; see the progress log
+  - [x] Documents and design records: earlier names removed or replaced, dead
+        records deleted
+  - [x] Code, tests, tools and installers, then the full test ladder on the
+        combined tree
+  - [x] GitHub repository renamed to `sneck`; claude.ai pages renamed
+  - [ ] Rename the laptop folder `~/jackfield` to `~/sneck`
+
 - [/] Faster large libraries (2026-12-23); numbers in the progress log
   - [x] Needs attention, health report, switching a skill, counts and tokens
   - [x] Shared skills Claude Code cannot see are listed again
@@ -28,8 +36,8 @@
   - [x] Skills come back when another program changed the settings file
   - [x] Release name settled as `sneck` (2026-12-22); package, folder, web
         page code, installers, links and current docs renamed
-  - [ ] Committed locally, not pushed or published; the GitHub repository
-        rename and the PyPI publishers are the owner's steps
+  - [ ] Committed locally, not pushed or published; the PyPI publishers are
+        the owner's step (the GitHub repository is renamed)
   - [ ] Before release: remove the README's "from the next release" marks
 
 - [/] Automatic skill selection (2026-12-17): see the research in
@@ -149,38 +157,38 @@
   `cursor` and `gemini` are unchanged. On `main`.
 - [x] Antigravity shows its official icon like the other agents (2026-12-13, when the agents branch was
   combined with the design branch).
-- [/] Name and logo (2026-12-12): the maintainer chose **Sneck** and rejected the first Sneck logo (block S) and its colours. Of three fresh directions the maintainer picked **1, the door**. Three versions are on the canvas (1A the n is the face, 1B the door in the doorway, 1C the door that opens), files in `branding/rung/marks/sneck-doors/`, drawings in `branding/rung/fresh/door3.py`. The maintainer picked **1A**. After an AI-slop audit, three colours taken from real British doors are on the canvas (cottage blue `#7BA7C9`, duck egg `#99C2C5`, mews pink `#FFBFED`; `branding/rung/fresh/boards_colour.py`), shown in captures of the real app with made-up skills; proposed app tokens are in `branding/rung/fresh/ui_tokens.py`, and cottage blue is recommended. The maintainer picked **cottage blue**. The logo kit is built in `branding/sneck/` (`build.py`, `check.py`, `kit/GUIDELINES.md`). The code rename is on `main` (2026-12-13); see the progress log.
-- [/] Sneck rename (2026-12-13): code, installers, docs, logo and cottage-blue tokens are on `main`. Waiting on the owner: a legal trademark check, the PyPI and npm names, whether and when to rename the package and the GitHub repository, and a phone check.
-- [x] Sneck rename follow-ups (2026-12-13): README screenshots retaken from the renamed app; `favicon.ico` and `apple-touch-icon.png` added and checked by the package checks; the last coloured side lines (`.ai-conflict`, `.ai-conflicts blockquote`, `.ai-warn`, `.note`) replaced with plain tinted boxes.
+- [/] Name and logo (2026-12-12): the maintainer chose **Sneck** and rejected the first Sneck logo (block S) and its colours. Of three fresh directions the maintainer picked **1, the door**. Three versions are on the canvas (1A the n is the face, 1B the door in the doorway, 1C the door that opens), The maintainer picked **1A**. After an AI-slop audit, three colours taken from real British doors are on the canvas (cottage blue `#7BA7C9`, duck egg `#99C2C5`, mews pink `#FFBFED`), shown in captures of the real app with made-up skills; cottage blue is recommended. The maintainer picked **cottage blue**. The logo kit is built in `branding/sneck/` (`build.py`, `check.py`, `kit/GUIDELINES.md`). The code rename is on `main` (2026-12-13); see the progress log.
+- [/] Sneck in the product (2026-12-13): code, installers, docs, logo and cottage-blue tokens are on `main`. Waiting on the owner: a legal trademark check and a phone check.
+- [x] Sneck follow-ups (2026-12-13): README screenshots retaken from the app; `favicon.ico` and `apple-touch-icon.png` added and checked by the package checks; the last coloured side lines (`.ai-conflict`, `.ai-conflicts blockquote`, `.ai-warn`, `.note`) replaced with plain tinted boxes.
 - [x] Review and merge the setup pack's Tier-0 CI drafts (2026-12-11):
-  [#26](https://github.com/udayvarmora07/jackfield/pull/26) security-fast
+  [#26](https://github.com/udayvarmora07/sneck/pull/26) security-fast
   job and optional pre-commit hooks,
-  [#27](https://github.com/udayvarmora07/jackfield/pull/27) coverage gate at
-  88%, [#28](https://github.com/udayvarmora07/jackfield/pull/28) job timeouts,
+  [#27](https://github.com/udayvarmora07/sneck/pull/27) coverage gate at
+  88%, [#28](https://github.com/udayvarmora07/sneck/pull/28) job timeouts,
   Dependabot pip and npm, and the PR template. They merge in any order.
 - [x] Review and merge the setup pack's Tier 1 pull requests (2026-12-11,
   started on the maintainer's request; all six merged 2026-12-12):
-  [#33](https://github.com/udayvarmora07/jackfield/pull/33) CodeQL and OpenSSF
-  Scorecard, [#34](https://github.com/udayvarmora07/jackfield/pull/34)
+  [#33](https://github.com/udayvarmora07/sneck/pull/33) CodeQL and OpenSSF
+  Scorecard, [#34](https://github.com/udayvarmora07/sneck/pull/34)
   CycloneDX SBOM attested and attached in releases,
-  [#35](https://github.com/udayvarmora07/jackfield/pull/35) axe-core on every
+  [#35](https://github.com/udayvarmora07/sneck/pull/35) axe-core on every
   page in the browser suite plus the label-in-name fixes,
-  [#36](https://github.com/udayvarmora07/jackfield/pull/36) Hypothesis property
+  [#36](https://github.com/udayvarmora07/sneck/pull/36) Hypothesis property
   tests (PR and nightly) and pip-audit of every lock,
-  [#37](https://github.com/udayvarmora07/jackfield/pull/37) a frozen golden set
+  [#37](https://github.com/udayvarmora07/sneck/pull/37) a frozen golden set
   of 16 past fixes with a held-out split,
-  [#38](https://github.com/udayvarmora07/jackfield/pull/38) weekly mutmut on
-  four modules. Item 12's new-project golden gate does not apply: Jackfield
+  [#38](https://github.com/udayvarmora07/sneck/pull/38) weekly mutmut on
+  four modules. Item 12's new-project golden gate does not apply: Sneck
   does not generate projects; its held-out split is in #37.
 - [x] First pass on surviving mutants, all four modules (2026-12-12):
-  `path_safety` [#42](https://github.com/udayvarmora07/jackfield/pull/42),
-  `web_security` [#43](https://github.com/udayvarmora07/jackfield/pull/43),
-  `scopes` [#46](https://github.com/udayvarmora07/jackfield/pull/46) and
-  `store` [#47](https://github.com/udayvarmora07/jackfield/pull/47) add
+  `path_safety` [#42](https://github.com/udayvarmora07/sneck/pull/42),
+  `web_security` [#43](https://github.com/udayvarmora07/sneck/pull/43),
+  `scopes` [#46](https://github.com/udayvarmora07/sneck/pull/46) and
+  `store` [#47](https://github.com/udayvarmora07/sneck/pull/47) add
   tests that kill the survivors with behavioural effect (a symlink escape
   through a multi-part name, a world-writable ancestor, a link read becoming
   editable, a symlinked recovery origin, enable leaving the index flag set,
-  a failed create leaving a row). [#45](https://github.com/udayvarmora07/jackfield/pull/45)
+  a failed create leaving a row). [#45](https://github.com/udayvarmora07/sneck/pull/45)
   let the `scopes` and `store` jobs start at all.
 - [x] Second pass on surviving mutants (2026-12-17), from the 2026-12-13 run:
   tests for the reviewed-import guard, snapshot-restore rollback, the leftover
@@ -204,13 +212,13 @@
 - [x] Fix the weekly Firefox run, the release SBOM and multi-target sync
   (2026-12-17); see the progress log.
 - [x] Move the browser suite to Playwright 1.66.0 (2026-12-17). The Firefox crash
-  that held back 1.65.2 ([#32](https://github.com/udayvarmora07/jackfield/pull/32)) is gone.
+  that held back 1.65.2 ([#32](https://github.com/udayvarmora07/sneck/pull/32)) is gone.
 - [x] Start the pack's Tier 2 items (2026-12-12, on the maintainer's
-  request): [#39](https://github.com/udayvarmora07/jackfield/pull/39)
+  request): [#39](https://github.com/udayvarmora07/sneck/pull/39)
   gradual mypy with a per-file ratchet (253 errors in 60 of 122 files at
-  the start), [#40](https://github.com/udayvarmora07/jackfield/pull/40) a
+  the start), [#40](https://github.com/udayvarmora07/sneck/pull/40) a
   list-request perf gate against the pull request's base with an A/A
-  control, [#41](https://github.com/udayvarmora07/jackfield/pull/41) the
+  control, [#41](https://github.com/udayvarmora07/sneck/pull/41) the
   browser suite in Firefox weekly and on e2e tooling changes (192/192
   locally). ZAP stays out of scope while the server binds loopback only.
 - [ ] Maintainer decision: adopt `ruff format --check` or not. It would
@@ -223,10 +231,9 @@
   under the locked constraints before work starts. See
   @docs/06-progress-log.md (2026-12-11 adoption map).
 - [x] Add a "Common rationalizations" table to the shipped
-  `jackfield-management` skill (2026-12-11).
+  `sneck-management` skill (2026-12-11).
 - [x] Add the `/gate-fast`, `/verify`, `/ship-check` and `/office-hours`
-  commands, and point `PLAN.md` and `TODO.md` at this file as the only live
-  queue (2026-12-11).
+  commands, and make this file the only live queue (2026-12-11).
 - [x] Restore a trashed skill in the CLI's selected agent scope for both restore
   commands. Preserve any same-named Library copy.
 - [x] Roll back a failed Library enable or disable. Stage Add from folder and
@@ -244,7 +251,7 @@
 
 - [x] Sync reports inaccessible home and project agent folders (2026-12-11).
   Reviewed after the final compatibility fixes and verified in
-  [CI](https://github.com/udayvarmora07/jackfield/actions/runs/48721768403).
+  [CI](https://github.com/udayvarmora07/sneck/actions/runs/48721768403).
 - [x] Skill copies compares two selected copies of one skill (2026-12-10).
 - [x] Quality findings for a long skill and a weak description offer their AI step (2026-12-10).
 - [x] A removed or renamed skill file puts its saved test result out of date (2026-12-10).
@@ -281,9 +288,8 @@
 
 **AI manifest**: Live work and the remaining gated/deferred queue. `[ ]` means
 pending, `[/]` in progress, `[x]` completed. Historical milestones, including
-older duplicates of this queue, are archived at
-@docs/archive/task-history-through-2026-11-17.md. Archive checkboxes are dated
-records, not additional live work.
+older duplicates of this queue, are kept in git
+history.
 
 ## Business model (2026-12-07)
 
@@ -317,18 +323,17 @@ records, not additional live work.
 - [x] Put the build and UX review records alongside the redesign plan,
   update their Markdown and HTML links, and document the handoff's tracked
   status. See @docs/redesign-build/README.md.
-- [x] Restore the original loop-engineering findings in `docs/archive/` and
-  index them in @docs/archive/README.md.
+- [x] Restore the original loop-engineering findings and index them.
 - [x] Audit tracked duplicates and remove the three verified local cache
   directories. Record the retention decisions in @docs/06-progress-log.md.
-- [x] Run hosted Windows and macOS checks on the integration candidate: all four cross-platform jobs passed on `bf24162` ([CI run](https://github.com/udayvarmora07/jackfield/actions/runs/47658784021)).
+- [x] Run hosted Windows and macOS checks on the integration candidate: all four cross-platform jobs passed on `bf24162` ([CI run](https://github.com/udayvarmora07/sneck/actions/runs/47658784021)).
 - [x] Retain the tracked handoff, design evidence and branding working files:
   the maintainer delegated the decision on 2026-12-06 and the audit found no
   sufficient reason to delete these project records.
 
 ## Wildcard search backtracking (2026-12-03)
 
-- [x] Make wildcard matching linear in text length (`skillsmgr/search.py`),
+- [x] Make wildcard matching linear in text length (`sneck/search.py`),
   with a time-bound regression test. Record:
   `docs/06-progress-log.md` → 2026-12-03.
 
@@ -378,7 +383,7 @@ records, not additional live work.
   `latest` block in the existing `POST /api/validate` eval answer, with an
   out-of-date flag. Record: `ui-progress.md` → Data sources for Round 9.
 - [x] Clickable wireframe of the whole design (2026-11-30):
-  `designs/wireframe/jackfield-wireframe.html`, published at
+  `designs/wireframe/sneck-wireframe.html`, published at
   https://claude.ai/artifact/JSG6pgecRf7i2NmJvLzH2z. Every page, dialog
   and AI step, with notes per screen, an AI on/off switch, phone width and
   six guided demo tours. Record: `ui-progress.md` → Wireframe.
@@ -420,14 +425,14 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 - [ ] Maintainer review of S9. Confirm any future change to the approved page
   widths during design acceptance.
 - [x] Q12 closed (2026-12-11): the centred confirmation matches board TA-05, and Skill copies now offers Undo.
-- [ ] Remaining open questions Q6, Q9 and Q11 in
+- [ ] Remaining open questions Q6 and Q11 in
   @docs/redesign-build/09-open-questions-and-risks.md. The maintainer
   deferred Q7, the public design-system artifact rename, on 2026-12-11.
   Q9 source preparation verified the tracked v58 boards, briefs and Phase 0
   design-system imports. A separate private preview mounted all 50 v58
   boards using the archived canvas runtime and bundled fonts. Some
   interactions still need verification with the runtime from the approved
-  export. The full v13 export and final handoff remain open.
+  export. Q9 closed on 2026-12-23 when the old handoff package was removed.
 - [x] Phase 0 implementation and local checks · Foundations: tokens pipeline, `system.css`, fonts + OFL, logo,
   agent marks, rewritten token gate, `var()` reference test, `DESIGN.md`; the
   whole app changes look in one commit.
@@ -467,7 +472,7 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 - [x] Expand @AGENTS.md guidance on research, reasoning from several
   perspectives and using local and open-source tools.
 - [x] Phase 7 · Remove the old UI code and aliases; rewrite web UI docs.
-  All 17 [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46288249862)
+  All 17 [GitHub CI jobs](https://github.com/udayvarmora07/sneck/actions/runs/46288249862)
   passed on `140e988`.
   The end-to-end runner can collect CSS rule usage and computed styles. The
   canonical-token pass removes 52 aliases, and the CSS gate rejects their return.
@@ -540,41 +545,21 @@ Spec: @docs/61-redesign-build-spec-2026-11-27.md (detail in
 - [x] Make computed-style runs reproducible across fresh browser fixtures.
   Two Chromium runs passed all 146 scenarios and matched all 872 snapshots.
 
-## Jackfield name and brand mark (2026-11-26)
+## Name, brand mark and distribution (2026-11-26)
 
-- [x] Naming research and scoring; owner shortlist; Jackfield recommended.
-- [x] Logo kit for the chosen mark (B7 Quiet soft J) in `branding/jackfield/kit/`.
-- [x] New mark wired into `skillsmgr/webui/logo.svg` (favicon, README) and the
-  header mark in `index.html` / `styles.css`.
-- [x] Rename user-facing names to Jackfield: `jackfield` CLI (alias
-  `skills-mgr`), web UI, docs, management skill, `JACKFIELD_*` variables with
-  legacy fallback, new installs in `~/.local/share/jackfield` (an existing
-  `skills-manager` library used in place).
-- [x] GitHub repository renamed to `udayvarmora07/jackfield` (old URLs redirect);
-  checkout moved to `~/jackfield` with `~/skills-manager` left as a symlink and
-  all worktrees repaired (2026-11-27).
-- [ ] At the next release: publish as `sneck` on PyPI (superseded the
-  `jackfield` plan of 2026-11-30 on 2026-12-22). The installers, verifiers and
-  upgrade check already handle the old and new distribution names; the owner
-  adds the trusted publishers, and a final `skill-control-plane` release that
-  only depends on `sneck` follows. See `branding/sneck/RELEASE-STEPS.md`.
-  The Linux rehearsal with the published 1.0.2 wheel and private 1.1.0
-  replacement and pointer wheels confirmed that ordinary upgrades through
-  pip and pipx can leave broken commands behind a successful exit. An
-  unpinned `uv tool upgrade` removed the old tool and returned an error.
-  Installing Jackfield after explicitly uninstalling the old distribution
-  worked in the tested environments. Decide how existing users will migrate
-  before publishing the pointer. [Rehearsal results](docs/06-progress-log.md#2026-11-30--real-wheel-distribution-rename-rehearsal)
+- [x] GitHub repository and local checkout moved to the current name, with all
+  worktrees repaired.
+- [ ] At the next release: publish as `sneck` on PyPI. The owner adds the trusted
+  publishers, and a last release of the 1.0.2 package that only depends on
+  `sneck` follows. See `branding/sneck/RELEASE-STEPS.md`. A Linux rehearsal with
+  the published 1.0.2 wheel confirmed that an ordinary upgrade through a pointer
+  package can leave broken commands behind a successful exit, while uninstalling
+  first and then installing worked. Decide how existing users will migrate before
+  publishing that release. [Rehearsal results](docs/06-progress-log.md#2026-11-30--distribution-replacement-rehearsal-and-phase-8-keyboard-sample)
 - [x] Seven-day session audit, cleanup of merged worktrees/branches (tips kept
   in `refs/wip/branches/*`) and suite isolation from the checkout's own
   project skills (2026-11-27; see the progress log).
-- [x] Brand working files in `branding/jackfield/` and `project-status.md`
-  committed (2026-11-27). The later Phase 5 commit `3c67c42` added `handoff/`
-  following the maintainer's 2026-11-28 push request. Its refresh remains Q9.
-- [x] Preliminary trademark (USPTO/EUIPO) and domain check for "Jackfield".
-  [Release brand check](branding/jackfield/release-brand-check.md) records
-  **IP JACKFIELD** in software-related classes in both registers. A legal
-  assessment of the name remains a release decision.
+- [ ] A legal assessment of the name remains a release decision.
 
 ## Agent tracking (2026-11-26)
 
@@ -582,7 +567,7 @@ Approved design: `design-brief.md` / `ux-brief.md` "Feature: Agent tracking"
 (flows T1–T9, screens S14–S19, signed-off backend contract), canvas rows
 `ATA-01`…`ATA-09` / `ATD-01`…`ATD-09` (version 52).
 
-- [x] Backend per the contract: `skillsmgr/tracking.py` owns
+- [x] Backend per the contract: `sneck/tracking.py` owns
   `<data>/tracking.json` (atomic, 0600, revision-checked, broken file copied
   aside); `GET`/`PUT /api/tracking` (409 when stale) and
   `POST /api/tracking/check-folder`. Web-only scope overlay
@@ -723,18 +708,15 @@ Approved design: `design-brief.md` / `ux-brief.md` "Feature: Agent tracking"
   clarify backup modes, and cover tool search and shortcut focus in browser tests.
 - [x] Complete the deeper product and gallery reference study with rationale,
   live walkthroughs, current v2 measurements and proposed usability tasks.
-  See @docs/55-v2-ui-reference-study-2026-11-21.md.
 - [x] Build and verify an editable reference board in a tool that opens local
   files without account authentication.
 - [x] Reopen the reference selection after feedback. Screen new live products
   and reference libraries, walk through shortlisted tasks, verify frontend
   source on GitHub, and deliver a revised editable board.
-  See @docs/56-v2-reference-selection-loop-2026-11-21.md.
 - [x] Inspect anonymous Mobbin collections and free resources, test two
   open-source diff demos at phone widths, and update the shortlist for
   exact-copy comparison and recovery evidence. Verify the editable Draw.io
   board opens without an account.
-  See @docs/57-v2-mobbin-and-comparison-references-2026-11-21.md.
 - [x] Apply the reference research to v2. Carry a name search into Sync map,
   compare exact document copies at desktop and phone widths, and review the
   saved folder before restoring an agent trash entry. See @docs/08-web-ui.md.
@@ -817,7 +799,7 @@ Approved design: `design-brief.md` / `ux-brief.md` "Feature: Agent tracking"
   Both runners installed the exact wheel and source distribution, upgraded
   from 1.0.2, restored its full backup, and reopened the original library
   after reinstalling 1.0.2.
-  [Hosted rehearsal](https://github.com/udayvarmora07/skills-manager/actions/runs/44903486924)
+  [Hosted rehearsal](https://github.com/udayvarmora07/sneck/actions/runs/44903486924)
 - [x] Resume budgeted JSONL refreshes across an unfinished append and retain
   partial coverage when a record was skipped.
 - [x] Count the complete records that fit each bounded JSONL refresh. Keep
@@ -1001,12 +983,12 @@ done.
 - [x] Scope label "Opencode" corrected to the project's own "OpenCode".
 - [x] Missing marks filled: Command Code's official ⌘ symbol and the Agent Skills
   hexagon (both from the Apache-2.0 agentskills/agentskills repo), and the
-  Skills Manager mark for "Your library"; README shows the agent row.
+  Sneck mark for "Your library"; README shows the agent row.
 - [x] v2: keyboard-shortcut help ("?") is reachable at tablet widths (601–900 px).
 - [x] CLI: typo hints for commands (all supported Pythons) and library skill names.
 - [x] Security review (subagent, each finding reproduced, then fixed):
   environment API keys follow only the provider's default endpoint (operator
-  opt-in `SKILLS_MANAGER_AI_ENV_KEY_ENDPOINT`); `untrusted_block` labels and
+  opt-in `SNECK_AI_ENV_KEY_ENDPOINT`); `untrusted_block` labels and
   case-variant tags cannot end the data region; source manifests and tree
   hashes are size-bounded and skip FIFOs; `validate --path` output sanitized;
   `git_fetch` pins `--upload-pack` and the pager.
@@ -1178,11 +1160,11 @@ remain historical.
 
 ## V2 feature parity and default interface (2026-11-06)
 
-- [x] Audit classic and v2; create the [source-backed design and inventory](docs/superpowers/specs/2026-11-06-v2-feature-parity-design.md).
+- [x] Audit classic and v2; create the source-backed design and inventory.
 - [x] Use UI/UX Craft, Design Taste Frontend, Better Accessibility and Frontend
   UI Engineering; inspect three archived Inspo captures. Preserve v2's existing
   warm-paper/serif design. Luna/Terra provided scoped implementation and review.
-- [x] Build the approved [demo-only mockups](https://github.com/udayvarmora07/skills-manager/blob/515f5be/prototype-v2-parity/README.md), then
+- [x] Build the approved [demo-only mockups](https://github.com/udayvarmora07/sneck/blob/515f5be/prototype-v2-parity/README.md), then
   follow the user's expanded instruction to integrate production workflows.
 - [x] Integrate Install, Profiles, Templates, Quality, Workspaces, Settings,
   source updates/snapshots, scoped history, full-archive modes, exact-instance
@@ -1199,7 +1181,7 @@ remain historical.
 - [x] Finish the final current-tree ladder: 1,386 unittest cases on Python 3.12,
   34 v2 browser scenarios, 38 classic scenarios / 318 assertions, both smokes,
   viewport harness, static/security/design/docs gates and pinned packaging.
-  Evidence is in the [implementation plan](docs/superpowers/plans/2026-11-06-v2-feature-parity.md).
+  Evidence is in the progress log.
 - [x] Design pass on the tool pages: Tools becomes a primary tab, duplicate
   header search removed, every tool page rebuilt on v2 components with worded
   status and humanized values; 34/34 v2 browser scenarios and 1,386 tests pass.
@@ -1217,13 +1199,12 @@ remain unclaimed. The work landed on `main` as `61355a2`.
 
 ## External skill scanner — SkillSpector (planned 2026-11-06)
 
-Plan: [external skill scanner](docs/superpowers/plans/2026-11-06-external-skill-scanner.md).
 The maintainer chose both phases, hook first.
 
 - [x] Decide D-A and D-B: show SkillSpector's score labelled as its own claim;
   accept OSV egress with a stated warning (maintainer, 2026-11-06). D-C
   (Quality integration) stays deferred.
-- [x] Phase A: `skillsmgr/external_scan.py`, wired into registry fetch and
+- [x] Phase A: `sneck/external_scan.py`, wired into registry fetch and
   source-update reviews; `--external-scan`/`--external-scan-llm`, REST
   `external_scan`, v2 Settings + review panels. LLM mode is bring-your-own-key
   from the server/CLI environment only. 19 tests incl. an optional real-tool

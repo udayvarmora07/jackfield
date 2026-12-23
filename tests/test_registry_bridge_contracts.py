@@ -5,6 +5,7 @@ Hermetic and stdlib-only: no test performs a network request.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import ast
 import contextlib
 import io
@@ -245,14 +246,14 @@ class InstallPreviewCliTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        self._old_data = os.environ.get("SKILLS_MANAGER_DATA")
-        os.environ["SKILLS_MANAGER_DATA"] = self._tmp.name
+        self._old_data = os.environ.get("SNECK_DATA")
+        os.environ["SNECK_DATA"] = self._tmp.name
 
     def tearDown(self):
         if self._old_data is None:
-            os.environ.pop("SKILLS_MANAGER_DATA", None)
+            os.environ.pop("SNECK_DATA", None)
         else:
-            os.environ["SKILLS_MANAGER_DATA"] = self._old_data
+            os.environ["SNECK_DATA"] = self._old_data
 
     def invoke(self, argv):
         out, err = io.StringIO(), io.StringIO()
@@ -344,8 +345,8 @@ class InstallPreviewRestTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        self._old_data = os.environ.get("SKILLS_MANAGER_DATA")
-        os.environ["SKILLS_MANAGER_DATA"] = self._tmp.name
+        self._old_data = os.environ.get("SNECK_DATA")
+        os.environ["SNECK_DATA"] = self._tmp.name
         from sneck.store import Store
         from sneck.webapp import WebAppServer
 
@@ -359,9 +360,9 @@ class InstallPreviewRestTests(unittest.TestCase):
 
     def _restore_env(self):
         if self._old_data is None:
-            os.environ.pop("SKILLS_MANAGER_DATA", None)
+            os.environ.pop("SNECK_DATA", None)
         else:
-            os.environ["SKILLS_MANAGER_DATA"] = self._old_data
+            os.environ["SNECK_DATA"] = self._old_data
 
     def _stop_server(self):
         self.server.shutdown()

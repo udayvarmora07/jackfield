@@ -3,6 +3,7 @@
 The script is cut from between the doc's markers, so a doc edit that breaks it
 breaks this test, and the exit codes the doc states are measured here.
 """
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import re
 import shutil
@@ -50,8 +51,7 @@ class SkillCiRecipeTests(unittest.TestCase):
 
     def _env(self, mgr: str) -> dict:
         env = dict(os.environ)
-        env.pop("SKILLS_MANAGER_DATA", None)
-        env.update({"TMPDIR": str(self.base), "SKILLS_MGR": mgr,
+        env.update({"TMPDIR": str(self.base), "SNECK_CMD": mgr,
                     "PYTHONPATH": str(ROOT), "PYTHONDONTWRITEBYTECODE": "1"})
         return env
 

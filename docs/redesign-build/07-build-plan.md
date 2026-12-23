@@ -37,11 +37,11 @@ tests. Screen detail: @docs/redesign-build/05-screens.md. Tests:
 | # | Task | Files | Size |
 |---|---|---|---|
 | 0.1 | Re-check the 2026-11-24 High findings that are **not** UI-only on current `main` (History "No recorded changes" after a save; "Turned off 0" count; Contradiction check missing tabs vs spaces; AI "Connected" beside a refused connection). Fix the backend/model ones now; list the UI-only ones against the screen that fixes them | as found | M |
-| 0.2 | Copy DS v13 `tokens.json` → `design/tokens.json` (name "Sneck"); write `tools/gen_tokens.py`; generate `skillsmgr/webui/tokens.css` | new | S |
-| 0.3 | Copy `bundle.css` → `skillsmgr/webui/system.css`; verify every agent-mark data URI and the `--ink-2, var(--ink2)` fallback; add `layout.css` skeleton | new | S |
+| 0.2 | Copy DS v13 `tokens.json` → `design/tokens.json` (name "Sneck"); write `tools/gen_tokens.py`; generate `sneck/webui/tokens.css` | new | S |
+| 0.3 | Copy `bundle.css` → `sneck/webui/system.css`; verify every agent-mark data URI and the `--ink-2, var(--ink2)` fallback; add `layout.css` skeleton | new | S |
 | 0.4 | Alias every old custom property to its new token (`/* alias: remove in phase 7 */`) so all current screens switch palette at once; remove green (`ok`) as a meaning | `styles.css`, `tools.css` | M |
 | 0.5 | Fonts: OFL licence file, Mono latin-ext `@font-face`, `unicode-range` everywhere | `tokens.css` (generated faces), `static/fonts/` | S |
-| 0.6 | Logo: lockup in the header from `branding/jackfield/kit/svg/` (light + dark inline), favicon check | `index.html` | S |
+| 0.6 | Logo: lockup in the header from the brand kit (light + dark inline), favicon check | `index.html` | S |
 | 0.7 | Agent marks from `system.css`; one scope-id → `data-a` table in `model.js`; retire `AGENT_ICONS` | `model.js`, `app.js` | S |
 | 0.8 | Gates: rewrite `check_design_tokens.py` to read `design/tokens.json` + `tokens.css`; add `tests/test_css_token_references.py` (every `var()` resolves; no stray hex); extend `check_package_data.py` for new files and the licence; update `pyproject.toml` only if a glob is needed (it should not be: files are flat) | gates, tests | M |
 | 0.9 | Rewrite `DESIGN.md` as a short guide from v13 (voice, status vocabulary, rules, where values live) with **no colour values** (Q3); update `docs/08-web-ui.md` "Design system" section | docs | S |

@@ -3,7 +3,7 @@
 **Version 1.1.0**
 
 **AI manifest**: Dated competitive analysis and product/business strategy for
-Skills Manager. It compares the current repository with
+Sneck. It compares the current repository with
 `xingkongliang/skills-manager` at a recorded revision, separates evidence from
 recommendations and hypotheses, and defines positioning, target customers,
 packaging, monetization, go-to-market, metrics, risks, and decision gates. Read
@@ -29,7 +29,7 @@ bind. Those changes retain the approval boundaries in `AGENTS.md`.
 
 **[SPEC]**
 
-Skills Manager should not compete as another broad desktop skill installer. Its
+Sneck should not compete as another broad desktop skill installer. Its
 strongest position is:
 
 > **The local-first control plane that tells developers and teams which AI-agent
@@ -113,7 +113,7 @@ willingness to pay.
 | Dimension | `xingkongliang/skills-manager` | This project |
 |---|---|---|
 | Product shape | Cross-platform Tauri desktop application plus standalone CLI | Python CLI plus local loopback web UI |
-| Public version observed | `1.40.0` (2026-09-20 refresh; `1.39.0` remains the 2026-09-15 historical observation) | Published distribution `skill-control-plane` `1.0.1` |
+| Public version observed | `1.40.0` (2026-09-20 refresh; `1.39.0` remains the 2026-09-15 historical observation) | Published distribution `1.0.1` |
 | License | MIT | MIT |
 | Repository signal | 4,864 stars, 416 forks, 195 issues, 22 pull requests (2026-09-20; volatile, not quality) | 0 stars, 0 forks, 1 open issue in the public repository snapshot |
 | Runtime stack | React 19, TypeScript, Vite, Tailwind, Tauri 2, Rust, SQLite | Python standard library backend/CLI, vendored Vue 3, SQLite rebuildable index, no frontend build step |
@@ -243,7 +243,7 @@ seams unless a separately approved architecture decision says otherwise.
 
 ### Category
 
-Use **AI Agent Skill Control Plane** as the category. “Skills manager” remains a
+Present the category as local control of AI agent skills. “Skill manager” remains a
 useful descriptive/search term, but by itself it positions the product beside a
 larger desktop organizer where breadth and packaging dominate comparison.
 
@@ -440,7 +440,7 @@ it does not come from hiding a local Boolean entitlement in open source.
   an existing directory into a logical library.
 - Publish CI recipes for validation and advisory eval evidence.
 - Create migration guides from manual dotfile copies and other skill managers.
-- Use the `skills-mgr` CLI and a management skill as developer-native adoption
+- Use the `sneck` CLI and a management skill as developer-native adoption
   channels once their exact security contract is approved.
 
 ### Design-partner motion

@@ -1,4 +1,5 @@
 """Synthetic native settings observations; no host settings are touched."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import tempfile
 import unittest

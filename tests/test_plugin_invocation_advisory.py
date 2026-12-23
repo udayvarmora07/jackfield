@@ -1,4 +1,5 @@
 """Observed plugin intent must not become a native invocation verdict."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 from pathlib import Path
 import tempfile
 import unittest

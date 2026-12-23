@@ -64,5 +64,5 @@ details>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:p
 .offmk{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--mark-faint);box-sizing:border-box;flex:none}
 .sm-undo__x{width:32px;padding:0!important;border:0!important}
 
-/* Jackfield lockup (2026-11-27, design system v13). */
-.jf-logo{display:block;flex:none}.jf-logo .jf-d{display:none}.theme-dark .jf-logo .jf-l,.sm-root.dark .jf-logo .jf-l,.dark .jf-logo .jf-l{display:none}.theme-dark .jf-logo .jf-d,.sm-root.dark .jf-logo .jf-d,.dark .jf-logo .jf-d{display:inline}
+/* Sneck word (design system v13). */
+.sk-logo{display:block;flex:none;width:115px;height:30px;color:var(--ink)}

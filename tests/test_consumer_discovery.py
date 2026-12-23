@@ -1,4 +1,5 @@
 """Discovery rows describe observed folder matches, never native activation."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import unittest
 import shutil
 

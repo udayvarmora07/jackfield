@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import tempfile
 import unittest
@@ -22,7 +23,7 @@ class RiskCoverageTests(unittest.TestCase):
         self.home = self.root / "home"
         self.home.mkdir(mode=0o700)
         patch = mock.patch.dict(os.environ, {"HOME": str(self.home), "USERPROFILE": str(self.home),
-                                             "JACKFIELD_DATA": str(self.root / "data")})
+                                             "SNECK_DATA": str(self.root / "data")})
         patch.start()
         self.addCleanup(patch.stop)
         self.addCleanup(context.set_active_store, None)

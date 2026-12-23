@@ -60,7 +60,7 @@ gate, not a claim that the remote skill is safe.
   Redirects, credentials, custom ports, non-JSON responses, oversized bodies,
   and non-2xx responses fail closed with a clean `RegistryError`/`StoreError`.
 - The token is read from the explicit client token, then
-  `SKILLS_MANAGER_REGISTRY_TOKEN`, then `VERCEL_OIDC_TOKEN`. It is sent only as
+  `SNECK_REGISTRY_TOKEN`, then `VERCEL_OIDC_TOKEN`. It is sent only as
   `Authorization: Bearer …`; it is never written to output, cache, or
   provenance. The cache key uses a one-way token scope so authenticated and
   anonymous responses cannot collide without persisting the credential.
@@ -86,7 +86,7 @@ Validated files are written to a private temporary tree, with owner-only file
 permissions. The first transaction stores the bounded snapshot and inspection
 evidence in an owner-only review artifact; the second transaction revalidates
 and atomically commits through the existing `add()` API. Symlink ancestors,
-final symlink destinations, traversal, and a remote `.skillsmgr-provenance.json`
+final symlink destinations, traversal, and a remote `.sneck-provenance.json`
 are rejected. Review artifacts expire after 24 hours and the commit path makes
 them single-use; the commit path performs no network request and never reads a
 credential.
@@ -100,7 +100,7 @@ local framed snapshot hash.
 ### Provenance
 
 Every successful registry fetch writes a credential-free
-`.skillsmgr-provenance.json` sidecar inside the installed skill directory. It
+`.sneck-provenance.json` sidecar inside the installed skill directory. It
 records the registry id/source/slug, page and API URLs, remote and registry
 hashes, local framed snapshot hash, hash-verification state, fetch time, cache
 state, and a per-file SHA-256/byte manifest. Loader and Store records expose a

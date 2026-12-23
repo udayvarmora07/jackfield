@@ -24,8 +24,8 @@ from .tree_hash import (MAX_SOURCE_FILES, MAX_SOURCE_FILE_BYTES, MAX_SOURCE_TOTA
 MAX_BODY = 100_000
 #: ``source`` of a staged review.  An AI edit and an ablation (which stages
 #: its removal as a local edit) share the first, so both open in the hunk dialog.
-LOCAL_EDIT_SOURCE = 'skillsmgr-ai-edit'
-CONCISE_SOURCE = 'skillsmgr-ai-concise'
+LOCAL_EDIT_SOURCE = 'sneck-ai-edit'
+CONCISE_SOURCE = 'sneck-ai-concise'
 
 
 def guard_available() -> None:

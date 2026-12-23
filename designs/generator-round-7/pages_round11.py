@@ -10,7 +10,7 @@ Research behind the rules (see ui-progress.md, Round 11):
 - Carbon AI label and Shape of AI action plan: mark AI content, show the plan (what will be sent)
   before it runs, keep it short, let the person keep working. Microsoft HAX: efficient dismissal,
   say what the consequence is.
-Copy follows skillsmgr/webui/ai-center.js. Only tokens from base.css are used.
+Copy follows sneck/webui/ai-center.js. Only tokens from base.css are used.
 """
 from ctx_common import *
 from pages_round10 import FACTS, CHECK, STATES, BACKGROUND, agent_row
@@ -301,7 +301,7 @@ def install_review():
                panel('risk', 'Second opinion on a finding', 'Runs a command that can reach the network.', chk_r, res_r, close, send='Send and ask', busy='Reading the file…'))
     states = ['page', 'brief · check', 'brief · result', 'risk · check', 'risk · result', 'risk · error', 'AI off']
     return add(page(file='TA-51-Install-review-AI.dc.html', title='Install review · explain and second opinion', tool='install', h1='Review before installing',
-                    lede='The files, the checks Jackfield ran, and two optional AI steps. Nothing is installed until you press Install.', body=body,
+                    lede='The files, the checks Sneck ran, and two optional AI steps. Nothing is installed until you press Install.', body=body,
                     code=ctx_code(['brief', 'risk']), overlay=overlay, states=states, default='risk · result', height=1100))
 
 

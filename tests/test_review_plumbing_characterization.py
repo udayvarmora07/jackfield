@@ -14,6 +14,7 @@ review, and that writing a review touches nothing outside its own directory.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import re
@@ -56,7 +57,7 @@ class _IsolatedCase(unittest.TestCase):
         self.data.mkdir(mode=0o700)
         environment = mock.patch.dict(
             os.environ,
-            {"SKILLS_MANAGER_DATA": str(self.data), "HOME": str(self.base)},
+            {"SNECK_DATA": str(self.data), "HOME": str(self.base)},
         )
         environment.start()
         self.addCleanup(environment.stop)

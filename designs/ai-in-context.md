@@ -15,11 +15,11 @@ and the rules in `docs/39`. It uses only AI routes the app already has.
 - The Advanced page has an "AI assist" group of 14 tool pages: Connection,
   Ask, Draft, Shorten, Profile, Trigger test, Improve, Budget, Does it help,
   Earn its place, Contradictions, Overlap, Explain risk and Porting notes
-  (`skillsmgr/webui/model.js:581-620`).
+  (`sneck/webui/model.js:581-620`).
 - To use one, you leave the skill you're looking at, open Advanced, find the
   tool, and pick the skill again from a dropdown.
 - The skill page hides five AI actions under a collapsed "AI maintenance"
-  heading (`skillsmgr/webui/index.html:369-371`). Two of them are only links
+  heading (`sneck/webui/index.html:369-371`). Two of them are only links
   back to Advanced.
 - Most problems these tools solve are already reported elsewhere without AI:
   "Over the listing budget" on Quality, risk findings in reviews, near-duplicate
@@ -106,7 +106,7 @@ with the panel open).
 ## What this needs in code
 
 - **Mostly frontend.** The AI components already accept a chosen skill
-  (`target` in `skillsmgr/webui/ai-center.js`; `openSkillTool` in `app.js`).
+  (`target` in `sneck/webui/ai-center.js`; `openSkillTool` in `app.js`).
   The work is mounting them in the side panel on each page instead of on an
   Advanced route.
 - **No new routes, Store methods or CLI commands. No schema change.** Where

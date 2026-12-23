@@ -1,5 +1,6 @@
 """Helper behaviour and the public names the ``sneck.cli`` adapter keeps."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import json

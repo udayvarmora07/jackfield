@@ -6,6 +6,7 @@ recording API handler, plus static checks for registrations and copy.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import shutil
 import subprocess

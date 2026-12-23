@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import stat
 import tempfile
@@ -15,7 +16,7 @@ class TrustRootSelectionTests(unittest.TestCase):
     def setUp(self):
         self._old = {
             key: os.environ.get(key)
-            for key in ("HOME", "SKILLS_MANAGER_DATA", "XDG_DATA_HOME")
+            for key in ("HOME", "SNECK_DATA", "XDG_DATA_HOME")
         }
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
@@ -23,7 +24,7 @@ class TrustRootSelectionTests(unittest.TestCase):
         self.home = self.base / "home"
         self.home.mkdir()
         os.environ["HOME"] = str(self.home)
-        os.environ.pop("SKILLS_MANAGER_DATA", None)
+        os.environ.pop("SNECK_DATA", None)
         os.environ.pop("XDG_DATA_HOME", None)
         self.addCleanup(self._restore_env)
 
@@ -40,13 +41,13 @@ class TrustRootSelectionTests(unittest.TestCase):
         target.mkdir()
         target.chmod(0o700)
         selected.symlink_to(target, target_is_directory=True)
-        os.environ["SKILLS_MANAGER_DATA"] = str(selected)
+        os.environ["SNECK_DATA"] = str(selected)
         os.environ["XDG_DATA_HOME"] = str(self.base / "ignored-xdg")
 
         self.assertEqual(paths.data_dir(), target.resolve() / "sneck")
 
     def test_rejects_the_filesystem_root_as_an_environment_data_root(self):
-        os.environ["SKILLS_MANAGER_DATA"] = "/"
+        os.environ["SNECK_DATA"] = "/"
 
         with self.assertRaisesRegex(ValueError, "unsafe data root"):
             paths.data_dir()
@@ -55,7 +56,7 @@ class TrustRootSelectionTests(unittest.TestCase):
         selected = self.base / "xdg"
         selected.mkdir()
         selected.chmod(0o700)
-        os.environ["SKILLS_MANAGER_DATA"] = "  "
+        os.environ["SNECK_DATA"] = "  "
         os.environ["XDG_DATA_HOME"] = str(selected)
 
         self.assertEqual(paths.data_dir(), selected / "sneck")
@@ -63,17 +64,17 @@ class TrustRootSelectionTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "posix", "POSIX permission contract")
     def test_upgrades_a_legacy_group_writable_manager_root_in_place(self):
         """A data directory older than the ownership check must stay usable."""
-        manager = self.base / "skills-manager"
+        manager = self.base / "sneck"
         manager.mkdir(mode=0o700)
         skills = manager / "skills"
         skills.mkdir(mode=0o700)
         document = skills / "demo" / "SKILL.md"
         document.parent.mkdir()
         document.write_text("---\nname: demo\n---\n\nbody\n", encoding="utf-8")
-        (manager / "skills-manager.db").write_bytes(b"index")
+        (manager / "sneck.db").write_bytes(b"index")
         for path in (skills, manager):
             path.chmod(stat.S_IRWXU | stat.S_IWGRP | stat.S_IXGRP)
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.base)
+        os.environ["SNECK_DATA"] = str(self.base)
 
         resolved = paths.data_dir()
 
@@ -84,16 +85,16 @@ class TrustRootSelectionTests(unittest.TestCase):
         )
         # Tightening permissions must never cost the user their data.
         self.assertEqual(document.read_text(encoding="utf-8").count("name: demo"), 1)
-        self.assertTrue((resolved / "skills-manager.db").is_file())
+        self.assertTrue((resolved / "sneck.db").is_file())
 
     @unittest.skipUnless(os.name == "posix", "POSIX permission contract")
     def test_refuses_to_repair_a_directory_it_does_not_recognise(self):
         """The repair must only ever touch a directory that is recognisably ours."""
-        manager = self.base / "skills-manager"
+        manager = self.base / "sneck"
         manager.mkdir(mode=0o700)
         (manager / "someone-elses-file.txt").write_text("not ours", encoding="utf-8")
         manager.chmod(stat.S_IRWXU | stat.S_IWGRP | stat.S_IXGRP)
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.base)
+        os.environ["SNECK_DATA"] = str(self.base)
 
         with self.assertRaises(ValueError) as ctx:
             paths.data_dir()
@@ -120,7 +121,7 @@ class TrustRootSelectionTests(unittest.TestCase):
         selected = shared / "sneck-sec19-untrusted-root"
         if selected.exists():
             self.skipTest(f"test path already exists: {selected}")
-        os.environ["SKILLS_MANAGER_DATA"] = str(selected)
+        os.environ["SNECK_DATA"] = str(selected)
 
         with self.assertRaisesRegex(ValueError, "unsafe data root"):
             paths.data_dir()
@@ -139,7 +140,7 @@ class TrustRootSelectionTests(unittest.TestCase):
     def test_rejects_a_selected_file_as_a_root(self):
         selected = self.base / "not-a-directory"
         selected.write_text("not a directory", encoding="utf-8")
-        os.environ["SKILLS_MANAGER_DATA"] = str(selected)
+        os.environ["SNECK_DATA"] = str(selected)
 
         with self.assertRaisesRegex(ValueError, "data root.*directory"):
             paths.data_dir()
@@ -149,7 +150,7 @@ class TrustRootSelectionTests(unittest.TestCase):
         selected = self.base / "read-only"
         selected.mkdir()
         selected.chmod(stat.S_IRUSR | stat.S_IXUSR)
-        os.environ["SKILLS_MANAGER_DATA"] = str(selected)
+        os.environ["SNECK_DATA"] = str(selected)
 
         try:
             with self.assertRaisesRegex(ValueError, "unsafe data root"):
@@ -162,7 +163,7 @@ class TrustRootSelectionTests(unittest.TestCase):
         unsafe.mkdir()
         if os.name == "posix":
             unsafe.chmod(stat.S_IRWXU | stat.S_IWGRP)
-        os.environ["SKILLS_MANAGER_DATA"] = str(unsafe)
+        os.environ["SNECK_DATA"] = str(unsafe)
         os.environ["XDG_DATA_HOME"] = str(self.base / "safe-xdg")
 
         if os.name == "posix":
@@ -175,7 +176,7 @@ class TrustRootSelectionTests(unittest.TestCase):
         old_cwd = Path.cwd()
         os.chdir(self.base)
         self.addCleanup(os.chdir, old_cwd)
-        os.environ["SKILLS_MANAGER_DATA"] = "relative-data"
+        os.environ["SNECK_DATA"] = "relative-data"
 
         resolved = paths.data_dir()
 

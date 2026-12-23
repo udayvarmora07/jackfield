@@ -1,19 +1,19 @@
-# Skills Manager UI — UI progress
+# Sneck UI — UI progress
 
 Phase 3 of the `/uxui-workflow` (the rule of three). A new conversation picks up here.
 
 - **Canvas:** https://claude.ai/artifact/2bRpEoQ192WY2Tp7dYsXdq (public since at least 2026-12-07; was private)
-- **Design system:** https://claude.ai/artifact/27HHwcNGwDAZ2cne6xW4ei — "Skills Manager design
+- **Design system:** https://claude.ai/artifact/27HHwcNGwDAZ2cne6xW4ei — "Sneck design
   system" (tokens light + dark, brand book, 9 components: Button, Field, Keycap, StatusMark, Square,
   AttentionBanner, SidePanel, UndoBar, Navigation; classes `sm-*` in `components/bundle.css`).
-  Installed on the canvas as `project/ds/skills-manager/`.
+  Installed on the canvas as `project/ds/sneck/`.
 - **Inputs:** `design-brief.md` (self-contained), `ux-brief.md`, `requirements.md`.
 - **Hero screen:** S1 · Skills table with its side panel (S2).
 
 ## Sneck update (2026-12-13)
 
 The boards, the design system, the wireframe and the brand pages were brought to the name
-Sneck, the Sneck logo, the cottage-blue colours (`design/tokens.json`), each agent's own icon and Lucide icons for the rest.
+the Sneck name and logo, the cottage-blue colours (`design/tokens.json`), each agent's own icon and Lucide icons for the rest.
 The list of current boards is `designs/current-boards.json`; the differences between the boards
 and the app are `designs/SYNC-2026-12-13.md`; the files to send to the four public artifacts are
 `designs/publish/SEND.md` (not sent: the name has had no trademark check). The live canvas and
@@ -30,17 +30,15 @@ every board then fixed what contradicted the code (version 66, below). Earlier s
 
 - **Approved screens** now run 1–16 in light (`A01`…`A16`, y 14080) and dark (`D01`…`D16`, y
   15980), plus Agent tracking `ATA-01…09` / `ATD-01…09`. New: **15 · S2 side panel states**
-  (B · Two camps) and **16 · S1 first launch**. Canvas version 58, now titled "Jackfield".
-- **Jackfield name and mark** on all 50 approved boards: the horizontal lockup from
-  `branding/jackfield/kit/svg/` (30px desktop, 29px phone; light and `-dark` cuts follow the
-  theme), every "Skills Manager" in the copy → "Jackfield", data folder
-  `~/.local/share/jackfield`. Round rows above stay as they were (the record).
-- **Design system v13** (published 2026-11-27, design system versions 13–14), renamed "Jackfield
-  design system": statuses Version 1 / Version 2 / Unknown / Working (StatusMark, Square,
-  `bundle.css`), the SidePanel states Evenly split, Unknown, Working and Failed, the Jackfield
+  (B · Two camps) and **16 · S1 first launch**. Canvas version 58.
+- **Sneck name and mark** on all 50 approved boards: the horizontal lockup from
+  the brand kit (30px desktop, 29px phone; light and `-dark` cuts follow the
+  theme), the product name and data folder updated in the copy. Round rows above stay as they were (the record).
+- **Design system v13** (published 2026-11-27, design system versions 13–14): statuses Version 1 / Version 2 / Unknown / Working (StatusMark, Square,
+  `bundle.css`), the SidePanel states Evenly split, Unknown, Working and Failed, the Sneck
   lockup in Navigation and the Cover, and a Logos asset group (6 kit SVGs). Tokens unchanged, so
-  the canvas's installed `tokens.json` is still current (its `name` field still says Skills
-  Manager).
+  the canvas's installed `tokens.json` is still current (its `name` field still has the
+  earlier name).
 - **Exported** to `designs/final/light/` and `designs/final/dark/` (canvas sources, with a
   README index) for `/build`.
 - Checked by script (template holes, `sc-if`/`sc-for` balance, every script runs, one logo per
@@ -48,7 +46,7 @@ every board then fixed what contradicted the code (version 66, below). Earlier s
 
 ## Wireframe (2026-11-30, rebuilt from the boards)
 
-`designs/wireframe/jackfield-wireframe.html` (published privately at
+`designs/wireframe/sneck-wireframe.html` (published privately at
 https://claude.ai/artifact/JSG6pgecRf7i2NmJvLzH2z) is one clickable wireframe of the finalized
 design. The first version was drawn by hand from notes about each screen, so its layouts, header,
 side panels and Advanced tool sidebar differed from the canvas. It is now **derived from the boards
@@ -89,7 +87,7 @@ instead of an invented "Not a problem".
 
 ## Review fixes (2026-11-30, canvas version 66)
 
-Four Claude (Sonnet) reviewers read every board against `skillsmgr/` and rendered them. Each
+Four Claude (Sonnet) reviewers read every board against `sneck/` and rendered them. Each
 high finding was checked against the code; one claim was wrong (today's token usage *is*
 served, as `usage` in the AI settings). Every confirmed finding was fixed:
 
@@ -295,7 +293,7 @@ The maintainer asked for every remaining page and feature and handed over all pi
 ("choose best … do not ask me anything"). Each pick below was made on that delegation; the
 reasons are recorded so they can be reversed.
 
-**Gap found.** The app has 23 Advanced tools (`skillsmgr/webui/model.js` → `toolGroups`), but
+**Gap found.** The app has 23 Advanced tools (`sneck/webui/model.js` → `toolGroups`), but
 the approved boards drew only the S10 template (Shorten), Settings and What to track. The approved
 Advanced directory (ATA-03) listed 13 entries, 4 of them standing for whole sub-groups, with `#`
 links. Also undrawn: Help (the header's ? button had no target), the ? shortcuts sheet, the
@@ -376,8 +374,8 @@ but three things missing:
    are on no board. **Done** (round 6, B · Two camps; approved screen 15).
 2. **S1 first-launch scan** ("Looking for your agents…") is not on the main boards; A03 starts at
    "Found 3 agents and 142 skills". Supporting, one version. **Done** (approved screen 16).
-3. **The Jackfield name and mark**: all 46 approved boards said "Skills Manager" with the old
-   9-square mark. **Done** (design system v13 and the sweep above).
+3. **The name and mark**: all 46 approved boards showed the earlier name and
+   mark. **Done** (design system v13 and the sweep above).
 
 Not a gap: Profiles and Templates are on the won't-have list beyond the shared tool-page
 template (`design-brief.md`).
@@ -956,7 +954,7 @@ version 5):
 - **README rules:** mono also for exact file content; Unknown has its own mark in checks; layout
   for non-table pages (breadcrumb, pinned title row, reading width); button heights (38 page,
   36 in cards, 46 panel primary); guard dialogs make the safe choice the accent button.
-- The canvas's installed copy (`project/ds/skills-manager/tokens.json`) was refreshed from it.
+- The canvas's installed copy (`project/ds/sneck/tokens.json`) was refreshed from it.
 - Naming note: the approved artboards use local class names for some of these (`tick`, `seg`,
   `choice`, `chk`); the system's names above are the ones to use when building.
 

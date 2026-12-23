@@ -12,6 +12,7 @@ adds a CLI/REST/Store surface, or makes a network request.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import tempfile
@@ -36,7 +37,7 @@ class ClaudeListingContracts(unittest.TestCase):
         self.data = root / "data"
         self.data.mkdir(mode=0o700)
         environment = mock.patch.dict(
-            os.environ, {"HOME": str(self.home), "SKILLS_MANAGER_DATA": str(self.data)}
+            os.environ, {"HOME": str(self.home), "SNECK_DATA": str(self.data)}
         )
         environment.start()
         self.addCleanup(environment.stop)

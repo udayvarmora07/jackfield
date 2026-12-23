@@ -74,9 +74,9 @@ REVIEW = '''<dl class="tp-kv">
       <li class="tp-row" style="gap: 10px; align-items: flex-start"><span class="pill bad">Risky</span><span style="flex: 1 1 300px">Runs a script it downloads: <span class="tp-mono">curl -fsSL https://… | sh</span> in <span class="tp-mono">scripts/setup.sh</span>, line 12. <a href="TA-41-Quality-AI.dc.html">Second opinion with AI</a></span></li>
     </sc-if>
     <sc-if value="{{ safe }}" hint-placeholder-val="{{ true }}">
-      <li class="tp-row" style="gap: 10px"><span class="pill ok">Nothing risky found</span><span>Jackfield’s scan read both files.</span></li>
+      <li class="tp-row" style="gap: 10px"><span class="pill ok">Nothing risky found</span><span>Sneck’s scan read both files.</span></li>
     </sc-if>
-    <li class="tp-row" style="gap: 10px; align-items: flex-start"><span class="pill unk">Not checked</span><span style="flex: 1 1 300px">skills.sh links audits from Agent Trust Hub, Socket and Snyk, but Jackfield can’t confirm them offline. Nobody vouches for who wrote it.</span></li>
+    <li class="tp-row" style="gap: 10px; align-items: flex-start"><span class="pill unk">Not checked</span><span style="flex: 1 1 300px">skills.sh links audits from Agent Trust Hub, Socket and Snyk, but Sneck can’t confirm them offline. Nobody vouches for who wrote it.</span></li>
   </ul>
   <details style="margin-top: 14px; border-top: 1px solid var(--line-subtle); padding-top: 8px">
     <summary>Read SKILL.md before you add it</summary>
@@ -91,7 +91,7 @@ INSTALL_CODE = '''    const risky = st === 'risky';
     v.toggleTrust = () => set({ trusted: !S.trusted });
     v.trustLabel = risky ? 'I read the finding and still want to add it' : 'I read it and trust this source';
     v.addDisabled = !S.trusted;
-    v.addHint = S.trusted ? 'It goes into your Jackfield library. Then choose which agents get it, in the Skills table, with a preview.' : (risky ? 'Tick the box above to add it anyway.' : 'Tick the box above first. You decide what to trust.');
+    v.addHint = S.trusted ? 'It goes into your Sneck library. Then choose which agents get it, in the Skills table, with a preview.' : (risky ? 'Tick the box above to add it anyway.' : 'Tick the box above first. You decide what to trust.');
 '''
 
 
@@ -118,7 +118,7 @@ def install_a(file='TA-01-Install.dc.html', title='Install · Steps'):
     </tbody></table></div>
   </sc-if>
   <sc-if value="{{ srcCmd }}" hint-placeholder-val="{{ false }}">
-    <p role="note" class="tp-p" style="margin: 0 0 12px; color: var(--warn)">Running this package command can execute third-party code and change files. Review the source and command before running it. Jackfield can’t show the files first.</p>
+    <p role="note" class="tp-p" style="margin: 0 0 12px; color: var(--warn)">Running this package command can execute third-party code and change files. Review the source and command before running it. Sneck can’t show the files first.</p>
     <div class="tp-grid2">
       <div><label for="i-src" class="tp-label">Source</label><input id="i-src" class="tp-input tp-mono" value="anthropics/skills" style="max-width: none"><p class="sm-hint" style="margin: 4px 0 0">A GitHub repository holding skills.</p></div>
       <div><label for="i-run" class="tp-label">Runner</label><select id="i-run" class="sm-select" style="min-width: 0; width: 100%"><option>npx</option><option>pnpm</option><option>yarn</option><option>bunx</option></select></div>
@@ -180,7 +180,7 @@ def install_b():
           </section>
         </div>'''
     return add(page(file='T7-Install-B-Box.dc.html', title='Install · B · One box', tool='install', h1='Install',
-                    lede='Paste anything that points at a skill. Jackfield works out what it is and shows you what it would add.',
+                    lede='Paste anything that points at a skill. Sneck works out what it is and shows you what it would add.',
                     body=body, code=INSTALL_CODE, states=['review', 'risky'], height=1250))
 
 
@@ -229,7 +229,7 @@ def templates():
                 <p class="sm-hint" style="margin: 0 0 12px">{{ cur.where }}</p>
                 <pre class="tp-code"><sc-for list="{{ cur.lines }}" as="l" hint-placeholder-count="8"><div><span class="ln">{{ l.n }}</span>{{ l.t }}</div></sc-for></pre>
                 <div class="tp-row" style="margin-top: 14px"><a class="sm-btn sm-btn--accent" href="A06-New-Skill.dc.html" style="text-decoration: none">Use for a new skill</a><button type="button" class="sm-btn" onClick="{{ newOne }}">Copy into a new template</button></div>
-                <sc-if value="{{ cur.ownFile }}" hint-placeholder-val="{{ false }}"><p class="sm-hint" style="margin: 12px 0 0">To remove one of your templates, delete its file from the templates folder. Jackfield never deletes it for you.</p></sc-if>
+                <sc-if value="{{ cur.ownFile }}" hint-placeholder-val="{{ false }}"><p class="sm-hint" style="margin: 12px 0 0">To remove one of your templates, delete its file from the templates folder. Sneck never deletes it for you.</p></sc-if>
               </section>
             </sc-if>
             <sc-if value="{{ making }}" hint-placeholder-val="{{ false }}">
@@ -253,8 +253,8 @@ def templates():
   <sc-if value="{{ saved }}" hint-placeholder-val="{{ false }}"><div role="status" class="sm-undo"><span>Saved the template api-endpoint.</span><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}">''' + ICON_X + '''</button></div></sc-if>'''
     code = '''    const T = {
       'Default': { note: 'Header and one paragraph', where: 'Built in. It can’t be changed. {name} becomes the new skill’s name.', lines: ['---', 'name: {name}', 'description: A concise one-line summary of what this skill does.', 'metadata:', '  category: uncategorized', '---', '', '# {name}', '', 'Explain what the skill does, when it should be invoked, and how it behaves.'] },
-      'review-checklist': { note: 'Yours · 11 lines', where: 'Yours. Saved in ~/.local/share/jackfield/templates/review-checklist.md', own: true, lines: ['---', 'name: {name}', 'description: Review a change for bugs and missing tests.', '---', '', '## Look for', '- Bugs and risky patterns', '- Missing tests', '', '## Report', 'One line per finding, most severe first.'] },
-      'api-endpoint': { note: 'Yours · 10 lines', where: 'Yours. Saved in ~/.local/share/jackfield/templates/api-endpoint.md', own: true, lines: ['---', 'name: {name}', 'description: Describe one API endpoint.', '---', '', '## Request', '', '## Response', '', '## Errors'] }
+      'review-checklist': { note: 'Yours · 11 lines', where: 'Yours. Saved in ~/.local/share/sneck/templates/review-checklist.md', own: true, lines: ['---', 'name: {name}', 'description: Review a change for bugs and missing tests.', '---', '', '## Look for', '- Bugs and risky patterns', '- Missing tests', '', '## Report', 'One line per finding, most severe first.'] },
+      'api-endpoint': { note: 'Yours · 10 lines', where: 'Yours. Saved in ~/.local/share/sneck/templates/api-endpoint.md', own: true, lines: ['---', 'name: {name}', 'description: Describe one API endpoint.', '---', '', '## Request', '', '## Response', '', '## Errors'] }
     };
     const empty = st === 'no templates of yours';
     const sel = S.sel || (st === 'yours' ? 'review-checklist' : 'Default');
@@ -369,7 +369,7 @@ def update_from_folder():
     <pre class="tp-code"><div><span class="ln">3</span>description: Review a diff for bugs and missing tests before you commit.</div><div><span class="ln">12</span>## Steps</div><div class="del"><span class="ln">13</span>1. Read the diff.</div><div class="add"><span class="ln">13</span>1. Read the diff and the tests that cover it.</div><div class="add"><span class="ln">14</span>2. Work through checklist.md.</div><div class="del"><span class="ln">14</span>2. Note anything odd.</div><div class="add"><span class="ln">15</span>3. Report findings, most severe first.</div></pre>
     <ul style="list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--ink-2)">
       <li class="tp-row" style="gap: 10px"><span class="pill ok">Valid</span>Still a valid skill.</li>
-      <li class="tp-row" style="gap: 10px"><span class="pill ok">Nothing risky found</span>Jackfield’s scan read all 3 files.</li>
+      <li class="tp-row" style="gap: 10px"><span class="pill ok">Nothing risky found</span>Sneck’s scan read all 3 files.</li>
     </ul>
   </sc-if>''', 'u-2', '{{ s2style }}') + '\n' + step(3, 'Apply', '''  <sc-if value="{{ moved }}" hint-placeholder-val="{{ false }}">
     <p role="alert" class="tp-err" style="margin-bottom: 12px">''' + ICON_ERR + '''<span>The Claude Code copy changed on disk after you reviewed it. Nothing was replaced. Review it again.</span></p>
@@ -379,7 +379,7 @@ def update_from_folder():
   <details style="margin-top: 14px; border-top: 1px solid var(--line-subtle); padding-top: 8px">
     <summary>Earlier versions of this copy (3)</summary>
     <div class="tp-runs"><ul>
-      <li><span style="min-width: 130px">22 Nov, 14:05</span><span style="flex: 1 1 200px">Before an edit in Jackfield</span><button type="button" class="sm-btn" style="height: 28px">Review a roll back…</button></li>
+      <li><span style="min-width: 130px">22 Nov, 14:05</span><span style="flex: 1 1 200px">Before an edit in Sneck</span><button type="button" class="sm-btn" style="height: 28px">Review a roll back…</button></li>
       <li><span style="min-width: 130px">12 Nov, 09:40</span><span style="flex: 1 1 200px">Before Update from folder</span><button type="button" class="sm-btn" style="height: 28px">Review a roll back…</button></li>
       <li><span style="min-width: 130px">3 Nov, 18:12</span><span style="flex: 1 1 200px">Before Shorten with AI (claude-haiku-5-5)</span><button type="button" class="sm-btn" style="height: 28px">Review a roll back…</button></li>
     </ul></div>

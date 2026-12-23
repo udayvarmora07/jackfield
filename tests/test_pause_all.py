@@ -6,6 +6,7 @@ skill, a real home folder or a real settings file.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import errno
 import http.client
 import json

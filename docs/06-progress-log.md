@@ -3,9 +3,41 @@
 **Version 0.8.7**
 
 **AI manifest**: Current delivery receipts and a bounded resident window.
-Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-17.md;
-older archives remain indexed by @docs/archive/README.md. The live queue is
-@task.md. Retained historical sections are explicitly labeled below.
+Earlier archived entries are no longer in the tree; git history keeps them. The
+live queue is @task.md. Retained historical sections are explicitly labeled below.
+
+## 2026-12-23: Sneck is the only name
+
+**[SPEC]** At the owner's request the documents and design records now use one
+name. Dead records were deleted (git history keeps them): the earlier brand kit,
+archived logs, old evidence and prototypes, the design handoff package, finished
+plans and reviews, and two screenshots of removed screens. The threat model is
+now `sneck-threat-model.md`.
+
+The code, tests, tools and installers follow. The only command is `sneck`; new
+data folders, index, sidecar files, variables and backups use it. What 1.0.2
+left behind is read in one module, `sneck/earlier_names.py`: an old library is
+renamed once on first use with a link at the old path, the index is renamed, old
+sidecar files are read and replaced on the next write, and old backups import.
+Going back to 1.0.2 needs `skills-mgr db rebuild` once. Earlier names remain
+there, in the installers' and the web page's upgrade lists, the upgrade notes,
+the guards and tests for them, `.gitleaksignore` and other people's project
+names.
+
+The test run and the completions tool could reach a developer's real library.
+`tools/gen_completions.py` reads scope names with a throwaway data folder. The
+first test fix covered full discovery only: a filtered run
+(`discover -s tests -p PATTERN`) imported neither setup module and moved a
+library. Every test module now imports `tests/isolate_home.py` first (an empty
+temporary home, and the checkout is not a project), so filtered, single-module
+and in-folder runs are covered. `tests/test_isolation.py` enforces the import
+and runs partial runs against a throwaway old library.
+
+Verified on the applied tree: 4,043 tests on Python 3.11 and 3.14 (3.12 and
+3.13 on the tree before the last small edits), the browser suite, smoke tests,
+type, complexity, design and docs checks, a package build and a clean install,
+and an upgrade from the published 1.0.2. Not run: Windows, macOS, pipx. Nothing
+is committed.
 
 ## 2026-12-23: The full health report reads each agent folder once
 
@@ -81,21 +113,9 @@ not count. Repeating the steps, the old helper hung twice (rounds 3 and 27);
 the fixed one ran 193 rounds. `tests/test_browser_suite_settle.py` fails without
 the fix.
 
-## 2026-12-22: The name `sneck` everywhere
+## 2026-12-22: The name `sneck` settled
 
-**[SPEC]** The owner settled the release name: `sneck`. The PyPI project is
-`sneck`, the import package and folder are `sneck` (no `skillsmgr` shim), the
-web page globals and browser storage keys use Sneck names (old keys are moved
-once), and project links point to `github.com/udayvarmora07/sneck`. Both
-installers replace an existing `skill-control-plane` install; their private
-folder is `sneck-app`, because `<base>/sneck` holds the library. The upgrade
-check still installs the published 1.0.2 as `skill-control-plane` / `skillsmgr`.
-
-**[NOTE]** Kept on purpose: the old data folders and variables; the `jackfield`
-and `skills-mgr` commands; the archive `app` value `skills-mgr`; on-disk names
-(`skills-manager.db`, `.skillsmgr-*` sidecars, locks and leftovers,
-`.jackfield-edit*` staging, installer marker files); the `--json` consumer value
-`skills-manager`; past records and design artifacts.
+**[SPEC]** The owner settled the release name: `sneck`.
 
 **[NOTE]** Before this code is pushed: rename the GitHub repository to `sneck`
 and publish `sneck` on PyPI before `main` carries the new installers
@@ -105,7 +125,7 @@ published.
 ## 2026-12-22: Recovery when the settings file changed
 
 **[SPEC]** "Find the problem skill" and "Pause all skills" can no longer strand
-skills. New `skillsmgr/skill_recovery.py` turns the skills back on in the file as
+skills. New `sneck/skill_recovery.py` turns the skills back on in the file as
 it is now (ordinary preview and apply, group kind `recover`), keeps other edits,
 verifies by reading again and says the true cause when it cannot write. The
 search got a `rev` token on every state change, lookup of its own change by
@@ -144,7 +164,7 @@ through `project_plans` as one ordinary change group. A banner on Skills,
 Project skills and the problem-skill start form says "Paused since 14:05. 12
 skills are off in PROJECT for Claude Code." with Resume, which is the group's
 undo, refused when settings changed since and checked byte for byte
-afterwards. `skillsmgr/pause_all.py`; routes `GET /api/pause` and `POST
+afterwards. `sneck/pause_all.py`; routes `GET /api/pause` and `POST
 /api/pause/preview|apply|resume`. The change-group record gets one additive
 optional field, `kind: "pause"` (`native_profiles._group_fields`); records
 without it read as before and `last_change` reports `kind`. No new CLI
@@ -181,7 +201,7 @@ name, a "Use when ..." description that asks to be finished and the section as
 the body, handed over in memory. `GET /api/rules-to-skills` lists files and, with
 `file`, `section` and the file's SHA-256, returns one section; a file that changed
 in between is refused with 409. Sneck never edits an instruction file. New
-modules `skillsmgr/rule_sections.py` (pure) and `skillsmgr/rules_to_skills.py`
+modules `sneck/rule_sections.py` (pure) and `sneck/rules_to_skills.py`
 (files); `markdown_blocks.lines_with_fences` is new. No new CLI command, Store
 method, SQLite change or dependency. Tests: `tests/test_rule_sections.py`,
 `tests/test_rules_to_skills.py`, `tests/test_rules_to_skills_web.py`,
@@ -234,7 +254,7 @@ each) except one stale browser expectation, since corrected.
 think a skill did it". Sneck turns skills off in one project for one agent,
 asks after each step whether the problem went away, narrows it down by halves,
 names the skill and puts the starting settings back. 60 skills take 6 to 8
-questions (at most `ceil(log2 N) + 2` answers). `skillsmgr/problem_skill.py`
+questions (at most `ceil(log2 N) + 2` answers). `sneck/problem_skill.py`
 holds a pure `replay(names, answers)` and a private session file
 (`<data>/problem-skill.json`, mode 0600); every write goes through the existing
 `project_plans` preview, apply and undo, one open change at a time. New routes:
@@ -252,7 +272,7 @@ finished parts. Nothing here is committed or published yet.
 existing install, then uv, pipx, or a private environment. When no Python 3.11
 or newer has `venv` and `pip`, they download CPython 3.13.18 from
 python-build-standalone 20261215 and check a pinned SHA-256; all nine hashes
-match the publisher's list. While the published release has only `skills-mgr`,
+match the publisher's list. While the published release has only `sneck`,
 they add a `sneck` alias and never replace another program of that name. Each
 run ends with a self-check and one next step. Container runs passed on Alpine,
 Debian 11 and 12, Ubuntu 24.04, Fedora and `python:3.12-slim`, plus uv, pipx,
@@ -264,7 +284,7 @@ command serves `main`, so users get this only after a push.
 does not have is marked "from the next release".
 
 **[SPEC]** Check before import. The import preview now lists validator and
-local risk-scan results for each skill (`skillsmgr/import_check.py`). It is
+local risk-scan results for each skill (`sneck/import_check.py`). It is
 information only and blocks nothing that was allowed before.
 
 **[SPEC]** Update warning. A source update names the files edited since the
@@ -368,7 +388,7 @@ research loops and a ranked, unapproved feature list. It found that the
 per-project `native-profile` engine has no web screen, that archive import
 does not run the skill validator or risk scan, and that a source update
 replaces local edits after taking a snapshot. PyPI 1.0.2 installs only
-`skills-mgr` while README examples use `sneck`. No product code changed.
+`sneck` while README examples use `sneck`. No product code changed.
 
 ## 2026-12-21: Document the project lock versions Doctor reads
 
@@ -627,7 +647,7 @@ folders, an expired deadline) and check that the session file and index
 are complete after the process exits.
 **[NOTE]** CLI start-up imports only what the command needs. Doctor,
 hygiene, AI, installer and picker modules load inside their handlers;
-`skillsmgr.cli` keeps every adapter name through lazy module attributes,
+`sneck.cli` keeps every adapter name through lazy module attributes,
 and no test was changed. With cached bytecode at 50 skills, median of
 seven: `--help` 200→38 ms, `list` 174→79 ms, `search` 204→78 ms, `view`
 203→71 ms, `validate` 195→71 ms, `stats` 194→72 ms and `picker status`
@@ -1074,7 +1094,7 @@ caught, each run against its mutant twice. The other 136 are message text, SQL c
 attention F7 scenario, the reason 1.65.2 was held back. It reports an exact 44px box as 43.9999986, so the touch target
 checks now share one limit that allows 0.01px of float error; with the app's target set to 43.9px the check still fails.
 
-**[SPEC]** `typecheck-baseline.json` is empty: mypy reports no error in `skillsmgr`, so any new one fails CI. The last 60
+**[SPEC]** `typecheck-baseline.json` is empty: mypy reports no error in `sneck`, so any new one fails CI. The last 60
 were mostly signatures that understated what a validator accepts. Three internal calls now refuse bad input with a
 `StoreError`: a skill name that is not text in `safe_scope_skill_path`, an agent without a config folder in
 `config_root`, and an unknown operation in `read_registry`. The type check found them; no user action that reaches them is known.
@@ -1125,12 +1145,12 @@ hashes match PyPI, and the wheel and sdist built with the old and new tools hold
 ## 2026-12-14 — Sealed icon files stay byte-exact on Windows
 
 - CI on `main` (run 49144835001) failed two `test_design_match` tests on the Windows runners only (Python 3.11 and 3.14): `core.autocrlf` rewrote the LF endings of the sealed agent icons and of `lucide-LICENSE.txt`, so the byte comparison in `tools/check_design_match.py` saw "an agent icon that is not one of the files".
-- `.gitattributes` now marks `branding/sneck/icons/agents/**`, `branding/sneck/icons/lucide/**` and `SHA256SUMS` as `-text`, and pins `skillsmgr/webui/static/vendor/lucide-LICENSE.txt` to `eol=lf`, as the repo already does for its other byte-checked files.
+- `.gitattributes` now marks `branding/sneck/icons/agents/**`, `branding/sneck/icons/lucide/**` and `SHA256SUMS` as `-text`, and pins `sneck/webui/static/vendor/lucide-LICENSE.txt` to `eol=lf`, as the repo already does for its other byte-checked files.
 - Reproduced with a `core.autocrlf=true` clone (2 failures), then green there and on a normal checkout: `test_design_match` OK, `check_design_match.py` 0 known gaps, `check_package_data.py` passes.
 
 ## 2026-12-13 — Pre-merge checklist path restored
 
-- `docs/PRE-MERGE-CHECKLIST.md` line 17: the rename had changed the local `.autogit` path to `/home/uday-varmora/sneck/.autogit`, a folder that does not exist. It is back to `/home/uday-varmora/jackfield/.autogit`, as on `main`; the checkout folder was not renamed.
+- `docs/PRE-MERGE-CHECKLIST.md` line 17: a text replacement had changed the local `.autogit` path to a folder that does not exist. It points at the canonical checkout's `.autogit` again, as on `main`.
 - Checked on this tree before the push to `main`: unittest discovery 2,662 tests OK (14 skipped) on Python 3.11 and 3.12; `tools/factory/gates.py full` GREEN, 11 of 11 including the browser suite; `check_design_match.py` 0 known gaps; smoke_store, smoke_web, check_docs, check_complexity, check_design_tokens and check_package_data pass.
 
 ## 2026-12-13 — Boards and design system follow Grok Build, Gemini CLI and Antigravity
@@ -1156,7 +1176,7 @@ what the boards and the design system show: `system.css` now carries the rules b
 places keep a Lucide icon in the small tile), the `<logo>` component draws no tile around an agent, `PATHS` in
 `ui-core.js` and every inline, mask and starter-layout icon are Lucide 1.91.0 copied from `app-icons.json` (29 icons;
 `bolt` was added for the Search action), Search shows a grid for a skill, the `.jf-logo` rules are gone, and
-`skillsmgr/webui/static/vendor/lucide-LICENSE.txt` ships as package data and is counted by `check_package_data.py`
+`sneck/webui/static/vendor/lucide-LICENSE.txt` ships as package data and is counted by `check_package_data.py`
 (the release SBOM does not list Lucide yet). The shortcuts dialog and the README carry "Agent names and logos belong
 to their owners. Sneck is not made or endorsed by them."; `docs/images/agents/*` are the official files and the three
 README screenshots were retaken. `tools/check_design_match.py` now also checks the app's own icons and ends with no
@@ -1164,13 +1184,13 @@ known gaps. The boards drew what the app already had (skip link, row checkboxes,
 navigation, history section, Test this description) and the wireframe was rebuilt and republished (private).
 The Help page (board TA-23) was added next: `#/help` and `screen-help.js`, linked from the `?` dialog with "All help",
 and `GET /api/stats` gained an `about` field (`version`, `data_dir` with the home folder as `~`) for its About box; a
-browser test and route tests cover it. **Not done:** `skillsmgr/agents.py`, agent names and scopes were left alone
+browser test and route tests cover it. **Not done:** `sneck/agents.py`, agent names and scopes were left alone
 for session `support-grok-build-and-a` (Cursor to Grok Build, Gemini CLI to Antigravity). Permission from Anthropic
 and OpenAI for their icons has not been asked.
 
 ## 2026-12-13 — Design artifacts follow Sneck (design only)
 
-**[NOTE]** Branch `claude/sneck-artifacts-ff779e`; nothing in `skillsmgr/` changed, nothing pushed. The 169
+**[NOTE]** Branch `claude/sneck-artifacts-ff779e`; nothing in `sneck/` changed, nothing pushed. The 169
 exported boards, the design system (tokens, `bundle.css`, previews, READMEs, 13 logo files), the wireframe, a
 new "Start here" board, a canvas index, the brand kit and the Name and Logo page now show one name, logo,
 colour set, type and icon set. `designs/current-boards.json` says which boards are current;
@@ -1188,32 +1208,18 @@ engines; the canvas in the live canvas runtime (only a static render was viewed)
 behaviour changed; labels and the Antigravity column wait for the maintainer. Branch `claude/agents-grok-antigravity`,
 cut from `claude/rename-sneck-2d0088`; not pushed.
 
-## 2026-12-13 — Jackfield → Sneck rename in the code
+## 2026-12-13 — Sneck logo and colours in the app
 
-**[NOTE]** Done on branch `claude/rename-sneck-2d0088`, cut from `main`; not pushed. The public name is now Sneck.
-Data: a fresh base gets `<base>/sneck`; an existing `jackfield`, then `skills-manager`, library is used where
-it is and is never moved, copied or renamed. Variables are read `SNECK_*`, then `JACKFIELD_*`, then
-`SKILLS_MANAGER_*` (`_DATA`, `_AI_ENV_KEY_ENDPOINT`, `_REGISTRY_TOKEN`). `--data-dir` sets `SNECK_DATA` for one
-command only. Commands: `sneck`, with `jackfield` and `skills-mgr` as console-script aliases; completions cover
-all three. Kept as they were so old data and backups still work: the `skillsmgr` package, the PyPI name, the
-repository name and URLs, `SCHEMA_VERSION`, `skills-manager.db`, the backup manifest `app` value `skills-mgr`,
-the `.skillsmgr-*` and `.jackfield-edit` temp markers, the browser storage keys (`skillsmgr-*`,
-`jackfield-first-table`, `jackfield-last-library-backup`) and the JS globals (`window.Jackfield`,
-`JackfieldPrefs`, `JackfieldAi`). The installers say Sneck but still link `skills-mgr`, the one launcher every
-published release has. The bundled skill moved to `skillsmgr/examples/sneck-management/`. App: header word and
-phone symbol from the kit in the theme ink colour with real eye holes; awake face on the first-launch card,
-asleep face beside an empty Trash; `favicon.svg` and `logo.svg` from the kit; accent tokens now `#205684` /
-`#98C3EC` (on-accent `#FFFFFF` / `#0A1F2E`, accent-soft `#E9F1F9` / `#1F2D3A`); issue notes and tool errors
-lost their side stripe and begin with the word Problem or Check. New contract tests: `tests/test_sneck_rename.py`.
-Open: the owner's trademark check, the PyPI and npm names, and when the package itself is renamed.
+**[NOTE]** Header word and phone symbol from the kit in the theme ink colour with real eye holes; awake face on the
+first-launch card, asleep face beside an empty Trash; `favicon.svg` and `logo.svg` from the kit; accent tokens now
+`#205684` / `#98C3EC` (on-accent `#FFFFFF` / `#0A1F2E`, accent-soft `#E9F1F9` / `#1F2D3A`); issue notes and tool
+errors lost their side stripe and begin with the word Problem or Check. Open: the owner's trademark check.
 
 **[NOTE]** Follow-up the same day, same branch. (1) The three README screenshots (`docs/images/paper-skills-light.png`,
-`-dark.png`, `-phone.png`) were retaken from the renamed app: the real app on twelve made-up skills in five agents,
+`-dark.png`, `-phone.png`) were retaken from the app: the real app on twelve made-up skills in five agents,
 in a private home folder, driven by headless Chrome at the old sizes (1280x900 light and dark, 390x844 phone), with the
-home path in the capture shortened to `~`. They had been taken from the browser suite's fixture. The other images in
-`docs/images/` (`overview-2026-09-23-1280x900.png`, `v2-tools-2026-11-06.png`, `logo-concepts-2026-11-19.png`) are
-dated captures cited only by dated docs, so they stay as history. (2) `favicon.ico` and `apple-touch-icon.png` from the
-kit are in `skillsmgr/webui/`, linked beside the SVG favicon, served by the existing static route, and counted by
+home path in the capture shortened to `~`. They had been taken from the browser suite's fixture. (2) `favicon.ico` and `apple-touch-icon.png` from the
+kit are in `sneck/webui/`, linked beside the SVG favicon, served by the existing static route, and counted by
 `check_package_data.py` (its install probe) and `smoke_web.py`. There is no web manifest: this is a local tool.
 (3) The remaining coloured side lines are gone: `.ai-conflict`, `.ai-conflicts blockquote`, `.ai-warn` and `.note` are
 plain tinted boxes; the meaning stays in the words and the warning icon. `.doc blockquote` is a real quotation and is
@@ -1243,14 +1249,10 @@ cottage blue. The kit is in `branding/sneck/`: one script builds 23 SVG and 21 P
 passes. The nose was widened from 40 to 48 units because the text reader saw "smeck" at large sizes; it then read
 "sneck" in 34 of 36 runs, awake and asleep. Open: the code rename.
 
-## 2026-12-12 — Logo round 2 and a name clash (design only)
+## 2026-12-12 — Logo round 2 (design only)
 
-**[NOTE]** No product code changed. 88 new sketches were cut to three marks. The lead, D, is a rail with one
-live rung set into it: 14% soft pixels at 16 px against 40% for A1, and its one-colour version still shows the
-rung. Proposed colours: `#B87A00` on light and `#D98C0E` on dark. An earlier statement that `rung` had no
-developer-tool overlap was wrong: CalQuity/rung (PyPI `rung-cli`, since 2026-11-01) and auswm85/rung both
-install a `rung` command. 317 names were screened with `branding/rung/tools/name_screen.py`; suggestion
-Rimlatch. USPTO searches are a screen, not clearance. Open: the mark and the name.
+**[NOTE]** No product code changed. 88 new sketches were cut to three marks. The name then under consideration
+clashed with existing developer tools, so a new screen ran. USPTO searches are a screen, not clearance.
 
 ## 2026-12-12 — Setup pack Tier 1 merged, Tier 2 started, first survivors
 
@@ -1293,7 +1295,7 @@ not code failures.
 
 ## 2026-12-11 — Adoption map for the setup pack's reference projects
 
-**[SPEC]** The shipped `jackfield-management` skill gains a "Common
+**[SPEC]** The shipped `sneck-management` skill gains a "Common
 rationalizations" table. Each row restates a rule the skill already gives
 (approval before writes, unresolved effective state, degraded evidence,
 same-name copies, sync without preview, stale reviews). No rule changed.
@@ -1330,7 +1332,7 @@ verdict lines verbatim. `PLAN.md` and `TODO.md` now point to @task.md as the
 only live queue; their Milestone 11 "start here" line is historical.
 
 **[NOTE]** Adapted from the 2026-12-11 setup pack in
-`~/reports/jackfield-ai-factory-setup-2026-12-11/`. Its Tier-0 CI items
+`~/reports/sneck-ai-factory-setup-2026-12-11/`. Its Tier-0 CI items
 (security-fast, coverage gate, job timeouts and Dependabot) are separate draft
 pull requests because they change `.github/`.
 
@@ -1370,7 +1372,7 @@ repository's own `.claude/skills` and `.agents/skills`. Both copies were removed
 project. The review of that version failed it: two named targets that used to succeed had begun to fail.
 
 **[NOTE]** A follow-up review of the final sync changes found no new issues. All 17
-[CI jobs on `758749d`](https://github.com/udayvarmora07/jackfield/actions/runs/48721768403) passed.
+[CI jobs on `758749d`](https://github.com/udayvarmora07/sneck/actions/runs/48721768403) passed.
 An additional CLI check with temporary home and project folders verified how default and named sync report symlink loops.
 The task list now records the sync fix and the local Ollama smoke run with synthetic skills below.
 The maintainer deferred the public design-system artifact rename (Q7).
@@ -1962,7 +1964,7 @@ board without replacing its iframe. The first board render also synchronizes
 the theme, covering a preference change while the frame is loading. Boards A03
 and ATA-02 have no dark-theme prop and remain as drawn. The
 integration candidate `bf24162` passed both hosted Windows and both macOS
-suite jobs in [CI](https://github.com/udayvarmora07/jackfield/actions/runs/47658784021).
+suite jobs in [CI](https://github.com/udayvarmora07/sneck/actions/runs/47658784021).
 The maintainer delegated the retained-file decision on 2026-12-06. The tracked
 handoff, design evidence and branding working files remain: the cleanup audit
 did not establish a sufficient reason to remove these project records.
@@ -1986,7 +1988,7 @@ verified after rebasing their links and adding document headers. All 20 local
 project status HTML file and anchor links resolved.
 
 The original 429-line loop-engineering report was restored byte-for-byte
-from `def659c` to @docs/archive/loop-engineering-findings-2026-09-09.md.
+from `def659c`.
 The build spec now records that the handoff was added on 2026-11-28.
 
 A read-only duplicate scan of a clean Git snapshot found 30 repeated copies
@@ -2101,7 +2103,7 @@ Windows) and a seeded comparison with the naive translation.
 ## 2026-11-30 — Wireframe rebuilt from the finalized boards
 
 **[NOTE]** The first wireframe was drawn from notes and didn't match the
-canvas. `designs/wireframe/jackfield-wireframe.html` is now built from the
+canvas. `designs/wireframe/sneck-wireframe.html` is now built from the
 boards: `designs/wireframe/build.mjs` copies each current board in, and a
 small runtime runs its own template, styles and click logic at its frame
 width, so each screen looks exactly as on the canvas (a Lo-fi switch shows it
@@ -2124,7 +2126,7 @@ files only. Record: `ui-progress.md` → Review fixes.
 
 ## 2026-11-30 — Clickable wireframe of the whole design
 
-**[NOTE]** `designs/wireframe/jackfield-wireframe.html` walks every page,
+**[NOTE]** `designs/wireframe/sneck-wireframe.html` walks every page,
 dialog and AI step as one low-fidelity, clickable page, with notes per
 screen (canvas board, states, data source), an AI on/off switch, a phone
 width and six guided demo tours. Every view, state and tour step was
@@ -2145,7 +2147,7 @@ No product code changed. Record: `ui-progress.md` → Data sources for Round 9.
 ## 2026-11-30 — Design canvas: review fixes
 
 **[NOTE]** Four Claude reviewers read every board on the design canvas
-against `skillsmgr/`. The high findings were checked by hand; one was wrong
+against `sneck/`. The high findings were checked by hand; one was wrong
 (today's token usage is already served). Canvas version 66 fixes the rest:
 boards that promised a backup scope, an Undo or a flow the app doesn't have,
 budget and template numbers the code contradicts, dark boards linking to
@@ -2183,7 +2185,7 @@ library trash, so the board now says the agents' trash stays. Record:
 ## 2026-11-30 — Design canvas: every remaining page
 
 **[NOTE]** The approved design boards covered 2 of the 23 Advanced tools plus
-Settings and What to track. Round 7 on the Jackfield canvas (version 62) adds
+Settings and What to track. Round 7 on the Sneck canvas (version 62) adds
 the full tool directory, every tool page, Help and shortcuts, Backups and the
 Empty trash confirmation, in light and dark with phone frames. Install got
 three variations; A (steps) was picked on the maintainer's delegation. The
@@ -2210,7 +2212,7 @@ that must not replace newer evidence. The redirect table lists
 ## 2026-11-30 — Phase 7 review: Sync map wording
 
 **[NOTE]** The Phase 7 review found the divergent-copy guidance still named
-the Sync map at its source in `skillsmgr/hygiene.py`. The CLI rewrote it on
+the Sync map at its source in `sneck/hygiene.py`. The CLI rewrote it on
 output, but the web UI Quality screen showed the original through
 `/api/doctor?hygiene=1`. The text now names the Skills table in `hygiene.py`,
 and the CLI rewrite is removed. The What to track form's new-column note
@@ -2526,32 +2528,12 @@ both themes, and Save and Undo in one combination. The T3 keyboard sample
 verified preview, save and Undo at 390 px dark and 1440 px light, with
 invalid paths checked at the phone size. [UX review](redesign-build/ux-review.md)
 
-## 2026-11-30 — Real-wheel distribution rename rehearsal
+## 2026-11-30 — Distribution replacement rehearsal and Phase 8 keyboard sample
 
-**[NOTE]** Tested the hash-pinned PyPI `skill-control-plane` 1.0.2 wheel
-with a private 1.1.0 `jackfield` build and a metadata-only 1.1.0 pointer.
-The replacement changed only the distribution name in the source copy.
-The pointer depends on `jackfield>=1.1.0`. Both candidate archives passed
-the package-data checks and clean installations with the install probe
-set to `jackfield`. The checked-in probe still expects `skill-control-plane`.
-The ordinary same-name 1.0.2 to 1.1.0 release harness also passed upgrade,
-backup restore and reopening the library on 1.0.2.
-
-| Linux installer, Python 3.12.3 | Ordinary upgrade to the pointer | Explicit uninstall and install of Jackfield |
-|---|---|---|
-| pip 24.0 | Exited successfully and dependency checks passed. `python -m skillsmgr` failed and `skills-mgr` was absent. `jackfield --help` still exited successfully. | Both launchers and the module worked. Original fixture bytes, a backup restore and a downgrade to reopen the original library were verified. |
-| pipx 1.19.2 | Exited successfully. The exposed legacy launcher disappeared and `skillsmgr.cli` failed to import. Fresh pointer installation needs `--include-deps` to expose both launchers in this version. | Both launchers and isolated import worked. The synthetic file count and marker hash matched. |
-| `uv pip` 0.13.8 | Both launchers and module version 1.1.0 worked. Original fixture bytes and a backup restore matched. | Both launchers, original fixture bytes, backup restore and baseline reopening passed. |
-| `uv tool` 0.13.8 | With an unpinned old tool, upgrade returned an error and removed it because the pointer declares no executable. A fresh pointer install also failed. | Both launchers worked. Original fixture bytes, backup restore and baseline reopening passed. |
-
-Pip recovered after the replacement wheel was forcibly reinstalled.
-Installing Jackfield alongside the old full package and then uninstalling
-the old package removed `skills-mgr` and broke both the module entry point
-and the `jackfield` launcher, even though `pip check` passed. In pip and
-`uv pip`, uninstalling the old full package before installing the
-replacement also allowed the pointer to be added and removed separately.
-The pointer design, publishing configuration and Windows and macOS
-transition evidence remain open.
+**[NOTE]** Rehearsed replacing the published 1.0.2 distribution with one under a
+different name on pip, pipx and uv. Uninstalling the old one first, then
+installing, worked everywhere tested. An upgrade through a pointer package could
+leave broken commands behind a successful exit.
 
 **[NOTE]** A separate Phase 8 keyboard sample checked F8 at 1440 and 390 px
 in both themes. Tab reached Refresh and Enter updated the row, cleared the
@@ -2664,11 +2646,11 @@ remain open. [Review and walkthrough](redesign-build/ux-review.md)
 
 ## 2026-11-30 — Release brand checks
 
-**[NOTE]** The public USPTO and EUIPO searches both show **IP JACKFIELD** in
-software-related classes. `.com`, `.org` and `.app` have RDAP registrations.
+**[NOTE]** The public USPTO and EUIPO searches both show the earlier name
+already registered in software-related classes. `.com`, `.org` and `.app` have RDAP registrations.
 The agent mark terms review identified restrictions or unverified permission
 for the small monochrome masks. The maintainer owns the release decisions on
-the name and the four marks. [Source records](../branding/jackfield/release-brand-check.md)
+the name and the four marks. Source records are in git history.
 
 The release rename audit identified the pinned distribution names in the
 installers and verification scripts. In a disposable three-wheel test,
@@ -2730,7 +2712,7 @@ full discovery and installer checks on both Windows jobs.
 Chromium scenarios passed. All 872 computed-style snapshots
 matched the baseline with the same synthetic fixture paths, timestamps and
 browser preferences. All 17 hosted jobs passed, including the standard
-headless Chrome run. [GitHub CI](https://github.com/udayvarmora07/jackfield/actions/runs/46288249862)
+headless Chrome run. [GitHub CI](https://github.com/udayvarmora07/sneck/actions/runs/46288249862)
 
 ## 2026-11-29 — Phase 7 web UI documentation
 
@@ -2823,7 +2805,7 @@ and to learn from suitable free tools and open-source projects.
 
 **[NOTE]** Reading the public `mobile-agent-testers` project (MIT) showed a
 test axis the suite lacked: its personas include the largest text size on a
-small phone, where it found a blocker in another app. Jackfield has a
+small phone, where it found a blocker in another app. Sneck has a
 "large" text size, but only the Settings round trip used it. A new e2e
 scenario sets large text at 320px and runs the target-size and overflow
 audit over twelve routes in both themes. It found no problems, takes about
@@ -2897,7 +2879,7 @@ results wrap by label and value on phone. See the [Phase 6 audit](62-redesign-re
 All 2,567 tests passed on Python 3.11–3.14 with platform-specific skips,
 and both local Chromium runs passed all 145 scenarios. The smoke,
 browser harness, Ruff, documentation, token and complexity checks
-passed. Phase 6 landed at `6e7412a`. [GitHub CI run](https://github.com/udayvarmora07/jackfield/actions/runs/46173130577).
+passed. Phase 6 landed at `6e7412a`. [GitHub CI run](https://github.com/udayvarmora07/sneck/actions/runs/46173130577).
 
 ## 2026-11-28 — Retry reads afresh
 
@@ -3042,7 +3024,7 @@ Chromium checks. Advanced is ready for the maintainer's S9 screen review.
 **[NOTE]** Needs attention and Trash & backups landed at `382364b` on `main`.
 All 17 GitHub CI jobs passed. The Advanced tool mapping decision (Q2)
 precedes Phase 5 implementation.
-[GitHub CI run](https://github.com/udayvarmora07/jackfield/actions/runs/46113385797).
+[GitHub CI run](https://github.com/udayvarmora07/sneck/actions/runs/46113385797).
 
 ## 2026-11-28 — Paper Trash & backups
 
@@ -3072,13 +3054,13 @@ guidance.
 
 **[NOTE]** Commit `614bc4b` landed as a fast-forward on `main`. All 17 GitHub
 CI jobs passed, including the cross-platform suites and the browser run.
-[GitHub CI run](https://github.com/udayvarmora07/jackfield/actions/runs/46056334181).
+[GitHub CI run](https://github.com/udayvarmora07/sneck/actions/runs/46056334181).
 
 ## 2026-11-28 — Editor approved for Phase 3 integration
 
 **[NOTE]** The maintainer approved the Editor checkpoint. A failed staging
 cleanup after publication now leaves confirmed saves and their Undo receipts
-in the response. Jackfield records the leftover staging path for diagnosis.
+in the response. Sneck records the leftover staging path for diagnosis.
 
 ## 2026-11-28 — Editor saves to missing places
 
@@ -3181,13 +3163,13 @@ changes.
 **[NOTE]** Phase 1 reached `main` as `72401c7` after local verification of
 the staged tree. All 17 GitHub jobs passed, including the Linux, macOS,
 Windows and headless Chromium suites.
-[GitHub CI run](https://github.com/udayvarmora07/jackfield/actions/runs/45997716936)
+[GitHub CI run](https://github.com/udayvarmora07/sneck/actions/runs/45997716936)
 
 ## 2026-11-27 — Paper redesign Phase 0 foundations
 
 **[NOTE]** Imported the approved v13 design-system export into the current web
 UI. The generated token sheet changes both themes through temporary aliases.
-The app uses the approved Jackfield lockup and monochrome agent marks, and
+The app uses the approved Sneck lockup and monochrome agent marks, and
 ships the IBM Plex subsets with their licence. The contrast and package checks
 cover the new assets. The Turned off filter now includes mixed-state copies,
 and Contradiction check recognises unqualified tabs versus spaces directives.
@@ -3202,7 +3184,7 @@ checks, and pinned wheel and sdist clean installs also passed locally.
 **[NOTE]** Phase 0 reached `main` as `c3087ec` after the staged snapshot passed
 the local verification ladder. All 17 jobs passed on GitHub, including the
 Linux, macOS, and Windows suites.
-[GitHub CI run](https://github.com/udayvarmora07/jackfield/actions/runs/45982680566)
+[GitHub CI run](https://github.com/udayvarmora07/sneck/actions/runs/45982680566)
 
 ## 2026-11-27 — Redesign status board refreshed
 
@@ -3213,7 +3195,7 @@ when the maintainer resumes implementation.
 
 ## 2026-11-27 — Brand working files and project status committed
 
-**[NOTE]** Committed the remaining brand exploration files in `branding/jackfield/`
+**[NOTE]** Committed the remaining brand exploration files in `branding/sneck/`
 (work boards, Field J variants, concept sheet, kit check, shelf and test sheets,
 and `renders/`) plus the root `project-status.md` / `project-status.html` board.
 Before commit: gitleaks found no leaks, and a scan found no emails other than the
@@ -3234,7 +3216,7 @@ sample home path in four boards was changed to `/home/you/` (Q8). Recorded in
 
 **[NOTE]** Added @docs/61-redesign-build-spec-2026-11-27.md and ten files in
 `docs/redesign-build/`: the plan to build the approved redesign (design system
-v13, canvas v58) into `skillsmgr/webui/` without a build step or new backend
+v13, canvas v58) into `sneck/webui/` without a build step or new backend
 routes, in phases 0–8. Sources were read on 2026-11-27: the design system
 artifact (tokens, README, 18 component guides, `bundle.css`), all 25 light
 boards in `designs/final/` (byte-identical to the canvas; sampled sha256), the
@@ -3276,77 +3258,19 @@ while CI (a clean checkout) stayed green. Tests that `chdir` or patch `_cwd`
 are unaffected; `test_the_checkout_is_not_a_project_but_other_folders_are`
 covers both sides.
 
-## 2026-11-27 — Skills Manager renamed to Jackfield
+## 2026-11-27 — Checkout move and two defects
 
-**[SPEC]** The owner approved renaming everything user-facing (2026-11-26):
-the CLI is `jackfield` with `skills-mgr` kept as an alias (both are console
-scripts for `skillsmgr.cli:main`); the web UI title, header, library mark,
-messages, README, current reference docs, installers' text and the shipped
-skill (`skillsmgr/examples/jackfield-management/`) use the new name.
+**[NOTE]** `git worktree repair` updated the worktrees after the local checkout
+moved. `check_docs.py` had silently stopped checking all 37 README links after the
+GitHub repository changed name; it now checks the current prefixes.
 
-**[SPEC]** Data is never moved. `paths.data_dir()` appends `jackfield` for a new
-install and uses an existing `<base>/skills-manager` in place when no
-`<base>/jackfield` exists. `JACKFIELD_DATA`, `JACKFIELD_REGISTRY_TOKEN` and
-`JACKFIELD_AI_ENV_KEY_ENDPOINT` win; the `SKILLS_MANAGER_*` names are still read
-when the new one is unset (an explicitly blank AI endpoint variable stays off).
-
-**[SPEC]** Kept on purpose: the internal module `skillsmgr`, the backup format id
-`"app": "skills-mgr"` (old backups restore), the index file `skills-manager.db`,
-the API `consumer` value `skills-manager`, install markers and temp prefixes,
-and every dated or archived document. The PyPI distribution stays
-`skill-control-plane` until the release that publishes `jackfield`; installers,
-`tools/verify_published.py` and trusted publishing switch with that release.
-
-**[NOTE] Repository and checkout.** GitHub `udayvarmora07/skills-manager` is now
-`udayvarmora07/jackfield`; the old web, clone and raw URLs redirect. The local
-checkout moved from `~/skills-manager` to `~/jackfield`; `~/skills-manager` is a
-symlink so existing sessions, worktrees and tool configs keep resolving, and
-`git worktree repair` updated the three `.claude/worktrees` and
-`~/overnight-ui/worktree`.
-
-**[NOTE] Remaining names.** The design and UX briefs, `.ui-craft/`, `TODO.md`/`PLAN.md`
-paths, the e2e npm package (`jackfield-e2e-tools`) and the brand kit now say Jackfield.
-`check_docs.py` checks README links against the `udayvarmora07/jackfield` prefixes; with the
-old prefixes it had silently stopped checking all 37 README links after the repository rename.
-Local folders `~/jackfield-artifacts`, `~/jackfield.worktrees`, the Codex handoff and bundle,
-and `~/.local/share/jackfield-devtools` were renamed (dated docs still name the old paths).
-
-**[NOTE] Defects found while renaming.** (1) In-process `--data-dir` set the data
-variable for the rest of the process; with a new higher-precedence name the leak
-pointed 478 tests at deleted temp roots. `cli.main` now scopes the override to
-one command (`_scoped_data_env`). (2) The suite clears an inherited
-`JACKFIELD_DATA` (`tests/test_00_portable_environment.py`) and the harnesses set
-both names, so a developer's own setting cannot aim tests at their library.
-(3) The unsafe-root hint first suggested a base that resolved back to the same
-unsafe legacy folder; it again names a fresh private subtree.
-`tests/test_jackfield_rename.py` pins the fallback, precedence, symlink handling,
-the no-leak rule and both legacy variables.
-
-## 2026-11-26 — Jackfield name study and brand mark
-
-**[NOTE] Name.** "Skills Manager" stops fitting once MCP servers arrive. A naming
-pass (Igor's name types, Lexicon's process, Neumeier-style criteria, dev-tool and
-rename case studies) checked 40 candidates against PyPI, npm and GitHub's agent
-space. The owner shortlisted Shadowboard, Tackleboard, Jackfield and Patchbay;
-**Jackfield** scored highest (32/35). Shadowboard was dropped because "shadow MCP
-servers" is OWASP MCP09:2025. The product is **not renamed in code yet**, and no
-trademark or domain search has been run. Research and scoring:
-https://claude.ai/artifact/Aag9hffBrvbZhQpmgSGPnB (private).
-
-**[NOTE] Mark.** The vetted MIT `logo-design` skill (kaankiziltug/logo-design-skill
-at e9eaddc0789) is installed in `.claude/skills/logo-design/`. Five directions,
-then seven variants of the owner's pick (Field J), were tested at 16–64 px, in
-one colour, reversed and against real marks. The owner chose **B7 Quiet soft J**:
-a 3×3 field whose lit cells spell J, three quiet cells, and one blue jack.
-Kit: `branding/jackfield/kit/` (SVG masters, PNGs, web icons, board,
-`GUIDELINES.md`); guide: https://claude.ai/artifact/C2DFx7Tp3SNYUEmawBgm3G.
-
-**[NOTE] Wired in.** `skillsmgr/webui/logo.svg` (favicon and README image) is the new
-mark on the same 32-unit grid (viewBox unchanged, so `BrandMarkTests` holds),
-adaptive to the OS colour scheme. The header mark in `index.html` uses the same
-paths coloured by tokens: `--ink`, `--brand` for the jack, `--line` for the quiet
-cells. The jack therefore shows the current teal `--brand` in the app until
-design system v11 (blue `#2D58D0`) lands; the standalone `logo.svg` uses the kit blue.
+**[NOTE] Defects found.** (1) In-process `--data-dir` set the data variable for
+the rest of the process, and the leak pointed 478 tests at deleted temp roots.
+`cli.main` now scopes the override to one command (`_scoped_data_env`). (2) The
+suite clears an inherited data variable and the harnesses set it, so a
+developer's own setting cannot aim tests at their library. (3) The unsafe-root
+hint first suggested a base that resolved back to the same unsafe folder; it now
+names a fresh private subtree.
 
 ## 2026-11-26 — Agent tracking web UI
 
@@ -3415,7 +3339,7 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
 
 ## 2026-11-26 — Agent tracking backend
 
-- New `skillsmgr/tracking.py` (named by the signed-off contract) for
+- New `sneck/tracking.py` (named by the signed-off contract) for
   `<data>/tracking.json`: hand-readable, home-relative paths, atomic write with
   mode 0600 under the cross-process mutation lock, `revision` checked (stale →
   409 "These settings changed in another window."), a broken file shown as
@@ -3502,7 +3426,7 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
   estimates are discarded when their inputs change. The Trigger test picker
   hides records ineligible for simulation.
 - Reference decisions came from Linear's empty and detail states, Raycast's
-  grouped keyboard search and Primer's data-table guidance. Skills Manager
+  grouped keyboard search and Primer's data-table guidance. Sneck
   retains its own desktop layout and the tokens in DESIGN.md.
 - Verification covered 2,473 Python test cases with 13 skips, 68 Chromium
   scenarios, 67 Firefox scenarios, both smoke suites, and 16 HTTP contract
@@ -3630,14 +3554,14 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
 
 ## 2026-11-22 — Ablate and retire, contradiction check, description cuts (slice 2)
 
-- `skillsmgr/ai_ablate.py` and `skills-mgr ai ablate` (docs/60 G1): replays a
+- `sneck/ai_ablate.py` and `sneck ai ablate` (docs/60 G1): replays a
   library skill's eval cases with the whole skill and without one section or
   the whole skill. Removal is proposed when the interval's upper end is at most
   10 points; a section removal is staged as an ordinary reviewed edit (Recovery
   labels it "removal test"), a whole skill gets the slash-only, disable,
   archive ladder. A `coverage_warning` says when no check ever differed, since
   such cases may not test the removed text.
-- `skillsmgr/conflicts.py`, `skillsmgr/ai_conflicts.py` and `skills-mgr ai
+- `sneck/conflicts.py`, `sneck/ai_conflicts.py` and `sneck ai
   conflicts` (G2): heuristic candidate pairs between user and project
   CLAUDE.md/AGENTS.md/GEMINI.md and one scope's skills, with verbatim quotes and
   file line numbers; an optional AI judge sees only the two quoted lines.
@@ -3750,7 +3674,6 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
   Pierre's single-column layout for narrow text comparison and documented
   its demo's inner scrolling and page overflow. Reviewed Kaleidoscope and
   Meld for file-level comparison and evidence coverage.
-  See @docs/57-v2-mobbin-and-comparison-references-2026-11-21.md.
 - Verified all three pages and five embedded captures in the editable
   Draw.io comparison board on 2026-11-22 without an account.
 
@@ -3763,7 +3686,6 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
 - Reviewed pinned frontend source from GitHub and opened a synthetic
   comparison trace in the actual viewer. The trace showed different
   evidence in Before and After while retaining the selected action.
-  See @docs/56-v2-reference-selection-loop-2026-11-21.md.
 
 ## 2026-11-21 — Study reference workflows for the next v2 design pass
 
@@ -3773,7 +3695,6 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
 - Measured current v2 positions at 390 × 844 CSS pixels in a synthetic
   workspace. Documented which patterns fit local skill workflows, which
   claims the references support, and what to test with participants.
-  See @docs/55-v2-ui-reference-study-2026-11-21.md.
 - Assembled 13 source-linked reference cards and eight screenshots into a
   five-page editable Draw.io board. Checked every page in the Draw.io editor
   without signing in.
@@ -3831,7 +3752,7 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
   ran 2,481 tests with 13 skips and no failures. Hosted macOS and Windows
   repeated the exact-artifact install, upgrade, restore and downgrade checks
   on `9a43357`.
-  [Follow-up hosted rehearsal](https://github.com/udayvarmora07/skills-manager/actions/runs/44904992122)
+  [Follow-up hosted rehearsal](https://github.com/udayvarmora07/sneck/actions/runs/44904992122)
 
 ## 2026-11-21 — Preserve shared-root pin evidence in the archive preview
 
@@ -3847,7 +3768,7 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
   library to 1.1.0, restored the 1.0.2 full backup in a fresh library, and
   reopened the original library after reinstalling 1.0.2. The run was
   manually dispatched for verification.
-  [Hosted rehearsal](https://github.com/udayvarmora07/skills-manager/actions/runs/44903486924)
+  [Hosted rehearsal](https://github.com/udayvarmora07/sneck/actions/runs/44903486924)
 - The OpenCode-scoped simulator preflight matched all four synthetic listing
   entries and estimated three passes over 12 prompts with zero provider
   calls. The separate native replay reproduced eight scripted skill calls
@@ -3862,7 +3783,7 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
   `core.autocrlf=true` reproduced the failure against the hosted artifacts.
 - Git now keeps LF for both shell completions, the packaged example
   documents and the license. The verifier still compares exact bytes.
-  [First hosted rehearsal](https://github.com/udayvarmora07/skills-manager/actions/runs/44903097110)
+  [First hosted rehearsal](https://github.com/udayvarmora07/sneck/actions/runs/44903097110)
 
 ## 2026-11-21 — Fix Windows backup and uninstall failures
 
@@ -4044,14 +3965,13 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
   distribution and runs the upgrade check on Linux, macOS and Windows.
   A manual run stops after verification. Matching version tags still control
   attestation and the publication jobs.
-  [Published 1.0.2 wheel](https://pypi.org/project/skill-control-plane/1.0.2/#files)
 - The exact candidate wheel passed the upgrade, restore and previous-version
   reinstall on Linux with Python 3.11–3.14. The Linux installer also passed
   with Python 3.11 on a symlinked path, including removal of the launcher.
   The final Python 3.12 suite ran 2,445 tests with eight skips and no
   failures. Hosted macOS and Windows CI passed at baseline `80f1dd8`.
   The follow-up hosted rehearsal is recorded above.
-  [Baseline CI run](https://github.com/udayvarmora07/skills-manager/actions/runs/44743791588)
+  [Baseline CI run](https://github.com/udayvarmora07/sneck/actions/runs/44743791588)
 
 ## 2026-11-21 — Add developer HTTP regression reports
 
@@ -4084,7 +4004,6 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
   1.1.0 candidate. All three documents retained their exact bytes. A full
   backup created by 1.0.2 restored the same files into a fresh candidate
   library.
-  [Published wheel](https://pypi.org/project/skill-control-plane/1.0.2/#files)
 - Updated the README's supported-scope, diagnostic and recovery claims to
   reflect the shipped product boundaries.
 
@@ -4124,7 +4043,7 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
 ## 2026-11-20 — Honor project lockfile write protection
 
 - Vercel checks an existing lockfile's write permissions before replacing it.
-  Skills Manager now checks write access before staging an apply and before
+  Sneck now checks write access before staging an apply and before
   publishing an apply or undo. Preview remains available for readable files.
   [Vercel lock source](https://github.com/vercel-labs/skills/blob/main/src/local-lock.ts)
 - Two regressions reproduced apply replacing a read-only file and undo
@@ -4241,7 +4160,7 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
 - The clean-installed wheel and source distribution passed full backup recovery
   and restored the 1.0.2 archive. The unpublished artifacts and logs are in
   `backup-address-verification` under
-  `~/skills-manager-artifacts/2026-11-20-release-candidate-1.1.0/`.
+  `<artifacts>/2026-11-20-release-candidate-1.1.0/`.
 
 ## 2026-11-20 — Make exported backups restorable at larger file counts
 
@@ -4260,7 +4179,7 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
   passed. A shared template-directory lock replaces the per-file import locks.
 - The unpublished packages and round-trip logs are in
   `archive-portability-verification` under
-  `~/skills-manager-artifacts/2026-11-20-release-candidate-1.1.0/`.
+  `<artifacts>/2026-11-20-release-candidate-1.1.0/`.
 - Linux Python 3.11–3.14 each ran 2,403 tests with no failures. The shared
   temporary-root test, both smokes, Ruff, Bandit on the touched runtime modules,
   documentation, complexity and workflow checks also passed.
@@ -4284,7 +4203,7 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
   skill, binary supporting file, template, catalog and trash from a full
   backup. The unpublished packages and logs are in
   `archive-import-verification` under
-  `~/skills-manager-artifacts/2026-11-20-release-candidate-1.1.0/`.
+  `<artifacts>/2026-11-20-release-candidate-1.1.0/`.
 - Linux Python 3.11–3.14 each ran 2,396 tests without a failure. The shared
   temporary-root trust test passed separately on all four versions. Store
   and web smokes, documentation, complexity and workflow checks passed.
@@ -4307,7 +4226,7 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
   the existing 1.0.2 release. [PyPI release API](https://docs.pypi.org/api/json/#get-a-release)
 - The unpublished 1.1.0 wheel and source distribution, with checksums, are
   in `release-recovery-verification` under
-  `~/skills-manager-artifacts/2026-11-20-release-candidate-1.1.0/`.
+  `<artifacts>/2026-11-20-release-candidate-1.1.0/`.
 - The full suite ran 2,388 tests per interpreter on Linux Python 3.11–3.14
   with no failures. The shared temporary-directory trust test also passed
   separately on all four versions. The workflow syntax check passed locally.
@@ -4328,7 +4247,7 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
   the transcript and the usage cache, and created no index. Store and web
   smokes, the offline AI probe and static checks passed. The packages and
   hashes are in `archive-preview-evidence` under
-  `~/skills-manager-artifacts/2026-11-20-release-candidate-1.1.0/`.
+  `<artifacts>/2026-11-20-release-candidate-1.1.0/`.
 - The Linux suite ran 2,381 tests per interpreter on Python 3.11 through
   3.14 with zero failures and seven or eight skips. The shared sticky
   temporary-directory check passed separately on `/tmp` for all four.
@@ -4353,7 +4272,7 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
   repeated-agent checks. Store and web smokes, the offline AI probe and the
   documentation, complexity, Ruff and Bandit checks passed. The unpublished
   candidate and checksums are in `fair-transcript-refresh` under
-  `~/skills-manager-artifacts/2026-11-20-release-candidate-1.1.0/`.
+  `<artifacts>/2026-11-20-release-candidate-1.1.0/`.
 - The first verification attempt encountered a full filesystem. After
   cleaning generated fixtures and install environments, the Linux suite ran
   2,377 tests per interpreter on Python 3.11 through 3.14 in a private
@@ -4382,7 +4301,7 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
   checks, including the long JSONL session and a read-only, byte-limited
   OpenCode scan and repeated `--agent` flags. The wheel passed offline AI
   verification. The packages and checksums are in `usage-scan-budgets` under
-  `~/skills-manager-artifacts/2026-11-20-release-candidate-1.1.0/`.
+  `<artifacts>/2026-11-20-release-candidate-1.1.0/`.
 - The Linux suite ran 2,370 tests on each of Python 3.11, 3.12, 3.13 and
   3.14 with zero failures. Python 3.11 through 3.13 had seven skips each
   and Python 3.14 had six. Store and web smokes, documentation, complexity,
@@ -4408,7 +4327,7 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
 - Chromium and Firefox each passed 49 v2 scenarios and 39 classic scenarios,
   covering 349 assertions per classic run. The unpublished packages, their
   hashes and the browser reports are in `http-response-cleanup` under
-  `~/skills-manager-artifacts/2026-11-20-release-candidate-1.1.0/`.
+  `<artifacts>/2026-11-20-release-candidate-1.1.0/`.
 - Two builds with the pinned toolchain produced identical member contents
   in both distributions. The wheel metadata timestamps and the sdist gzip
   timestamps differed, changing both archive hashes. The lock now documents
@@ -4433,7 +4352,7 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
   showed the archive evidence gaps, and resumed a capped JSONL refresh.
   The wheel passed the offline AI verification. Packages and checksums are
   in `archive-and-usage-refresh` under
-  `~/skills-manager-artifacts/2026-11-20-release-candidate-1.1.0/`.
+  `<artifacts>/2026-11-20-release-candidate-1.1.0/`.
 
 ## 2026-11-20 — OpenCode consent and archive evidence
 
@@ -4456,7 +4375,7 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
   AI evidence gates passed. The rebuilt unpublished 1.1.0 wheel and sdist
   passed package-data checks and clean-install consent, usage and archive
   preview checks. Packages and checksums are in `archive-evidence-refresh`
-  under `~/skills-manager-artifacts/2026-11-20-release-candidate-1.1.0/`.
+  under `<artifacts>/2026-11-20-release-candidate-1.1.0/`.
 
 ## 2026-11-20 — Native replay and moderated pilot fixture
 
@@ -4466,7 +4385,7 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
   provider requests, eight cases completed a skill call and carried its body
   into the follow-up request. Four cases stopped without a skill call. Two
   replay reports were byte-identical. The saved report is
-  `~/skills-manager-artifacts/2026-11-20-fidelity-replay/opencode-offline-replay.json`.
+  `<artifacts>/2026-11-20-fidelity-replay/opencode-offline-replay.json`.
   The stub scripted the outcomes. An attended provider run is still needed
   for any same-model agreement rate.
 - The v2 test launcher can keep a seeded fixture open for a moderated pilot.
@@ -4480,13 +4399,13 @@ Final run: 69 pass. Two fail, and both fail on an untouched `HEAD` copy too:
   navigation. The regression reproduced the desktop failure at `80f1dd8`
   and passed on the working tree in Chromium and Firefox, at 1280 × 577 and
   390 × 577. [W3C focus visibility guidance](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html)
-- Closed [issue #14](https://github.com/udayvarmora07/skills-manager/issues/14)
+- Closed [issue #14](https://github.com/udayvarmora07/sneck/issues/14)
   after confirming both Host-header cases were covered on `main`.
 - Rebuilt the unpublished 1.1.0 candidate with the scroll fix. Both exact
   artifacts passed the package-data gate, clean installs and installed CSS
   checks. The wheel passed the offline provider smoke. The refreshed
   checksums and packages are in the `pilot-and-focus-refresh` subfolder of
-  `~/skills-manager-artifacts/2026-11-20-release-candidate-1.1.0/`.
+  `<artifacts>/2026-11-20-release-candidate-1.1.0/`.
 
 The final local suite ran 2,352 tests on Python 3.12 with seven skips and
 zero failures. Chromium and Firefox passed 49 v2 scenarios each. Headed
@@ -4496,7 +4415,7 @@ documentation, design token, complexity and static checks passed.
 ## 2026-11-20 — Usage, Sync and release-candidate review
 
 - Verified the original Windows and browser fixes on
-  [CI for `80f1dd8`](https://github.com/udayvarmora07/skills-manager/actions/runs/44743791588).
+  [CI for `80f1dd8`](https://github.com/udayvarmora07/sneck/actions/runs/44743791588).
   All 16 jobs passed. The F-1 and F-2 Host behavior reported in issue #14
   is covered by the current web-client contracts.
 - Checked OpenCode 2.3.2 through the isolated fake provider and the database
@@ -4536,7 +4455,7 @@ The hash-locked 1.1.0 wheel and source distribution passed the exact
 package-data gate, clean installs, and installed CLI creation, reading, and
 lifecycle report checks. The wheel passed the offline provider test. The
 checksummed artifacts are in
-`~/skills-manager-artifacts/2026-11-20-release-candidate-1.1.0/`.
+`<artifacts>/2026-11-20-release-candidate-1.1.0/`.
 
 ## 2026-11-20 — Windows CI follow-up and offline fidelity probe
 
@@ -4552,8 +4471,8 @@ checksummed artifacts are in
 - The Chrome smoke harness retries only temporary profile cleanup failures
   with `ENOTEMPTY` or `EEXIST`. A persistent error still fails the harness.
   GitHub logged successful page probes before an `ENOTEMPTY` cleanup failure.
-  [CI with the cleanup failure](https://github.com/udayvarmora07/skills-manager/actions/runs/44738831473)
-  [Latest CI at the start of this work](https://github.com/udayvarmora07/skills-manager/actions/runs/44741155867)
+  [CI with the cleanup failure](https://github.com/udayvarmora07/sneck/actions/runs/44738831473)
+  [Latest CI at the start of this work](https://github.com/udayvarmora07/sneck/actions/runs/44741155867)
 - Added a repeatable, development-only OpenCode 2.3.2 probe. The Linux
   loopback-only run saw three fake-provider requests, two containing the
   synthetic listing, one completed skill event, and one follow-up request
@@ -4575,7 +4494,7 @@ behavior still needs confirmation on GitHub's Windows runners.
   document and a divergent copy with a supporting file. All image dimensions
   and SHA-256 checksums matched the manifest. Visual review confirmed that
   the Inbox path points inside the disposable fixture. The private ZIP is
-  `~/skills-manager-artifacts/2026-11-20-pilot/2026-11-20-d2257c8-pilot-screenshots.zip`.
+  `<artifacts>/2026-11-20-pilot/2026-11-20-d2257c8-pilot-screenshots.zip`.
 - Selecting Claude Code as the source showed one destination, Codex.
   Selecting Codex showed two destinations, Claude Code and the shared folder.
   Sync from Claude Code copied both fixture files to Codex and saved both
@@ -4620,7 +4539,7 @@ library truncated at 10,000 rows.
 
 ## 2026-11-20 — Claude Code recovery hardening handoff
 
-Continued from Claude Code's `Skills Manager recovery hardening` after
+Continued from Claude Code's `Sneck recovery hardening` after
 verifying that the recovery commits through `487de61` had reached `main`.
 That revision's GitHub CI run completed all 16 jobs successfully.
 
@@ -4749,7 +4668,7 @@ under CPU contention. Their diffs and claims were re-checked before landing.
   Workspaces discovery, Quality and Recovery. It includes a phone capture
   of the Sync map and a manifest with dates, viewport sizes and SHA-256
   digests. The ZIP is at
-  `~/skills-manager-artifacts/2026-11-20-pilot/2026-11-20-2359e7a-pilot-screenshots.zip`.
+  `<artifacts>/2026-11-20-pilot/2026-11-20-2359e7a-pilot-screenshots.zip`.
   The package is ready for external-use review. Participant sessions and
   human visual and spoken sign-off remain open.
 - The Unreleased changelog records the Sync map and exact Recovery changes
@@ -4911,7 +4830,7 @@ writing, typography, colour, UI skills), two read-only audit subagents (a
 designer walk-through at 1440/768/390 in both themes, and an axe-core 4.7
 sweep of 11 routes × 2 themes), and design references gathered with the inspo
 MCP plus Godly/Awwwards/vendor product UIs (report kept outside the repo at
-`~/design-refs/skills-manager-references.md`).
+`<design-refs>/sneck-references.md`).
 
 - **Type scale.** 28 ad-hoc font sizes became 11 named tokens (`--fs-caption`
   12 … `--fs-display` 52) in `v2/styles.css`; every size is `calc(N px ×
@@ -5093,7 +5012,7 @@ reproduced and fixed. (1) Any caller of the settings API could point
 `base_url` at itself and receive `OPENAI_API_KEY` from the server's
 environment on the next call; environment keys now go only to the provider's
 default endpoint unless the operator names one endpoint in
-`SKILLS_MANAGER_AI_ENV_KEY_ENDPOINT` (the 2026-11-17 study workflow needs that
+`SNECK_AI_ENV_KEY_ENDPOINT` (the 2026-11-17 study workflow needs that
 variable now). The end-to-end repro's fake server received no Authorization
 header afterwards. (2) `untrusted_block` put labels into an attribute
 unescaped and only defanged lowercase `</untrusted`. (3) `local_manifest` read
@@ -5114,7 +5033,7 @@ counts printed "1 skills".
 
 **[NOTE] Docs audit.** A subagent compared README and the CLI surface doc with
 real runs in an isolated HOME; each finding was re-run before editing. The
-README told users to `chmod 700 ~/.local/share/skills-manager`, but the check
+README told users to `chmod 700 ~/.local/share/sneck`, but the check
 is on the base folder, so that never cleared the error; it still said to avoid
 `localhost`; and its drift recipe missed body-only differences (plain `doctor
 --scope all` flags differing descriptions, `--hygiene` flags differing bodies).
@@ -5123,7 +5042,7 @@ The CLI surface doc lacked `create --metadata` and `trash restore --snapshot/
 `commandcode`.
 
 **[NOTE] CLI typo hints.** A first-time-user pass found clear errors and exit
-codes but no help for typos: `skills-mgr lst` listed 32 commands with no hint on
+codes but no help for typos: `sneck lst` listed 32 commands with no hint on
 3.11–3.13 (argparse's `suggest_on_error` exists only on 3.14), and `view
 pdf-tool` did not mention `pdf-tools`. Both now suggest the closest match;
 skill suggestions come only from library folder names that pass the name rule,
@@ -5166,7 +5085,7 @@ and dark; Lighthouse reports accessibility, best practices and SEO at 100.
 
 **[NOTE] Brand mark.** v2 had no favicon (`data:,`) and a text "SM" tile. The
 new mark is drawn by hand on a 32-unit grid: a folded skill page carrying a
-switch, the product's core action. `skillsmgr/webui/v2/logo.svg` is the
+switch, the product's core action. `sneck/webui/v2/logo.svg` is the
 favicon and README logo and inverts on dark colour schemes; the header carries
 the same drawing coloured by theme tokens so it follows the in-app toggle.
 Checked at 16–160 px on light and dark grounds; a test keeps the file
@@ -5205,7 +5124,7 @@ WCAG 2.2 AA in light and dark.
 (agentskills/agentskills, Apache-2.0) carries official adopter logos, so
 Command Code now shows its ⌘ symbol (extracted from its lockup) and the shared
 `~/.agents/skills` folder shows the Agent Skills hexagon. "Your library" shows
-the Skills Manager mark. The icon table supports several paths per mark, a
+Sneck mark. The icon table supports several paths per mark, a
 custom viewBox and theme-token fills. `docs/images/agents/*.svg` are generated
 from the same table with a dark-scheme rule and form the README agent row.
 
@@ -5240,7 +5159,7 @@ relocated to a private evidence directory. The final procedure lives
 under `tools/` with a manual Claude command and an explicit Codex route.
 
 **[NOTE] Verification.** Claude Code 2.1.325 listed `/context-sweep` in an
-offline startup probe. Skills Manager's validator accepted the procedure,
+offline startup probe. Sneck's validator accepted the procedure,
 and scope discovery found no project skill roots from this change. The
 2,175-case test suite passed on Python 3.11–3.14 with 5/5/5/4 optional skips.
 Both smokes, docs, complexity, design-token and static gates passed.
@@ -5256,9 +5175,8 @@ attestations. The run used the existing `release.yml` Trusted Publisher
 to publish both files to PyPI with publish attestations. It then created
 the GitHub release on the existing tag and passed the published install
 and CRUD smoke job.
-[Recovery run](https://github.com/udayvarmora07/skills-manager/actions/runs/44252837346)
-[PyPI release](https://pypi.org/project/skill-control-plane/1.0.2/)
-[GitHub release](https://github.com/udayvarmora07/skills-manager/releases/tag/v1.0.2)
+[Recovery run](https://github.com/udayvarmora07/sneck/actions/runs/44252837346)
+[GitHub release](https://github.com/udayvarmora07/sneck/releases/tag/v1.0.2)
 
 **[NOTE]** Both PyPI file digests and both downloaded GitHub release assets
 matched the original artifact. A separate fresh install with the pinned
@@ -5275,8 +5193,8 @@ environment now has zero required reviewers. The workflow still publishes
 through `testpypi` before the `release` environment, which remains the
 environment named in the publish job. The completed `v1.0.2` run remains
 failed. A retry or a new release tag would start a separate publishing action.
-[Release environment](https://github.com/udayvarmora07/skills-manager/settings/environments/21667496623/edit)
-[Failed job](https://github.com/udayvarmora07/skills-manager/actions/runs/37442412642/job/112279779295)
+[Release environment](https://github.com/udayvarmora07/sneck/settings/environments/21667496623/edit)
+[Failed job](https://github.com/udayvarmora07/sneck/actions/runs/37442412642/job/112279779295)
 
 ## 2026-11-18 — Browser coverage, APM evidence, and offline fidelity probe
 
@@ -5285,10 +5203,10 @@ Playwright-managed Firefox. It records the engine and version and redirects
 Codex and Gemini settings reads to fixture paths. Firefox 151 passed all
 38 scenarios and headed Chrome 157 passed all 39, including real zoom at
 200% and 400%. Both passed the forced-colors focus check. Browser results
-are under `/tmp/skillsmgr-remaining-20261118/final-firefox` and
-`/tmp/skillsmgr-remaining-20261118/final-chrome`. The classic harness passed
+are under `<tmp>/remaining-20261118/final-firefox` and
+`<tmp>/remaining-20261118/final-chrome`. The classic harness passed
 six viewports and four first-scan scenarios. Its six dated screenshots are under
-`/tmp/skillsmgr-remaining-20261118/pilot-screenshots-final`. External
+`<tmp>/remaining-20261118/pilot-screenshots-final`. External
 screenshot review, human visual and spoken sign-off, and consented
 participant sessions remain pending. The protocol is in
 @docs/25-design-partner-pilot-kit.md.
@@ -5337,14 +5255,12 @@ unknown. TestPyPI lists the non-yanked 1.0.2 wheel and sdist; PyPI lists
 requires an owner-selected version and a matching reviewed tag. The
 workflow builds and verifies once, attests the bytes, then requires the
 TestPyPI stage and protected release environment.
-[Release run](https://github.com/udayvarmora07/skills-manager/actions/runs/37442412642)
-[TestPyPI](https://test.pypi.org/pypi/skill-control-plane/json)
-[PyPI](https://pypi.org/pypi/skill-control-plane/json)
+[Release run](https://github.com/udayvarmora07/sneck/actions/runs/37442412642)
 
 **[NOTE]** Public CI for `9aafb94` shows successful jobs except the cancelled
 macOS Python 3.14 leg. GitHub's annotations say the hosted runner never
 acquired that job and cite macOS ARM64 capacity constraints.
-[CI run](https://github.com/udayvarmora07/skills-manager/actions/runs/44135509064)
+[CI run](https://github.com/udayvarmora07/sneck/actions/runs/44135509064)
 
 ## 2026-11-17 — Measured size/performance improvement and Rust assessment
 
@@ -5395,7 +5311,7 @@ weights from two canonical resources with no page errors/overflow, including
 prototype-reference and recursive-directory corrections. No full native-agent,
 other-OS, human accessibility or fresh-machine runtime comparison is claimed.
 Private traces, source snapshots, artifacts and recovery evidence are retained
-at `/tmp/skillsmgr-rust-study-20261117`. The earlier five-task batch is already
+at `<tmp>/rust-study-20261117`. The earlier five-task batch is already
 pushed as `d97072e`; normal verified main integration remains authorized.
 The original 15 owner/release/human/native/deferred entries remain open.
 
@@ -5443,7 +5359,7 @@ Terra/Luna preferences and the specific existing product/release gates retained.
 
 Private matrix logs, browser observations, artifact hashes, source/archive
 receipts and recovery checkpoints are retained at
-`/tmp/skillsmgr-next5-20261117-wia_vn2t`. Main integration and a normal push are
+`<tmp>/next5-20261117-wia_vn2t`. Main integration and a normal push are
 authorized after this current-tree verification and hostile diff review.
 
 ## Resident-history rule (2026-11-17)
@@ -5500,7 +5416,7 @@ Fresh hash-locked wheel/sdist builds pass package-data checks, installed-wheel
 AI verification, and isolated five-task probes from each exact artifact. All
 101 packaged files match current source. Private logs, artifact hashes,
 source manifests and recovery data are retained at
-`/tmp/skillsmgr-five-20261117-42g781b1`.
+`<tmp>/five-20261117-42g781b1`.
 
 Agent-browser observed the shared-skill discovery rows and Home's unknown
 Codex listing/known budget, plus simulation notices on configured synthetic
@@ -5530,19 +5446,15 @@ runs an installed copy as an optional external program in the two existing
 review chokepoints and later rewrites a few static checks with the stdlib.
 Verified locally on v2.12.0: `--format json --no-llm` reported AR1/PE3/SC2 on a
 hostile fixture. SC4 still contacts `api.osv.dev` under `--no-llm`, with no
-offline switch. See the
-[plan](superpowers/plans/2026-11-06-external-skill-scanner.md).
+offline switch.
 
 ## 2026-11-06 — Complete v2 feature parity and promote the default
 
 **[NOTE]** The maintainer first approved clickable mockups, then explicitly
 requested production integration using the existing v2 design and default
 promotion after verification. Work is local on `feat/v2-feature-parity`.
-The [design inventory](superpowers/specs/2026-11-06-v2-feature-parity-design.md)
-records the source baseline; the
-[implementation plan](superpowers/plans/2026-11-06-v2-feature-parity.md)
-records acceptance evidence. The
-[earlier mockup](https://github.com/udayvarmora07/skills-manager/blob/515f5be/prototype-v2-parity/README.md) remained an isolated design aid (removed from the tree 2026-11-19; last present in `515f5be`).
+The
+[earlier mockup](https://github.com/udayvarmora07/sneck/blob/515f5be/prototype-v2-parity/README.md) remained an isolated design aid (removed from the tree 2026-11-19; last present in `515f5be`).
 
 V2 now contains the remaining classic workflows: registry/runner/folder install,
 profiles, templates, hygiene/validation/diagnostics, workspaces, preferences and

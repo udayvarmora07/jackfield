@@ -1,4 +1,4 @@
-# Jackfield UI — Project status
+# Sneck UI — Project status
 
 ## Path
 
@@ -26,9 +26,8 @@ approved UX brief contains the journey maps for the redesign and Agent tracking.
   `DESIGN.md` explains how to use the system. Q5 records the browser-local
   backup date. Q2 approves the Advanced tool mapping for Phase 5.
   See the [decision register](docs/redesign-build/09-open-questions-and-risks.md).
-- The handoff package predates Jackfield branding, design system v13 and the
-  final boards. Phase 5 committed it in `3c67c42` after the maintainer
-  included it in the November 28 push request. The refresh awaits Q9 review.
+- The handoff package predated design system v13 and the final boards. It was
+  removed from the tree on 2026-12-23; git history keeps it.
 
 ## Last check
 
@@ -37,7 +36,7 @@ approved UX brief contains the journey maps for the redesign and Agent tracking.
 dialog drawer, inline Connect, Worth a look, Advanced AI group removed, AI
 settings in Settings); UX review findings 9 and 10 are fixed (`a236179`,
 `dee3032`); the codebase untangling merged. Canvas is at version 68; the
-"Jackfield" Design artifact was last updated 2026-12-07.
+second Design artifact was last updated 2026-12-07.
 
 Open: UX review findings 1, 11 and 12 are design decisions; S9 and S11
 (Settings, after the AI move) await the maintainer's review; Rounds 7–9 boards
@@ -64,6 +63,6 @@ not say which device it was made on.
 
 No design questions from the UX review are open. Finish the
 [Phase 8 acceptance checks](docs/redesign-build/07-build-plan.md#phase-8--acceptance).
-Release review includes the [Jackfield name and agent marks](branding/jackfield/release-brand-check.md).
+Release review includes the name and agent marks.
 [Build progress](docs/redesign-build/build-progress.md) ·
 [Status board](project-status.html)

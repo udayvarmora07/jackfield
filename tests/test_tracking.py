@@ -1,6 +1,6 @@
 """Agent tracking (web only, B1): ``<data>/tracking.json`` and its three routes.
 
-Hermetic: HOME, $SKILLS_MANAGER_DATA and the working directory are a fresh
+Hermetic: HOME, $SNECK_DATA and the working directory are a fresh
 temp tree per test.  Tracking is a
 view, never a change on disk; untracked agents are absent from every web route
 and refused by every write; the CLI keeps seeing every scope.
@@ -8,6 +8,7 @@ and refused by every write; the CLI keeps seeing every scope.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import stat
@@ -38,9 +39,9 @@ class TrackingServerCase(unittest.TestCase):
         self.home.mkdir()
         self.work = self.home / "work"
         self.work.mkdir()
-        saved = {key: os.environ.get(key) for key in ("HOME", "SKILLS_MANAGER_DATA")}
+        saved = {key: os.environ.get(key) for key in ("HOME", "SNECK_DATA")}
         os.environ["HOME"] = str(self.home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.root / "data")
+        os.environ["SNECK_DATA"] = str(self.root / "data")
         cwd = os.getcwd()
         os.chdir(self.work)
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import unittest
 
 from sneck.bundles import BundleError, bundle_digest, canonical_manifest, sign_manifest, verify_manifest

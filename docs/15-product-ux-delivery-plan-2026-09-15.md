@@ -42,8 +42,7 @@ hybrid Library, and provenance workflows were still proposed task-center work.
 The subsequent 2026-09-21 frontend slices shipped Quality, Install/Recovery,
 Settings, hybrid Library, and bounded provenance presentation over those seams.
 Implementation-agent visual inspection and stateful CDP
-automation are complete in
-`.specs/evidence/ui-overview-2026-09-21-final/`, with six viewport captures and
+automation are complete, with six viewport captures and
 `scenarios/` captures for empty, search, form validation, error/success
 feedback, divergent detail, destructive confirmation, disabled filtering,
 recovery, and dark theme. The probes reported zero console/runtime errors,

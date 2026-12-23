@@ -1,8 +1,8 @@
-# AI Features Design — Skills Manager
+# AI Features Design — Sneck
 
 **Version 0.1.0**
 
-**AI manifest**: Proposal, not shipped work. It covers which LLM features belong in skills-manager, the rules they must follow, a bring-your-own-key (BYOK) architecture, costs, threats, and the decisions the maintainer must make first. Written 2026-11-06 after the maintainer asked for BYOK LLM support and for deeper thinking about AI features. The only shipped AI path today is the SkillSpector hook's optional LLM stage (`external_scan.py`). Model facts come from the bundled Claude API reference (cached 2026-10-06) and must be rechecked before implementation. Nothing here is approved until the decisions in §8 are answered.
+**AI manifest**: Proposal, not shipped work. It covers which LLM features belong in Sneck, the rules they must follow, a bring-your-own-key (BYOK) architecture, costs, threats, and the decisions the maintainer must make first. Written 2026-11-06 after the maintainer asked for BYOK LLM support and for deeper thinking about AI features. The only shipped AI path today is the SkillSpector hook's optional LLM stage (`external_scan.py`). Model facts come from the bundled Claude API reference (cached 2026-10-06) and must be rechecked before implementation. Nothing here is approved until the decisions in §8 are answered.
 
 **[NOTE] 2026-11-09:** research, a ranked catalogue and the answers to §8 are in @docs/39-ai-features-research-and-catalogue-2026-11-09.md; A0–A2 are shipped there.
 
@@ -34,7 +34,7 @@ So the AI features worth building **measure and explain how agents will read the
 
 ## 3. A different angle: bring your own *agent*
 
-**[NOTE]** Most people who would use these features already run a capable model: the coding agent whose skills this tool manages. The repo already ships an agent-facing management skill (`skillsmgr/examples/skills-manager-management/`). For several features (F2, F5, F8, F9), the cheapest and most private design is:
+**[NOTE]** Most people who would use these features already run a capable model: the coding agent whose skills this tool manages. The repo already ships an agent-facing management skill (`sneck/examples/sneck-management/`). For several features (F2, F5, F8, F9), the cheapest and most private design is:
 
 - this tool **prepares a bounded review packet**: the exact listing, diff or candidates, plus instructions and a JSON answer schema;
 - the user's own agent answers it;
@@ -206,7 +206,7 @@ The tool never stores a key. An OS keychain is a later, separate decision (D-AI-
 ## 8. Decisions for the maintainer
 
 - **D-AI-1 — How to call the model (locked constraint 3).** The official recommendation is the `anthropic` SDK, but the CLI must stay stdlib-only. Options:
-  - (a) An optional extra (`pip install skill-control-plane[ai]`), imported lazily, so the core install stays stdlib-only. **Recommended.**
+  - (a) An optional extra (`pip install sneck[ai]`), imported lazily, so the core install stays stdlib-only. **Recommended.**
   - (b) Hand-written `urllib` HTTP calls with no new dependency. This re-implements retries, errors and streaming, which the reference advises against.
   - (c) External CLIs only (`claude`, `skillspector`, `ollama`), the way the SkillSpector hook works.
 - **D-AI-2 — Providers.** Claude first, with others behind the same packet/answer seam. Are a local model (Ollama) and OpenAI-compatible endpoints wanted in v1?

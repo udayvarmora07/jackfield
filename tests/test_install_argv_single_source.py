@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import shutil
@@ -190,14 +191,14 @@ class InstallArgvSingleSourceTests(unittest.TestCase):
         root = Path(self._tmp.name)
         self._saved_env = {
             key: os.environ.get(key)
-            for key in ("SKILLS_MANAGER_DATA", "XDG_DATA_HOME", "HOME")
+            for key in ("SNECK_DATA", "XDG_DATA_HOME", "HOME")
         }
         self.addCleanup(self._restore_env)
         home = root / "home"
         home.mkdir(mode=0o700)
         os.environ["HOME"] = str(home)
         self.data_dir = root / "data"
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.data_dir)
+        os.environ["SNECK_DATA"] = str(self.data_dir)
         store = Store(data_dir=self.data_dir)
         store.init_db()
         self.addCleanup(shutil.rmtree, self.data_dir, True)

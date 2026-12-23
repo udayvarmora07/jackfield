@@ -2,7 +2,7 @@
 
 **Version 1.0.0**
 
-**AI manifest**: What each of the 131 open code scanning alerts on `main` at `ddbfa595` turned out to be, what was fixed, and what was not checked. Read it before triaging the same alerts again. The threat model is @skills-manager-threat-model.md.
+**AI manifest**: What each of the 131 open code scanning alerts on `main` at `ddbfa595` turned out to be, what was fixed, and what was not checked. Read it before triaging the same alerts again. The threat model is @sneck-threat-model.md.
 
 ## Method
 

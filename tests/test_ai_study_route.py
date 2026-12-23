@@ -1,4 +1,5 @@
 """Private study route exercises the real saved-prompt simulator without egress."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 from pathlib import Path
 import tempfile

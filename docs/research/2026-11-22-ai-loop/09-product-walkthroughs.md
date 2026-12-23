@@ -144,6 +144,6 @@ Skill page example: https://tessl.io/registry/skills/github/anthropics/skills/do
 - Scanners that disagree with no drill-down (skills.sh Snyk vs others).
 - Optimizing a metric the tool itself cannot measure (skill-creator 0% recall).
 
-## Implications for Skills Manager (short)
+## Implications for Sneck (short)
 
 Highest-value copyable pieces for a local, stdlib manager: the Tessl-style result card (question title, verdict, noise band, activation, setup disclosure); the asm demotion ladder with exact commands; SkillCat's Deterministic/Heuristic/AI tags and stale banner keyed on model plus content hash; Skill Recorder's editable intent-and-steps stage before generating; Cursor-style named conversions (rule to skill); Devin-style "loaded vs available" view; Promptfoo-style stored human overrides.

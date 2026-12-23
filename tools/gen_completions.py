@@ -9,7 +9,9 @@ needs no hand edit. ``--check`` exits 1 when a checked-in script is stale.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,7 +41,7 @@ _BASH_BODY = r"""_sneck_complete() {
     COMPREPLY=()
     while IFS= read -r word; do COMPREPLY+=("$word"); done < <(compgen -W "$candidates" -- "$cur")
 }
-complete -F _sneck_complete sneck jackfield skills-mgr
+complete -F _sneck_complete sneck
 """
 
 _ZSH_BODY = r"""_sneck_complete() {
@@ -59,7 +61,7 @@ _ZSH_BODY = r"""_sneck_complete() {
     values=(${=candidates})
     compadd -- "$values[@]"
 }
-compdef _sneck_complete sneck jackfield skills-mgr
+compdef _sneck_complete sneck
 """
 
 _VALUES = r"""    case "$prev" in
@@ -111,8 +113,26 @@ def _choices(parser, option: str) -> list[str]:
     return []
 
 
+def _agent_ids() -> list[str]:
+    """Scope ids, read with a throwaway data folder.
+
+    Listing scopes resolves the data folder, which creates it and moves a
+    library from an earlier release. Building a script must do neither.
+    """
+    previous = os.environ.get("SNECK_DATA")
+    with tempfile.TemporaryDirectory(prefix="sneck-completions-") as folder:
+        os.environ["SNECK_DATA"] = os.path.realpath(folder)
+        try:
+            return [scope.id for scope in scopes.base_agent_scopes()]
+        finally:
+            if previous is None:
+                del os.environ["SNECK_DATA"]
+            else:
+                os.environ["SNECK_DATA"] = previous
+
+
 def _values(parser) -> dict[str, str]:
-    agents = [scope.id for scope in scopes.base_agent_scopes()]
+    agents = _agent_ids()
     projects = [scopes.project_scope_id(label) for label, *_ in root_discovery.project_scope_specs()]
     named = [*agents, *projects]
     return {

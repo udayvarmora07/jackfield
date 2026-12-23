@@ -1,5 +1,6 @@
 """Developer QA summaries keep failed requests actionable and fail on bad input."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 from pathlib import Path

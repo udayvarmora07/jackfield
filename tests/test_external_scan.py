@@ -9,6 +9,7 @@ these tests prove what the hook passes and what it withholds.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import sys
@@ -236,7 +237,7 @@ class ExternalScanFlowTests(_FakeScannerCase):
         super().setUp()
         base = self.tmp / "base"
         base.mkdir(mode=0o700)
-        os.environ["SKILLS_MANAGER_DATA"] = str(base)
+        os.environ["SNECK_DATA"] = str(base)
         self.store = Store()
         self.data = self.store.data_dir
         self.store.create("demo", "Use demo when testing.", body="old body\n")

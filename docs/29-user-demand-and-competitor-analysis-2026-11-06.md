@@ -1,21 +1,21 @@
-# User Demand and Competitor Analysis — skills-manager
+# User Demand and Competitor Analysis — Sneck
 
 **Version 0.2.0**
 
-**AI manifest**: Evidence-led analysis dated 2026-11-06 of what users of AI coding-agent skills ask for, what competing tools ship, and what skills-manager should do about it. It merges four research passes (GitHub issue trackers, community channels, a competitor feature matrix, a spec and security review) with the earlier user-research and monetization notes (docs/26 and docs/27, which exist only in the main checkout and are cited in prose). Proposals only: nothing here is approved, and every item that touches a locked constraint is flagged for the maintainer. Evidence and opinion are labelled separately.
+**AI manifest**: Evidence-led analysis dated 2026-11-06 of what users of AI coding-agent skills ask for, what competing tools ship, and what Sneck should do about it. It merges four research passes (GitHub issue trackers, community channels, a competitor feature matrix, a spec and security review) with the earlier user-research and monetization notes (docs/26 and docs/27, which exist only in the main checkout and are cited in prose). Proposals only: nothing here is approved, and every item that touches a locked constraint is flagged for the maintainer. Evidence and opinion are labelled separately.
 
 ## Status and how to read this
 
 **[NOTE]** This document changes no code, CLI command, Store method, schema or dependency. It extends @docs/28-project-review-and-recommendations-2026-11-06.md (which covers the repository's own health) with the demand side. Where it disagrees with @docs/14-competitive-product-business-strategy-2026-09-15.md, that document still stands until the maintainer decides.
 
-Conventions: **[SPEC]** marks a measured or sourced fact, **[NOTE]** context or opinion, **[?]** unverified or single-source. Reaction counts are thumbs-up on GitHub issues at read time. "Today" is skills-mgr as documented in the README, @docs/03-cli-surface.md and @docs/08-web-ui.md, not re-run for this document.
+Conventions: **[SPEC]** marks a measured or sourced fact, **[NOTE]** context or opinion, **[?]** unverified or single-source. Reaction counts are thumbs-up on GitHub issues at read time. "Today" is sneck as documented in the README, @docs/03-cli-surface.md and @docs/08-web-ui.md, not re-run for this document.
 
 ## 1. Executive summary
 
 1. **[SPEC] The pain is real and is mostly about visibility, not toggling.** Users report skills that never fire because the agent's listing budget silently drops descriptions, and they have no way to see which skills the model can actually see. Evidence: HN thread 46871173 (six commenters), a Vercel eval quoted in HN 46809708 (skill never invoked in 56% of cases), claude-code #9716 (75 thumbs-up, 69 comments), and the Reddit threads recorded in docs/26.
-2. **[SPEC] The loudest single request is one canonical skills folder.** claude-code #31005 ("Support AGENTS.md and .agents/skills/") has 447 thumbs-up and 37 comments and is still open. vercel-labs/skills #744 and #693 show installers writing to `~/.agents/skills` where Claude Code cannot see them. skills-mgr already has an `agents` scope; it does not bridge or explain the gap.
-3. **[SPEC] A real defect is still open.** No code in `skillsmgr/` reads any agent's native enable/disable switch (Claude Code `skillOverrides`, Codex `[[skills.config]]`, OpenCode `permission.skill`). The tool can show Active for a skill the agent has turned off. For a product that sells trustworthy observed state, this outranks every new feature. It is latent on the maintainer's machine, not live.
-4. **[SPEC] Lock files are the de-facto reproducibility story, and skills-mgr reads none.** Vercel's `skills-lock.json` and Microsoft APM's `apm.lock.yaml` carry the community's "restore my setup" demand (vercel #549, 49 thumbs-up; #283, 58). A read-only declared-versus-present-versus-enabled view fits the tool's evidence model and avoids inventing a format.
+2. **[SPEC] The loudest single request is one canonical skills folder.** claude-code #31005 ("Support AGENTS.md and .agents/skills/") has 447 thumbs-up and 37 comments and is still open. vercel-labs/skills #744 and #693 show installers writing to `~/.agents/skills` where Claude Code cannot see them. sneck already has an `agents` scope; it does not bridge or explain the gap.
+3. **[SPEC] A real defect is still open.** No code in `sneck/` reads any agent's native enable/disable switch (Claude Code `skillOverrides`, Codex `[[skills.config]]`, OpenCode `permission.skill`). The tool can show Active for a skill the agent has turned off. For a product that sells trustworthy observed state, this outranks every new feature. It is latent on the maintainer's machine, not live.
+4. **[SPEC] Lock files are the de-facto reproducibility story, and sneck reads none.** Vercel's `skills-lock.json` and Microsoft APM's `apm.lock.yaml` carry the community's "restore my setup" demand (vercel #549, 49 thumbs-up; #283, 58). A read-only declared-versus-present-versus-enabled view fits the tool's evidence model and avoids inventing a format.
 5. **[NOTE] The durable differentiator is trust, not breadth.** Competitors leak or crash: the Vercel CLI reads credentials through `gh auth token` (#523, 33 thumbs-up), the desktop leader has black-screen and cold-start reports, and asm's own scanner follows symlinks and prints secrets. A local, stdlib-only, loopback-only, no-telemetry tool with recovery can say things they cannot. It cannot win on the number of agents (about 79 for Vercel's CLI against 7 agent scopes here).
 6. **[NOTE] Platform risk is concentrated in single-agent users.** Native switches, `/skill-doctor`, org provisioning and the AGENTS.md fallback all erase single-agent demand over time. The multi-agent power user, who needs a cross-agent view and recovery, is the defensible segment.
 7. **[NOTE] Willingness to pay is unproven.** The strongest category leader is funded by a tip jar, and no tracker issue asks to pay. The services-first stance in docs/27 stays the sensible reading of the evidence; this document adds no new pricing claim.
@@ -37,7 +37,7 @@ Conventions: **[SPEC]** marks a measured or sourced fact, **[NOTE]** context or 
 
 - **Reddit and X were not re-read in this pass.** Reddit blocks the search tool and its JSON endpoints, and the browser bridge was disconnected. For both, docs/26 and docs/27 remain the only evidence.
 - **Instagram was not attempted.** Facebook groups and Discord were not read in either pass.
-- **Chinese forums returned nothing indexed.** V2EX, Juejin and Zhihu produced no posts. The Chinese evidence is Chinese-language GitHub issues plus one article derived from Linux.do. docs/27 reports Chinese-language X posts that recommend skills managers; that is a signal, not a measurement.
+- **Chinese forums returned nothing indexed.** V2EX, Juejin and Zhihu produced no posts. The Chinese evidence is Chinese-language GitHub issues plus one article derived from Linux.do. docs/27 reports Chinese-language X posts that recommend skill managers; that is a signal, not a measurement.
 - **Product Hunt gave listings only,** no comment text.
 
 **[NOTE] How this biases the conclusions.**
@@ -52,7 +52,7 @@ Conventions: **[SPEC]** marks a measured or sourced fact, **[NOTE]** context or 
 
 **[SPEC]** Ranked by evidence strength first, then by fit. Evidence labels: strong means 40 or more thumbs-up on at least one tracker issue, or three or more independent channels; medium means 10 to 39 or two channels; weak means a single source or fewer than 10. "Fit" is against the locked constraints in AGENTS.md (filesystem authority, schema unchanged, stdlib-only CLI, stdlib web UI with no build step, no new CLI commands or Store methods without approval). URLs are abbreviated: `cc` is github.com/anthropics/claude-code/issues, `vs` is github.com/vercel-labs/skills/issues.
 
-| # | Need | Segment | Evidence | skills-mgr today | Fit | Effort | Approval |
+| # | Need | Segment | Evidence | sneck today | Fit | Effort | Approval |
 |---|---|---|---|---|---|---|---|
 | 1 | One canonical `.agents/skills` folder that every agent reads | Multi-agent | Strong: cc/31005 447 up; vs/744 38 up; vs/693 25 up; HN 46871173 | Partial: `agents` scope exists, no bridge or explanation | Fits as read-only explanation; a bridge writes symlinks (filesystem, allowed) | M | Yes if a new command; no if inside sync or doctor |
 | 2 | See which skills the model actually sees, and which are silently dropped | Solo, multi-agent | Strong: cc/9716 75 up; HN 46871173; 56% non-invocation in HN 46809708; Reddit per docs/26 | Partial: token meter, `doctor --explain`; no listing-budget model | Fits (extends hygiene and tokens) | M | No |
@@ -157,7 +157,7 @@ Conventions: **[SPEC]** marks a measured or sourced fact, **[NOTE]** context or 
 
 ### 4.11 Reliability and trust
 
-- **[SPEC]** Competitor failures that skills-mgr can avoid or detect: two lock files with different schemas where `update` ignores the project lock (vs/542); `update <skill>` adding every other skill from the repo (vs/915, 44 up); absolute paths written into lock files (vs/561); credential harvesting through `gh auth token` (vs/523); telemetry leaking private-repository metadata (vs/699); asm's scanner following symlinks outside the skill and printing secrets (asm #795, #791).
+- **[SPEC]** Competitor failures that sneck can avoid or detect: two lock files with different schemas where `update` ignores the project lock (vs/542); `update <skill>` adding every other skill from the repo (vs/915, 44 up); absolute paths written into lock files (vs/561); credential harvesting through `gh auth token` (vs/523); telemetry leaking private-repository metadata (vs/699); asm's scanner following symlinks outside the skill and printing secrets (asm #795, #791).
 - **[NOTE]** Say so, carefully. A "no credentials, no telemetry, loopback only" statement in the README is a differentiator, but only for what has been verified. The GitHub research notes that zero outbound calls beyond the registry was not verified; verify before claiming.
 - **[SPEC]** Own-house caveat: @docs/28-project-review-and-recommendations-2026-11-06.md records two MEDIUM findings (tar import memory exhaustion; forged provenance sidecars accepted) and one LOW-MEDIUM (lock files depend on `TMPDIR`). A trust pitch is only as good as those fixes. Ship them before the pitch.
 
@@ -191,7 +191,7 @@ Conventions: **[SPEC]** marks a measured or sourced fact, **[NOTE]** context or 
 - Counting agents as a goal. Add a consumer only with a cited precedence row.
 - A verdict label from an in-house scanner.
 
-**Where skills-mgr is genuinely differentiated** (evidence: feature matrix and README)
+**Where sneck is genuinely differentiated** (evidence: feature matrix and README)
 
 - Review-first update with a staged candidate, hash checks and complete-tree snapshots; competitors mostly overwrite.
 - Trash, history and snapshot recovery; the matrix marks backup or undo as absent or partial for most tools.
@@ -272,7 +272,7 @@ Conventions: **[SPEC]** marks a measured or sourced fact, **[NOTE]** context or 
 
 ## 9. Method and limits
 
-**[NOTE]** Four research passes on 2026-11-05 and 2026-11-06 supplied this document: GitHub issue mining (reaction-sorted and title-scoped), a community pass (Hacker News, YouTube, blogs), a feature matrix from competitor READMEs and docs, and a specification and security review. The earlier docs/26 and docs/27 supplied Reddit, X and monetization evidence and were not re-verified. Gaps: Reddit, X, Instagram and Chinese forums were not read in this pass; competitor claims were not run locally; thumbs-up counts were read at one moment; "coverage today" for skills-mgr comes from documentation and was not re-executed; several secondary sources are marked [?]. No number in this document is a forecast.
+**[NOTE]** Four research passes on 2026-11-05 and 2026-11-06 supplied this document: GitHub issue mining (reaction-sorted and title-scoped), a community pass (Hacker News, YouTube, blogs), a feature matrix from competitor READMEs and docs, and a specification and security review. The earlier docs/26 and docs/27 supplied Reddit, X and monetization evidence and were not re-verified. Gaps: Reddit, X, Instagram and Chinese forums were not read in this pass; competitor claims were not run locally; thumbs-up counts were read at one moment; "coverage today" for sneck comes from documentation and was not re-executed; several secondary sources are marked [?]. No number in this document is a forecast.
 
 ## 10. Addendum: Reddit, X and Chinese communities (2026-11-06, second pass)
 

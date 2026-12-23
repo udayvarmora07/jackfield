@@ -1,5 +1,6 @@
 """Read-only HTTP project context stays inside the operator's boundary."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 from pathlib import Path

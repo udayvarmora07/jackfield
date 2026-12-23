@@ -12,6 +12,7 @@ nested recursive roots, disabled and conflicting documents).
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import http.client
 import json
 import os
@@ -46,9 +47,9 @@ class ListPerfCase(unittest.TestCase):
         self.base = Path(self._tmp.name).resolve()
         self.home = self.base / "home"
         self.home.mkdir()
-        self._old = {k: os.environ.get(k) for k in ("HOME", "SKILLS_MANAGER_DATA")}
+        self._old = {k: os.environ.get(k) for k in ("HOME", "SNECK_DATA")}
         os.environ["HOME"] = str(self.home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.base / "data")
+        os.environ["SNECK_DATA"] = str(self.base / "data")
         self._cwd = os.getcwd()
         os.chdir(self.base)
         context.set_active_store(None)

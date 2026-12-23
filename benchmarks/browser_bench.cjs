@@ -25,7 +25,7 @@ from pathlib import Path
 tree, root = Path(sys.argv[1]), Path(sys.argv[2])
 sys.path.insert(0, str(tree))
 os.environ["HOME"] = str(root / "home")
-os.environ["SNECK_DATA"] = os.environ["JACKFIELD_DATA"] = os.environ["SKILLS_MANAGER_DATA"] = str(root / "data")
+os.environ["SNECK_DATA"] = str(root / "data")
 os.environ["XDG_DATA_HOME"] = str(root / "xdg")
 os.environ["XDG_CONFIG_HOME"] = str(root / "xdg-config")
 os.environ["CODEX_HOME"] = str(root / "home" / ".codex")

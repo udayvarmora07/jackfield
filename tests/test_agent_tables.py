@@ -5,6 +5,7 @@ settings); what must not happen is a new consumer silently missing from one.
 An exemption that is no longer needed fails too, so the lists stay honest.
 """
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import unittest
 from pathlib import Path
 

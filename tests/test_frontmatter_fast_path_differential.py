@@ -8,6 +8,7 @@ match exactly.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import ast
 import random
 import re

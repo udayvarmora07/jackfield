@@ -7,6 +7,7 @@ repository bytes for the packaged data they verify (SEC-9).
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import base64
 import csv
 import email.parser
@@ -1050,8 +1051,6 @@ class MultiWheelGateTests(unittest.TestCase):
             self.assertEqual(timeout, 30)
             self.assertNotIn("SNECK_PICK_DEBUG", env)
             self.assertNotIn("SNECK_PICK_OFF", env)
-            self.assertNotIn("JACKFIELD_DATA", env)
-            self.assertNotIn("SKILLS_MANAGER_DATA", env)
             self.assertEqual(env["HOME"], env["USERPROFILE"])
             self.assertNotEqual(env["HOME"], os.environ.get("HOME"))
             for key in ("HOME", "USERPROFILE", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "SNECK_DATA"):
@@ -1073,7 +1072,7 @@ class MultiWheelGateTests(unittest.TestCase):
 
         with mock.patch.dict(os.environ, {
                 "SNECK_PICK_DEBUG": "1", "SNECK_PICK_OFF": "1",
-                "JACKFIELD_DATA": "/real/jackfield", "SKILLS_MANAGER_DATA": "/real/old"}):
+                "SNECK_DATA": "/real/old"}):
             with mock.patch.object(check_package_data.subprocess, "run", side_effect=fake_run) as run:
                 check_package_data.verify_platform_picker_hook(Path("sneck-pick"))
         self.assertEqual(run.call_count, 6)

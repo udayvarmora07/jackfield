@@ -1,5 +1,6 @@
 """Descriptor bounds and each caller's file and error policy."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import errno
 import json
 import os

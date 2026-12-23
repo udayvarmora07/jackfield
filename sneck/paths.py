@@ -1,9 +1,8 @@
 """Centralized path resolution for Sneck.
 
-Data base order: $SNECK_DATA (or an earlier name, $JACKFIELD_DATA then
-$SKILLS_MANAGER_DATA), $XDG_DATA_HOME, ~/.local/share. A library under an earlier
-name (``jackfield``, then ``skills-manager``) is used in place, never moved,
-copied or renamed, when no ``sneck`` one exists.
+Data base order: $SNECK_DATA, $XDG_DATA_HOME, ~/.local/share. The library is the
+``sneck`` folder there. One made by an earlier release is moved to that name once
+(see :mod:`sneck.earlier_names`).
 """
 
 from __future__ import annotations
@@ -11,6 +10,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from . import earlier_names
 from .path_safety import SKILLS_DIRNAME, tighten_private_root, trusted_root
 
 
@@ -36,41 +36,16 @@ def _absolute(base: Path) -> Path:
 
 
 DATA_ENV = "SNECK_DATA"
-#: Earlier names of the data variable, newest first. They are still read.
-LEGACY_DATA_ENVS = ("JACKFIELD_DATA", "SKILLS_MANAGER_DATA")
-LEGACY_DATA_ENV = LEGACY_DATA_ENVS[-1]  # the first pre-rename name, kept for importers
 MANAGER_DIR = "sneck"
-#: Earlier names of the manager directory, newest first. An existing one is used in place.
-LEGACY_MANAGER_DIRS = ("jackfield", "skills-manager")
-LEGACY_MANAGER_DIR = LEGACY_MANAGER_DIRS[-1]  # the first pre-rename name, kept for importers
 
 
 def data_override() -> str | None:
-    """The explicit data-base override, preferring the current variable name."""
-    for name in (DATA_ENV, *LEGACY_DATA_ENVS):
+    """The explicit data-base override."""
+    for name in (DATA_ENV, earlier_names.DATA_ENV):
         value = os.environ.get(name)
         if value and value.strip():
             return value
     return None
-
-
-def _earlier_library(base: Path) -> Path | None:
-    """The newest earlier-named library folder under ``base`` that exists, if any."""
-    for name in LEGACY_MANAGER_DIRS:
-        if os.path.lexists(base / name):
-            return base / name
-    return None
-
-
-def _manager_dir(base: Path) -> Path:
-    """Pick the manager subdirectory under ``base`` without moving any data.
-
-    ``sneck`` wins when it exists. Otherwise the newest earlier name that exists is
-    used where it is, so a library created as ``jackfield`` or ``skills-manager``
-    keeps working untouched.
-    """
-    current = base / MANAGER_DIR
-    return current if os.path.lexists(current) else (_earlier_library(base) or current)
 
 
 def data_dir() -> Path:
@@ -87,7 +62,7 @@ def data_dir() -> Path:
     # Validate the base before appending, so ``/`` or ``/tmp`` is rejected even
     # when the manager directory does not exist yet.
     selected = trusted_root(base)
-    manager = _manager_dir(selected)
+    manager = earlier_names.adopt_library(selected / MANAGER_DIR)
     try:
         return trusted_root(manager)
     except ValueError as exc:

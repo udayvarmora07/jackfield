@@ -31,8 +31,6 @@ Agent names and logos belong to their owners. Sneck is not made or endorsed by t
 
 </div>
 
-> **Names at a glance.** Sneck was called Jackfield until December 2026, and Skills Manager before that. From the next release the PyPI package is `sneck` and the command is `sneck`; `jackfield` and `skills-mgr` still work as aliases. Release 1.0.2 was published as `skill-control-plane` and installs only `skills-mgr` (check with `skills-mgr --version`). The next release also keeps an existing library in `~/.local/share/jackfield` working and reads the older `JACKFIELD_*` variables. The Python import package is now `sneck` (`python3 -m sneck`; releases up to 1.0.2 used `skillsmgr`, which no longer exists). `~/.local/share/skills-manager` and `SKILLS_MANAGER_*` keep working.
-
 ---
 
 ## Table of contents
@@ -86,8 +84,9 @@ Sneck inventories copies in supported skill folders. It shows where they differ 
 
 ## Install
 
-PyPI publishes release 1.0.2 under the earlier name `skill-control-plane`. This
-guide also marks features that arrive in the next release. [Release history](https://github.com/udayvarmora07/sneck/releases)
+`sneck` reaches PyPI with the next release. Until then, pass `--source` (see the
+options below) to install the current `main` branch. This guide also marks
+features that arrive in the next release. [Release history](https://github.com/udayvarmora07/sneck/releases)
 
 ### One command
 
@@ -105,13 +104,11 @@ powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/uda
 
 The installer reuses an existing installation, otherwise `uv`, `pipx` or a
 private virtual environment under `~/.local/share/sneck-app` (Windows:
-`%LOCALAPPDATA%\sneck-app`). An install of `skill-control-plane` is replaced by
-`sneck`, so the two are never left side by side; a private environment in the
-old `skill-control-plane` folder stays in that folder. The installer creates a
-`sneck` alias beside `skills-mgr` when the installed release does not ship
-`sneck`, and never edits your PATH, shell start-up files or skills. If the
-private method finds no Python 3.11 or newer with `venv` and `pip`, it downloads
-a private Python 3.13 (about 20-32 MB, SHA-256 checked) into the same folder.
+`%LOCALAPPDATA%\sneck-app`). It removes a 1.0.2 install before putting `sneck` in
+place (see [Upgrading from 1.0.2](#upgrading-from-102)) and never edits your
+PATH, shell start-up files or skills. If the private method finds no Python 3.11
+or newer with `venv` and `pip`, it downloads a private Python 3.13 (about
+20-32 MB, SHA-256 checked) into the same folder.
 
 Then open the app:
 
@@ -130,7 +127,7 @@ Prefer to read it first? Download [`install.sh`](https://github.com/udayvarmora0
 | Option (`install.sh` / `install.ps1`) | What it does |
 |---|---|
 | `--with-tiktoken` / `-WithTiktoken` | Also install `tiktoken` for exact token counts. It downloads one encoding file on first use. |
-| `--version 1.0.2` / `-Version 1.0.2` | Install that release instead of the latest. 1.0.2 and earlier install as `skill-control-plane`. |
+| `--version X.Y.Z` / `-Version X.Y.Z` | Install that release instead of the latest. |
 | `--source` / `-Source` | Install the current `main` branch from GitHub instead of PyPI. |
 | `--from SPEC` / `-From SPEC` | Install from a local checkout, a URL or a wheel. |
 | `--method uv\|pipx\|venv` / `-Method …` | Pick the method instead of reusing an existing install or the first one available. |
@@ -157,11 +154,15 @@ pipx install sneck   # isolated app environment
 pip install sneck
 ```
 
-If you installed 1.0.2 by hand, remove it first, because both packages provide
-`skills-mgr`: `pipx uninstall skill-control-plane` or
-`pip uninstall skill-control-plane`. Your skills are not touched. Until the next
-release, install `skill-control-plane` with either command; it provides only
-`skills-mgr`.
+### Upgrading from 1.0.2
+
+From the next release the PyPI package is `sneck` and the only command is `sneck`. Release 1.0.2 was published as `skill-control-plane` and installs the `skills-mgr` command. The import package is now `sneck` (`python3 -m sneck`; releases up to 1.0.2 used `skillsmgr`, which no longer exists).
+
+- The one-command installers remove the old package for you. If you installed it by hand, run `pipx uninstall skill-control-plane` or `pip uninstall skill-control-plane` first. Your skills are not touched.
+- On first use, `sneck` renames your library from `~/.local/share/skills-manager` to `~/.local/share/sneck` and leaves a link at the old path. If you set `SKILLS_MANAGER_DATA`, it is still read.
+- `SKILLS_MANAGER_REGISTRY_TOKEN` is no longer read. Set `SNECK_REGISTRY_TOKEN`.
+- To go back to 1.0.2, reinstall it and run `skills-mgr db rebuild` once. Your skills are read from the files; only the search index has a new name. If no link was left at the old path (Windows without Developer Mode), rename the `sneck` library folder back to `skills-manager` first.
+- 1.0.2 cannot import backups that `sneck` makes. To keep a way back, save one before you upgrade: `skills-mgr export --full --dest skills-before-upgrade.tar.gz`.
 
 <details>
 <summary><b>Run from source instead</b></summary>
@@ -221,7 +222,7 @@ To inspect your real skills in the browser, use the [web UI](#the-web-ui).
 
 ## Core ideas in 60 seconds
 
-1. **The filesystem is the truth.** A skill is a folder holding `SKILL.md`. The manager's library lives under `~/.local/share/skills-manager/skills/` in 1.0.2 and `~/.local/share/sneck/skills/` from the next release. A SQLite file next to it is only a search index, and `sneck db rebuild` regenerates it at any time.
+1. **The filesystem is the truth.** A skill is a folder holding `SKILL.md`. The manager's library lives under `~/.local/share/sneck/skills/`. A SQLite file next to it is only a search index, and `sneck db rebuild` regenerates it at any time.
 2. **Scopes are places.** `global` is the manager's own library. Every other scope is an agent's own skill folder, and the tool reads and writes it directly. See [Agent scopes](#agent-scopes).
 3. **Disabled means renamed.** Disabling turns `SKILL.md` into `SKILL.md.disabled` in place, so agents stop loading the skill and nothing is lost.
 4. **Nothing disappears.** `remove` moves a skill to trash, and `restore` brings it back. `--purge` is the only permanent delete.
@@ -270,7 +271,7 @@ The next release groups these into four places: Skills, Needs attention, Trash &
 
 Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> for the command palette and <kbd>?</kbd> for shortcuts.
 
-> ⚠️ **The web UI has no login.** It binds to `127.0.0.1`, and that binding is its only security boundary. Any program on your machine can reach it. Never forward, tunnel or publish the port. See the [threat model](https://github.com/udayvarmora07/sneck/blob/main/skills-manager-threat-model.md).
+> ⚠️ **The web UI has no login.** It binds to `127.0.0.1`, and that binding is its only security boundary. Any program on your machine can reach it. Never forward, tunnel or publish the port. See the [threat model](https://github.com/udayvarmora07/sneck/blob/main/sneck-threat-model.md).
 
 <details>
 <summary><b>Open it as a desktop window</b></summary>
@@ -447,7 +448,7 @@ Network traffic happens **only** in these cases:
 
 | When | Where it goes | What is sent |
 |---|---|---|
-| You browse, search or fetch from the registry | `https://skills.sh` only; other hosts and redirects are refused | The query or skill id, plus `SKILLS_MANAGER_REGISTRY_TOKEN` / `VERCEL_OIDC_TOKEN` if you set one (the next release also reads `SNECK_REGISTRY_TOKEN`) |
+| You browse, search or fetch from the registry | `https://skills.sh` only; other hosts and redirects are refused | The query or skill id, plus `SNECK_REGISTRY_TOKEN` / `VERCEL_OIDC_TOKEN` if you set one |
 | You run a package install (`install SOURCE` without `--dry-run`/`--preview`) | Whatever `npx`/`pnpm`/`yarn`/`bunx skills add` contacts | Decided by that tool, not by this one |
 | You turn on AI assist and run a check (from the next release) | The provider and endpoint you configured | The prompts, skill names and descriptions (and, for some checks, skill bodies) that the check shows you in estimate mode |
 | You opt into the SkillSpector scan (`--external-scan`) (from the next release) | `api.osv.dev`, from SkillSpector | Declared dependency names |
@@ -473,7 +474,7 @@ Network traffic happens **only** in these cases:
    SQLite index (rebuildable cache, never authoritative)
 ```
 
-- **Data directory:** in the published 1.0.2 release the manager library lives under `~/.local/share/skills-manager` (`$SKILLS_MANAGER_DATA` overrides the base; `$XDG_DATA_HOME` is honoured). From the next release the base follows `$SNECK_DATA` → `$XDG_DATA_HOME` → `~/.local/share`, then `/sneck` (an existing `/jackfield` or pre-rename `/skills-manager` is used in place and never moved; `$JACKFIELD_DATA` and `$SKILLS_MANAGER_DATA` are still read, in that order). It holds `skills/`, `trash/`, `backups/`, `templates/`, `snapshots/` and the index. Unsafe roots (shared or world-writable) are refused. `--data-dir PATH` overrides the location for one command.
+- **Data directory:** the base follows `$SNECK_DATA` → `$XDG_DATA_HOME` → `~/.local/share`, and the manager library is the `sneck` folder there. It holds `skills/`, `trash/`, `backups/`, `templates/`, `snapshots/` and the index (`sneck.db`). Unsafe roots (shared or world-writable) are refused. `--data-dir PATH` overrides the location for one command.
 - **Locking:** a CLI process and a web UI process on the same data directory exclude each other through advisory file locks.
 - **Safety:** every skill name is validated before it becomes a path, and every path is checked to stay inside its root. Uploads and archives are size-bounded. Skill text is escaped everywhere it is displayed.
 
@@ -484,12 +485,12 @@ Deeper reading: [architecture](https://github.com/udayvarmora07/sneck/blob/main/
 <details>
 <summary><b>"unsafe data root: … is writable by another user"</b></summary>
 
-The data root (the base folder: `$SKILLS_MANAGER_DATA`, `$XDG_DATA_HOME`, or
-`~/.local/share` in 1.0.2) must not be writable by other users. Run the exact
+The data root (the base folder: `$SNECK_DATA`, `$XDG_DATA_HOME`, or
+`~/.local/share`) must not be writable by other users. Run the exact
 command the message prints, for example:
 
 ```bash
-chmod 700 ~/.local/share/skills-manager
+chmod 700 ~/.local/share/sneck
 ```
 
 </details>
@@ -577,7 +578,7 @@ The project holds a few deliberate constraints, and changes to them need maintai
 
 ## Security
 
-Please report vulnerabilities privately, as described in [SECURITY.md](https://github.com/udayvarmora07/sneck/blob/main/SECURITY.md). Design notes: [threat model](https://github.com/udayvarmora07/sneck/blob/main/skills-manager-threat-model.md) · [security review](https://github.com/udayvarmora07/sneck/blob/main/security_best_practices_report.md) · [static analysis policy](https://github.com/udayvarmora07/sneck/blob/main/docs/STATIC-ANALYSIS.md). Release artifacts are built with a hash-pinned toolchain and carry build provenance attestations.
+Please report vulnerabilities privately, as described in [SECURITY.md](https://github.com/udayvarmora07/sneck/blob/main/SECURITY.md). Design notes: [threat model](https://github.com/udayvarmora07/sneck/blob/main/sneck-threat-model.md) · [static analysis policy](https://github.com/udayvarmora07/sneck/blob/main/docs/STATIC-ANALYSIS.md). Release artifacts are built with a hash-pinned toolchain and carry build provenance attestations.
 
 ## Roadmap
 

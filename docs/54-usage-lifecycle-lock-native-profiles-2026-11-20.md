@@ -8,7 +8,7 @@ profiles written to each agent's native setting, stale → archive with pin,
 restore and dry-run, and transcript usage counts with a project skill
 lockfile. The approval covers the new CLI commands below. This file records
 how each was built and why. Research memos (primary sources, cited there):
-`~/skills-manager-artifacts/2026-11-20-feature-research/`.
+`<artifacts>/2026-11-20-feature-research/`.
 
 ## Rules that still hold
 
@@ -48,7 +48,7 @@ was added.
 ## 1. Usage counts from transcripts
 
 **[SPEC]**
-- **Opt-in per agent, CLI-only.** `skills-mgr usage enable --agent A`
+- **Opt-in per agent, CLI-only.** `sneck usage enable --agent A`
   writes `<data>/usage/consent.json` naming the exact roots. No transcript
   root is opened without it. There is no REST route that grants consent.
 - **Extract only** `(agent, skill name, UTC day, kind)`. `kind` is

@@ -3,6 +3,7 @@
 Its size, rotation and per-screen exceptions are checked as computed style by
 ``tools/e2e_v2``; those viewports do not squeeze it, so shrinking is pinned here.
 """
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import re
 import unittest
 from pathlib import Path

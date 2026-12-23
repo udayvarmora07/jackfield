@@ -1,5 +1,6 @@
 """First-run guidance must stay read-only and keep JSON machine-readable."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import json
@@ -22,7 +23,7 @@ class FirstRunGuidanceTests(unittest.TestCase):
         self.home = self.root / "home"
         self.home.mkdir(mode=0o700)
         env = patch.dict(os.environ, HOME=str(self.home),
-                         SKILLS_MANAGER_DATA=str(self.root / "data"))
+                         SNECK_DATA=str(self.root / "data"))
         env.start()
         self.addCleanup(env.stop)
         self.store = Store()

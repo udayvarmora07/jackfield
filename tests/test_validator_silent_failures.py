@@ -8,6 +8,7 @@ ignored.  These are advisory findings only: ``valid`` is decided by errors.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import tempfile
 import unittest
 from pathlib import Path

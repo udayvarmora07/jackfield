@@ -1,3 +1,4 @@
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import tempfile
 import unittest
 from pathlib import Path

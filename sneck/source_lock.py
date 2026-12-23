@@ -15,8 +15,9 @@ from pathlib import Path
 from typing import TypedDict
 from urllib.parse import urlparse
 
+from . import earlier_names
 from . import sidecar_binding
-from .sidecar_binding import MANAGER_SIDECARS, PROVENANCE_FILENAME, SOURCE_LOCK_FILENAME
+from .sidecar_binding import MANAGER_SIDECARS, SOURCE_LOCK_FILENAME
 from .atomic_io import atomic_write_text, mutation_lock
 from .diagnostics import diagnose as _diagnose
 from .file_reads import FileTooLarge, NotRegularFile, SymlinkNotAllowed, read_regular_file
@@ -167,7 +168,7 @@ def _json_bytes(value: object) -> bytes:
 
 
 def _lock_path(skill_dir: str | Path) -> Path:
-    return Path(skill_dir).expanduser() / SOURCE_LOCK_FILENAME
+    return earlier_names.sidecar(Path(skill_dir).expanduser(), SOURCE_LOCK_FILENAME)
 
 
 def _lock_source(value: object) -> dict:
@@ -485,7 +486,7 @@ def write_source_lock(skill_dir: str | Path, lock: dict) -> Path:
     encoded = _json_bytes(normalized).decode("utf-8") + "\n"
     if len(encoded.encode("utf-8")) > MAX_SOURCE_LOCK_BYTES:
         raise SourceLockError("source-lock sidecar is too large")
-    destination = _lock_path(root)
+    destination = root / SOURCE_LOCK_FILENAME
     with mutation_lock(destination):
         if os.path.lexists(destination) and destination.is_symlink():
             raise SourceLockError("source-lock sidecar cannot be a symlink")
@@ -495,13 +496,14 @@ def write_source_lock(skill_dir: str | Path, lock: dict) -> Path:
         except OSError as exc:
             raise SourceLockError(f"could not write source-lock sidecar: {exc}") from exc
         sidecar_binding.bind_or_remove(root, SOURCE_LOCK_FILENAME, destination, encoded.encode("utf-8"), SourceLockError)
+        earlier_names.drop_earlier_sidecar(root, SOURCE_LOCK_FILENAME)
     return destination
 
 
 def _bind_staged_lock(staged_root: Path, destination: Path) -> None:
     """The lock was bound at the staging path; record it again for ``destination``."""
     try:
-        raw = (staged_root / SOURCE_LOCK_FILENAME).read_bytes()
+        raw = _lock_path(staged_root).read_bytes()
         sidecar_binding.record_binding(destination, SOURCE_LOCK_FILENAME, raw)
     except (OSError, ValueError) as exc:
         raise SourceLockError(
@@ -802,7 +804,7 @@ def _copy_tree_without_manager_sidecars(source: Path, destination: Path) -> None
     try:
         local_manifest(source)
         shutil.copytree(source, destination, symlinks=False)
-        for filename in (SOURCE_LOCK_FILENAME, PROVENANCE_FILENAME):
+        for filename in MANAGER_SIDECARS:
             (destination / filename).unlink(missing_ok=True)
     except SourceLockError:
         raise

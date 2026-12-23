@@ -1,5 +1,6 @@
 """Real PATCH roundtrips for fields exposed by the v2 editor."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import sqlite3
 import urllib.error

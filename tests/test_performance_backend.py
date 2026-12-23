@@ -1,4 +1,5 @@
 """Concurrency and lifetime contracts for read-path optimisations."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import threading
 import time
 import tempfile

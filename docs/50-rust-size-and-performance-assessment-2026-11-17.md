@@ -145,7 +145,7 @@ source builds, signing and artifact provenance. [PyO3 distribution guide](https:
 Tauri uses system WebViews, so a small executable does not imply zero browser
 runtime, a single process or identical rendering on every platform. Windows
 WebView2 delivery choices can change installation size materially. Electron
-bundles Chromium/Node and has different runtime accounting. Skills Manager
+bundles Chromium/Node and has different runtime accounting. Sneck
 currently uses an existing browser and does not ship Electron.
 [Tauri process model](https://v2.tauri.app/concept/process-model/),
 [Tauri Windows installers](https://v2.tauri.app/distribute/windows-installer/),

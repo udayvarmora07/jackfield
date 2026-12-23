@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
+from . import earlier_names
 from .clock import trash_stamp
 from .errors import StoreError
 from .names import validate_skill_name
@@ -67,11 +68,12 @@ SKILLS_DIRNAME = "skills"
 TRASH_DIRNAME = "trash"
 TEMPLATES_DIRNAME = "templates"
 BACKUPS_DIRNAME = "backups"
-DB_FILENAME = "skills-manager.db"
+DB_FILENAME = "sneck.db"
 
 #: Used only to decide whether a too-permissive root may be tightened, never to
 #: grant access.
-_OWNED_ROOT_ENTRIES = (SKILLS_DIRNAME, TRASH_DIRNAME, TEMPLATES_DIRNAME, BACKUPS_DIRNAME, DB_FILENAME)
+_OWNED_ROOT_ENTRIES = (SKILLS_DIRNAME, TRASH_DIRNAME, TEMPLATES_DIRNAME, BACKUPS_DIRNAME, DB_FILENAME,
+                       earlier_names.DATABASE)
 
 
 def tighten_private_root(root: Path, *, label: str = "data root") -> Path | None:

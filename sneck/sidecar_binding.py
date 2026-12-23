@@ -1,4 +1,4 @@
-"""``.skillsmgr-provenance.json`` and ``.skillsmgr-source-lock.json`` live inside a skill
+"""``.sneck-provenance.json`` and ``.sneck-source-lock.json`` live inside a skill
 directory, which any other installer can write, so a well-formed forgery would read as
 trusted evidence. A binding record in the manager's private data directory, which a skill
 package cannot write, makes a sidecar trusted only for the exact install path and bytes this
@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 
+from . import earlier_names
 from . import atomic_io
 from .context import active_store
 from .file_reads import read_regular_file
@@ -20,9 +21,9 @@ from .path_safety import mkdir_private
 from .clock import now_iso
 
 
-PROVENANCE_FILENAME = ".skillsmgr-provenance.json"
-SOURCE_LOCK_FILENAME = ".skillsmgr-source-lock.json"
-MANAGER_SIDECARS = frozenset({PROVENANCE_FILENAME, SOURCE_LOCK_FILENAME})
+PROVENANCE_FILENAME = ".sneck-provenance.json"
+SOURCE_LOCK_FILENAME = ".sneck-source-lock.json"
+MANAGER_SIDECARS = frozenset({PROVENANCE_FILENAME, SOURCE_LOCK_FILENAME, *earlier_names.SIDECARS.values()})
 
 BINDING_DIRNAME = "sidecar-bindings"
 MAX_BINDING_BYTES = 4096
@@ -128,16 +129,28 @@ def binding_state(skill_dir: str | Path, sidecar_name: str, sidecar_bytes: bytes
     if os.path.islink(directory) or not os.path.isdir(directory):
         return "mismatch"
     try:
-        path = directory / _record_name(resolved, sidecar_name)
-        if not os.path.lexists(path):
+        found = _find_record(directory, resolved, sidecar_name)
+        if found is None:
             return "unrecorded"
+        path, recorded_dir, recorded_name = found
         expected = hashlib.sha256(bytes(sidecar_bytes)).hexdigest()
         record = _read_record(path)
     except Exception:
         return "mismatch"
     if record is None:
         return "mismatch"
-    return "recorded" if _record_matches(record, resolved, sidecar_name, expected) else "mismatch"
+    return "recorded" if _record_matches(record, recorded_dir, recorded_name, expected) else "mismatch"
+
+
+def _find_record(directory: Path, resolved: Path, sidecar_name: str) -> tuple[Path, Path, str] | None:
+    """The record for this sidecar, also as an earlier release would have filed it."""
+    names = [sidecar_name, earlier_names.SIDECARS.get(sidecar_name, sidecar_name)]
+    for skill_dir in (resolved, *earlier_names.earlier_paths(resolved, directory.parent)):
+        for name in dict.fromkeys(names):
+            path = directory / _record_name(skill_dir, name)
+            if os.path.lexists(path):
+                return path, skill_dir, name
+    return None
 
 
 __all__ = ["BINDING_DIRNAME", "binding_state", "record_binding"]

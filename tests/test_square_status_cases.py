@@ -1,4 +1,5 @@
 """Shared square status cases run against real domain and model code."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import shutil
 import subprocess
 import unittest

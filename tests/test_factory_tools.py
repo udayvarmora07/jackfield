@@ -1,6 +1,7 @@
 """The factory's gate runner and test-proof tool report honestly."""
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 from pathlib import Path

@@ -1,4 +1,5 @@
 """Regression checks for interpreter-local collection and shard identity audits."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import importlib.util
 from pathlib import Path
 import sys

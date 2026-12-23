@@ -27,7 +27,7 @@ not the product's HTTP provider transport.
 **[NOTE]** Claude Code `2.1.319` was signed in with a first-party account.
 We requested `haiku`; the simulator reported `claude-haiku-5-5` in its model
 usage, and both native stream initializations reported that model. The default
-Skills Manager data directory had no AI settings, Claude prompt set or saved
+Sneck data directory had no AI settings, Claude prompt set or saved
 simulation. Instead, a private temporary project contained exactly two
 handwritten project skills, with no executable content:
 
@@ -101,7 +101,7 @@ transport's output-token limit. Inspect local managed settings before running.
 
 ## Offline discovery check (2026-12-11)
 
-**[SPEC]** `python3 tools/native_discovery.py` compares the skills each installed agent lists with Jackfield's
+**[SPEC]** `python3 tools/native_discovery.py` compares the skills each installed agent lists with Sneck's
 effective report. It runs each agent with a throwaway home, no credentials in its environment and an empty network
 namespace, so no model is reached. Only the network is isolated; files stay readable by absolute path. This checks discovery only. It says nothing about whether a model chooses a skill, which still
 needs the attended study above.

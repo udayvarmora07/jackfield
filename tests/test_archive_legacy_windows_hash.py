@@ -6,6 +6,7 @@ the same, so the legacy digest is accepted -- and only an exact match is.
 """
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import io
 import json
 import tarfile
@@ -22,7 +23,7 @@ class LegacyWindowsHashTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        source = Store(self.root / "source" / "skills-manager")
+        source = Store(self.root / "source" / "sneck")
         source.init_db()
         source.create("nested", "Use when testing nested files.", body="body")
         refs = source.skills_dir / "nested" / "references"
@@ -46,7 +47,7 @@ class LegacyWindowsHashTests(unittest.TestCase):
         return out
 
     def _fresh_store(self) -> Store:
-        store = Store(self.root / "dest" / "skills-manager")
+        store = Store(self.root / "dest" / "sneck")
         store.init_db()
         return store
 

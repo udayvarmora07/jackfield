@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import shutil
@@ -28,7 +29,7 @@ class ReadPurityTestCase(unittest.TestCase):
         self.data_dir = self.root / "data"
         self._saved_env = {
             key: os.environ.get(key)
-            for key in ("SKILLS_MANAGER_DATA", "XDG_DATA_HOME", "HOME")
+            for key in ("SNECK_DATA", "XDG_DATA_HOME", "HOME")
         }
         self.addCleanup(self._restore_env)
         # Scope routes read the agent roots under HOME.

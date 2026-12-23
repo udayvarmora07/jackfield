@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import json
@@ -34,9 +35,9 @@ class SearchContractCase(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.old_home = os.environ.get("HOME")
-        self.old_data = os.environ.get("SKILLS_MANAGER_DATA")
+        self.old_data = os.environ.get("SNECK_DATA")
         os.environ["HOME"] = self.tmp.name
-        os.environ["SKILLS_MANAGER_DATA"] = str(Path(self.tmp.name) / "data")
+        os.environ["SNECK_DATA"] = str(Path(self.tmp.name) / "data")
         self.store = Store()
         self.store.init_db()
         context.set_active_store(self.store)
@@ -49,9 +50,9 @@ class SearchContractCase(unittest.TestCase):
         else:
             os.environ["HOME"] = self.old_home
         if self.old_data is None:
-            os.environ.pop("SKILLS_MANAGER_DATA", None)
+            os.environ.pop("SNECK_DATA", None)
         else:
-            os.environ["SKILLS_MANAGER_DATA"] = self.old_data
+            os.environ["SNECK_DATA"] = self.old_data
 
     def add_global_fixtures(self) -> None:
         self.store.create("zeta", "Exact zeta skill", body="ordinary body")
@@ -278,8 +279,8 @@ class ScopeAndCliSearchTests(SearchContractCase):
         with tempfile.TemporaryDirectory() as root:
             requested_base = Path(root) / "requested"
             other_base = Path(root) / "other"
-            requested = Store(requested_base / "skills-manager")
-            other = Store(other_base / "skills-manager")
+            requested = Store(requested_base / "sneck")
+            other = Store(other_base / "sneck")
             requested.init_db()
             other.init_db()
             requested.create("requested-only", "needle in requested data")
@@ -352,7 +353,7 @@ class RestSearchContractTests(SearchContractCase):
         self.store.create("server-a-only", term)
         scopes.create_skill("agents", "agent-isolation", "Agent isolation skill", body=term)
 
-        store_b = Store(Path(self.tmp.name) / "data-b" / "skills-manager")
+        store_b = Store(Path(self.tmp.name) / "data-b" / "sneck")
         store_b.init_db()
         store_b.create("server-b-only", term)
         server_b = WebAppServer(store_b, port=0)

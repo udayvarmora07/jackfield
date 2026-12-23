@@ -6,6 +6,7 @@ skill, a real home folder or a real settings file.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import http.client
 import json
 import math
@@ -191,7 +192,7 @@ class ProblemCase(unittest.TestCase):
         self.home.mkdir(mode=0o700)
         self.data = self.root / 'data'
         env = mock.patch.dict(os.environ, {
-            'HOME': str(self.home), 'SKILLS_MANAGER_DATA': str(self.data)})
+            'HOME': str(self.home), 'SNECK_DATA': str(self.data)})
         env.start()
         self.addCleanup(env.stop)
         self.project = self.home / 'work/app'

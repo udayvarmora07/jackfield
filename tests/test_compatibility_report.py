@@ -1,4 +1,5 @@
 """New observations share the existing report without becoming native state."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import json

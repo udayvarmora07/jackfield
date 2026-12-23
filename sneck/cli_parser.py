@@ -208,7 +208,7 @@ def build_parser(commands) -> argparse.ArgumentParser:
     parser.add_argument(
         "--data-dir",
         metavar="PATH",
-        help="override the data directory (default: $SNECK_DATA or ~/.local/share/sneck; an existing ~/.local/share/jackfield or ~/.local/share/skills-manager is used in place)",
+        help="override the data directory (default: $SNECK_DATA or ~/.local/share/sneck; a library from an earlier release is moved there once)",
     )
     color_group = parser.add_mutually_exclusive_group()
     color_group.add_argument(

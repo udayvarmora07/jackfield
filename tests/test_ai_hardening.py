@@ -1,4 +1,5 @@
 """Regression tests for AI usage retention and disconnected clients."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import socket

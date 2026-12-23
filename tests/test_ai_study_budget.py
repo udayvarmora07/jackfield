@@ -1,4 +1,5 @@
 """Offline tests for the shared, process-local study budget."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import threading
 import unittest
 

@@ -8,6 +8,7 @@ skills, plus a duplicate name in an agent scope and an empty library.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import hashlib
 import http.client
@@ -42,7 +43,7 @@ class _LibraryCase(unittest.TestCase):
         self.home.mkdir()
         environment = mock.patch.dict(os.environ, {
             "HOME": str(self.home),
-            "SKILLS_MANAGER_DATA": str(self.root / "data"),
+            "SNECK_DATA": str(self.root / "data"),
             "XDG_DATA_HOME": str(self.root / "xdg-data"),
             "XDG_CONFIG_HOME": str(self.root / "xdg-config"),
         })
@@ -108,7 +109,7 @@ class _LibraryCase(unittest.TestCase):
                 "availability": "writable",
                 "recursive": False,
                 "supported": True,
-                "consumer": "skills-manager",
+                "consumer": "sneck",
                 "exists": True,
                 "count": 7,
                 "tokens": 108,
@@ -235,7 +236,7 @@ class _LibraryCase(unittest.TestCase):
         self.assertEqual(row["disabled"], 0)
         self.assertEqual(row["category"], "uncategorized")
         self.assertEqual(row["provenance"]["scope"], "global")
-        self.assertEqual(row["provenance"]["consumer"], "skills-manager")
+        self.assertEqual(row["provenance"]["consumer"], "sneck")
         self.assertEqual(row["provenance"]["path"], str(self.store.skills_dir / "stale"))
         self.assertRegex(row["observed_at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
         if include_scope:
@@ -415,7 +416,7 @@ class EmptyLibraryCharacterization(_LibraryCase):
             "availability": "writable",
             "recursive": False,
             "supported": True,
-            "consumer": "skills-manager",
+            "consumer": "sneck",
             "exists": True,
             "count": 0,
             "tokens": 0,

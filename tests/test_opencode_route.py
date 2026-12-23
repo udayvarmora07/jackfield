@@ -1,5 +1,6 @@
 """Paired route wiring uses the real simulator with both HTTP boundaries mocked."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory

@@ -7,6 +7,7 @@ markdown-it bundle.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import io
 import json
 from pathlib import Path

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import unittest
 
 
@@ -15,7 +16,7 @@ class TestConsumerView(unittest.TestCase):
     def test_consumer_view_groups_by_consumer_without_mutation(self):
         insights = _load_insights()
         records = [
-            {"name": "a", "scope": "global", "consumer": "skills-manager",
+            {"name": "a", "scope": "global", "consumer": "sneck",
              "path": "/data/skills/a", "instance_state": "active",
              "effective_state": "unresolved"},
             {"name": "a", "scope": "cursor", "consumer": "cursor",
@@ -76,13 +77,13 @@ class TestOwnershipStates(unittest.TestCase):
     def test_ownership_matrix_covers_five_states(self):
         insights = _load_insights()
         records = [
-            {"name": "m", "scope": "global", "consumer": "skills-manager",
+            {"name": "m", "scope": "global", "consumer": "sneck",
              "malformed": False},
             {"name": "u", "scope": "cursor", "consumer": None},
-            {"name": "i", "scope": "global", "consumer": "skills-manager",
+            {"name": "i", "scope": "global", "consumer": "sneck",
              "malformed": True},
             {"name": "q", "scope": "quarantine", "consumer": None},
-            {"name": "a", "scope": "global", "consumer": "skills-manager",
+            {"name": "a", "scope": "global", "consumer": "sneck",
              "adopted_from": "cursor"},
         ]
         states = insights.ownership_states(records)
@@ -99,7 +100,7 @@ class TestProvenanceSummary(unittest.TestCase):
         insights = _load_insights()
         record = {"name": "x",
                   "provenance": {"path": "/p", "scope": "global",
-                                 "consumer": "skills-manager"},
+                                 "consumer": "sneck"},
                   "content_hash": "abc", "metadata_hash": "def",
                   "observed_at": "2026-09-09T00:00:00Z"}
         summary = insights.provenance_summary(record)
@@ -463,9 +464,9 @@ class TestInsightsDeepE2E(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         old_home = os.environ.get("HOME")
-        old_data = os.environ.get("SKILLS_MANAGER_DATA")
+        old_data = os.environ.get("SNECK_DATA")
         os.environ["HOME"] = os.path.join(tmp.name, "home")
-        os.environ["SKILLS_MANAGER_DATA"] = os.path.join(tmp.name, "data")
+        os.environ["SNECK_DATA"] = os.path.join(tmp.name, "data")
         os.makedirs(os.environ["HOME"], exist_ok=True)
         from sneck import context, scopes
         from sneck.store import Store
@@ -481,9 +482,9 @@ class TestInsightsDeepE2E(unittest.TestCase):
             else:
                 os.environ["HOME"] = old_home
             if old_data is None:
-                os.environ.pop("SKILLS_MANAGER_DATA", None)
+                os.environ.pop("SNECK_DATA", None)
             else:
-                os.environ["SKILLS_MANAGER_DATA"] = old_data
+                os.environ["SNECK_DATA"] = old_data
 
         self.addCleanup(restore)
         store.create("e2e-clean", "Use when running clean E2E checks.",
@@ -518,7 +519,7 @@ class TestInsightsDeepE2E(unittest.TestCase):
         dupes = scopes.find_duplicates()
         self.assertEqual([(d["name"], d["scopes"]) for d in dupes],
                          [("e2e-dup", ["cursor", "global"])])
-        view = insights.consumer_view(recs, "skills-manager")
+        view = insights.consumer_view(recs, "sneck")
         self.assertEqual(view["count"], 3)
         self.assertTrue(view["resolution"].startswith("unresolved"))
         self.assertEqual(
@@ -581,12 +582,12 @@ class TestInsightsDeepE2E(unittest.TestCase):
 
         import os
 
-        data_root = os.environ["SKILLS_MANAGER_DATA"]
+        data_root = os.environ["SNECK_DATA"]
         home_root = os.environ["HOME"]
         before = tree_hash(data_root) + tree_hash(home_root)
         recs = scopes.list_all()
         frozen = copy.deepcopy(recs)
-        insights.consumer_view(recs, "skills-manager")
+        insights.consumer_view(recs, "sneck")
         insights.ownership_states(recs)
         for record in recs:
             insights.provenance_summary(record)

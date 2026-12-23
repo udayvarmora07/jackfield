@@ -3,7 +3,7 @@
 Every AI action opens one side panel on the page the user is on, with the
 skill already chosen. Phases are the same everywhere:
 not connected -> check (what will be sent) -> sending -> result | error | over limit.
-Copy follows skillsmgr/webui/ai-center.js and docs/39; placement follows
+Copy follows sneck/webui/ai-center.js and docs/39; placement follows
 designs/ai-in-context.md.
 """
 import common
@@ -105,7 +105,7 @@ def connect_form():
     return '''<div class="tp-verdict"><div><h3>Connect an AI service first</h3><p class="tp-p">This uses your own AI service and key. Set it up here once; every AI action on every page then uses it.</p></div></div>
 <div><label class="tp-label" for="cn-s">AI service</label><select id="cn-s" class="sm-select" style="min-width: 0; width: 100%"><option>Anthropic (Claude)</option><option>OpenAI</option><option>OpenRouter</option><option>Google Gemini</option><option>Ollama (local)</option><option>LM Studio (local)</option><option>Other OpenAI-compatible endpoint</option></select></div>
 <div><label class="tp-label" for="cn-m">Model</label><input id="cn-m" class="tp-input tp-mono" value="claude-haiku-5-5" style="max-width: none"></div>
-<div><label class="tp-label" for="cn-k">API key</label><input id="cn-k" class="tp-input tp-mono" type="password" placeholder="Paste a key" style="max-width: none"><p class="sm-hint" style="margin: 6px 0 0">Or set ANTHROPIC_API_KEY before starting Jackfield. A saved key stays in Jackfield’s settings file on this computer.</p></div>
+<div><label class="tp-label" for="cn-k">API key</label><input id="cn-k" class="tp-input tp-mono" type="password" placeholder="Paste a key" style="max-width: none"><p class="sm-hint" style="margin: 6px 0 0">Or set ANTHROPIC_API_KEY before starting Sneck. A saved key stays in Sneck’s settings file on this computer.</p></div>
 <p class="sm-hint" style="margin: 0">Spending limits start at 300,000 tokens per run and 2,000,000 per day. Change them in <a href="TA-39-Settings-AI.dc.html">Settings → AI service</a>.</p>'''
 
 

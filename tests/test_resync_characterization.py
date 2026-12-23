@@ -9,6 +9,7 @@ handling, non-UTF-8 documents, symlinks or the trash rule -- fails here.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import sqlite3
@@ -36,14 +37,14 @@ EXPECTED_REBUILD = json.loads(r"""{
     "db_rows": 12,
     "dirs": {
       "backups": "<BASE>/data/backups",
-      "db": "<BASE>/data/skills-manager.db",
+      "db": "<BASE>/data/sneck.db",
       "skills": "<BASE>/data/skills",
       "templates": "<BASE>/data/templates",
       "trash": "<BASE>/data/trash"
     },
     "filesystem_index_drift": [],
     "incomplete_transactions": [
-      "skills/parked.skillsmgr-stage"
+      "skills/parked.sneck-stage"
     ],
     "ok": false,
     "orphan_dirs": [
@@ -56,10 +57,10 @@ EXPECTED_REBUILD = json.loads(r"""{
     "stale_snapshots": [],
     "templates_count": 0,
     "temporary_files": [
-      "skills/parked.skillsmgr-stage"
+      "skills/parked.sneck-stage"
     ],
     "transaction_artifacts": [
-      "skills/parked.skillsmgr-stage"
+      "skills/parked.sneck-stage"
     ],
     "trash_count": 1,
     "undecodable_documents": [
@@ -209,14 +210,14 @@ EXPECTED = json.loads(r"""{
     "db_rows": 13,
     "dirs": {
       "backups": "<BASE>/data/backups",
-      "db": "<BASE>/data/skills-manager.db",
+      "db": "<BASE>/data/sneck.db",
       "skills": "<BASE>/data/skills",
       "templates": "<BASE>/data/templates",
       "trash": "<BASE>/data/trash"
     },
     "filesystem_index_drift": [],
     "incomplete_transactions": [
-      "skills/parked.skillsmgr-stage"
+      "skills/parked.sneck-stage"
     ],
     "ok": false,
     "orphan_dirs": [
@@ -229,10 +230,10 @@ EXPECTED = json.loads(r"""{
     "stale_snapshots": [],
     "templates_count": 0,
     "temporary_files": [
-      "skills/parked.skillsmgr-stage"
+      "skills/parked.sneck-stage"
     ],
     "transaction_artifacts": [
-      "skills/parked.skillsmgr-stage"
+      "skills/parked.sneck-stage"
     ],
     "trash_count": 1,
     "undecodable_documents": [
@@ -439,7 +440,7 @@ def build(base: Path) -> Store:
     # path) and a transaction artifact that must be filtered out entirely.
     (skills / "husk-plain").mkdir()
     (skills / ".hidden-husk").mkdir()
-    (skills / "parked.skillsmgr-stage").mkdir()
+    (skills / "parked.sneck-stage").mkdir()
 
     # Pre-existing index state: current, to-update, stale, husk-backed and two
     # trashed rows (one with a trash copy, one without).

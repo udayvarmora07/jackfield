@@ -7,6 +7,7 @@ Stdlib ``unittest`` only; a private ``HOME`` and data root per test.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import shutil
@@ -51,7 +52,7 @@ def _node(body: str):
 
 
 class PeerLinkCase(unittest.TestCase):
-    """Fresh private HOME and ``SKILLS_MANAGER_DATA`` per test."""
+    """Fresh private HOME and ``SNECK_DATA`` per test."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -59,11 +60,11 @@ class PeerLinkCase(unittest.TestCase):
         self.base = Path(self._tmp.name)
         self.home = self.base / "home"
         self.home.mkdir(mode=0o700)
-        self._old = {key: os.environ.get(key) for key in ("HOME", "SKILLS_MANAGER_DATA")}
+        self._old = {key: os.environ.get(key) for key in ("HOME", "SNECK_DATA")}
         os.environ["HOME"] = str(self.home)
         data = self.base / "data"
         data.mkdir(mode=0o700)
-        os.environ["SKILLS_MANAGER_DATA"] = str(data)
+        os.environ["SNECK_DATA"] = str(data)
         context.set_active_store(None)
         self.addCleanup(self._restore)
 

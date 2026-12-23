@@ -8,6 +8,7 @@ the shipped model next to a verbatim copy of the old build (in
 library, including the square statuses the table shows.
 """
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 from pathlib import Path
 import shutil

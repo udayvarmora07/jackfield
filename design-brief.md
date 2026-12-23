@@ -120,7 +120,7 @@ regular expressions, internal scope ids or `<redacted>` in the main text.
 - **References (liked):** Linear, Vercel, Obsidian, Notion, Raycast, GitHub. Disliked: none named.
 - **Competitors:** each agent's own CLI and settings files; hand-managing hidden folders; registry
   sites such as skills.sh. Differentiator: all agents side by side, with statuses you can trust.
-- **Existing assets:** a logo mark (grid of squares, `skillsmgr/webui/logo.svg`) and agent icons
+- **Existing assets:** a logo mark (grid of squares, `sneck/webui/logo.svg`) and agent icons
   for Claude Code, Codex, OpenCode and others. The current `DESIGN.md` (cool bone ground, IBM Plex
   Sans + Plex Mono for identifiers, one teal accent, cool dark palette) is a **starting point, not
   a rule** — the look is open to change. Its building blocks (one shared set of type sizes,

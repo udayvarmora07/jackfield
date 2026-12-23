@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import shutil
@@ -25,7 +26,7 @@ from sneck.source_lock import (
 
 DOCUMENT = "---\nname: demo\ndescription: Use demo when testing.\n---\n# Demo\n"
 PROVENANCE = registry.PROVENANCE_FILENAME
-LOCK = ".skillsmgr-source-lock.json"
+LOCK = ".sneck-source-lock.json"
 
 
 def _snapshot() -> dict:
@@ -73,9 +74,9 @@ class SidecarBindingTests(unittest.TestCase):
         self.home = self.tmp / "home"
         self.home.mkdir(mode=0o700)
         self._saved = {
-            name: os.environ.get(name) for name in ("SKILLS_MANAGER_DATA", "HOME")
+            name: os.environ.get(name) for name in ("SNECK_DATA", "HOME")
         }
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.data)
+        os.environ["SNECK_DATA"] = str(self.data)
         os.environ["HOME"] = str(self.home)
         self.addCleanup(self._restore_env)
         # Every write records under the root this Store would register, so the

@@ -1,4 +1,4 @@
-# Jackfield — Build progress
+# Sneck — Build progress
 
 **Version 1.0.0**
 
@@ -10,7 +10,7 @@ remaining acceptance work for the Paper interface.
 ## Setup
 
 The local Python server serves the existing Vue interface in
-`skillsmgr/webui/`. Phase 0 uses the approved v13 export and canvas v58.
+`sneck/webui/`. Phase 0 uses the approved v13 export and canvas v58.
 The token generator uses Python's standard library. Its CSS is checked in,
 and the app loads fonts, styles and icons from local files.
 
@@ -21,8 +21,8 @@ and the app loads fonts, styles and icons from local files.
 
 The checked-in `design/tokens.json` and `designs/final/` are the corresponding
 local references. The Claude session records confirm canvas v58. They record a
-later design-system publication numbered v14, titled “v13 · Jackfield name
-and Logos”, that adds branding material. The local build still uses the
+later design-system publication numbered v14, titled for the name and
+logos, that adds branding material. The local build still uses the
 approved v13 tokens. The regular Chrome profile loaded the four live artifact
 links after the initial access errors. The design system's Shadows values
 match the checked-in tokens. The canvas fragment exposes the artboard list and
@@ -32,32 +32,32 @@ unavailable through that view.
 
 [Naming research](https://claude.ai/artifact/Aag9hffBrvbZhQpmgSGPnB) and
 [the brand kit](https://claude.ai/artifact/C2DFx7Tp3SNYUEmawBgm3G) explain the
-Jackfield name and mark. Their project sources are in `branding/jackfield/`.
+name and mark. Their project sources are in git history.
 
 ## Phases
 
 - [x] Phase 0 · Foundations integrated on `main` as `c3087ec`. All 17
-  [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/45982680566) passed.
+  [GitHub CI jobs](https://github.com/udayvarmora07/sneck/actions/runs/45982680566) passed.
 - [x] Phase 1 · Shell integrated on `main` as `72401c7`. All 17
-  [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/45997716936) passed.
+  [GitHub CI jobs](https://github.com/udayvarmora07/sneck/actions/runs/45997716936) passed.
 - [x] Phase 2 · Skills table and side panel integrated on `main` as `78cfedd`.
-  All 17 [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46011057550)
+  All 17 [GitHub CI jobs](https://github.com/udayvarmora07/sneck/actions/runs/46011057550)
   passed on that commit. The four-artifact review corrections are recorded
   in [the progress log](../06-progress-log.md).
 - [x] Phase 3 · The Skill page, Editor, New skill and diagnosis landed on
   `main` as `614bc4b`. All 17
-  [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46056334181) passed.
-- [x] Phase 4 · Needs attention and Trash & backups are approved, landed at `382364b`, and passed all 17 [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46113385797).
+  [GitHub CI jobs](https://github.com/udayvarmora07/sneck/actions/runs/46056334181) passed.
+- [x] Phase 4 · Needs attention and Trash & backups are approved, landed at `382364b`, and passed all 17 [GitHub CI jobs](https://github.com/udayvarmora07/sneck/actions/runs/46113385797).
 - [x] Phase 5 · Advanced, Settings and What to track landed on `main`
-  through `62ae199`. All 17 [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46167243180)
+  through `62ae199`. All 17 [GitHub CI jobs](https://github.com/udayvarmora07/sneck/actions/runs/46167243180)
   passed.
 - [x] Phase 6 · Phone layouts landed on `main` as `6e7412a`. Both local
   Chromium runs passed all 145 scenarios. See the
   [phone audit](../62-redesign-review-2026-11-28.md#phase-6-audit)
-  and [GitHub CI run](https://github.com/udayvarmora07/jackfield/actions/runs/46173130577).
-  The docs follow-up `378997e` passed all 17 [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46174098612).
+  and [GitHub CI run](https://github.com/udayvarmora07/sneck/actions/runs/46173130577).
+  The docs follow-up `378997e` passed all 17 [GitHub CI jobs](https://github.com/udayvarmora07/sneck/actions/runs/46174098612).
 - [x] Phase 7 · Removal and docs landed on `main` through `140e988`.
-  All 17 [GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46288249862) passed.
+  All 17 [GitHub CI jobs](https://github.com/udayvarmora07/sneck/actions/runs/46288249862) passed.
 - [ ] Phase 8 · Acceptance in progress. The local ladder passed, including
   all 160 Chromium scenarios in CSS coverage mode against `24d3e8c`. Orca
   completed the F2 and T1 speech spot checks on Linux. New skill retry,
@@ -90,7 +90,7 @@ destination. Returning to New skill or Needs attention checks the current
 folders again. The final screen fixes align the project name and mark,
 disclosures, phone targets and welcome rows, and simplify Quality copy.
 [Follow-up fixes](../62-redesign-review-2026-11-28.md#follow-up-fixes) ·
-[Hosted browser smoke recovery](https://github.com/udayvarmora07/jackfield/actions/runs/46130850147)
+[Hosted browser smoke recovery](https://github.com/udayvarmora07/sneck/actions/runs/46130850147)
 
 ## Phase 3 · Everyday jobs
 
@@ -148,7 +148,7 @@ documentation and token checks, and clean wheel and source distribution
 installs passed. Bandit passed on the modified Python modules. The full scan
 reported a low-severity finding in the existing seeded bootstrap calculation.
 The preceding Phase 3 commit `6ee6641` passed all 17
-[GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46051136005).
+[GitHub CI jobs](https://github.com/udayvarmora07/sneck/actions/runs/46051136005).
 The maintainer approved the updated Editor on 2026-11-28. It landed on
 `main` and passed hosted CI. A physical phone check remains pending.
 
@@ -158,7 +158,7 @@ The maintainer approved this screen on 2026-11-28.
 
 The navigation badge and To fix group count individual issues in the tracked
 places. Skipped issues remain available in the review. Fix previews the
-selected version, exact destinations and on/off changes. Jackfield moves
+selected version, exact destinations and on/off changes. Sneck moves
 replaced folders to Trash and records Fixed after re-reading the copies.
 Undo checks the installed tree before restoring the prior folder. Unreadable
 binary files and ambiguous folders keep manual guidance.
@@ -189,7 +189,7 @@ changes shows library history and the separate disclosure keeps text
 snapshot recovery available.
 
 The A09/D09 comparison uses synthetic entries in both themes at 390, 1280,
-1440 and 1920 pixels. It uses Jackfield's existing bottom navigation at
+1440 and 1920 pixels. It uses Sneck's existing bottom navigation at
 phone widths. Physical phone testing remains part of the acceptance work.
 
 Local verification completed on Linux. The 2,557-test suite passed on Python
@@ -198,7 +198,7 @@ including F7 and F8. Headed Chrome passed at 200% and 400% zoom. Store and Web
 smoke tests, HTTP contracts, the classic browser harness, and clean wheel and
 source distribution installs also passed. The maintainer approved the screen
 and continued to Phase 4 integration. Phase 4 landed at `382364b` and all 17
-[GitHub CI jobs](https://github.com/udayvarmora07/jackfield/actions/runs/46113385797)
+[GitHub CI jobs](https://github.com/udayvarmora07/sneck/actions/runs/46113385797)
 passed.
 
 ## Phase 5 · Advanced
@@ -206,7 +206,7 @@ passed.
 The maintainer approved the Advanced tool mapping (Q2). The directory
 keeps the 21 existing tools and adds Doctor and a What to track link.
 The Add skills switch controls Update from folder. Doctor lives under
-Check my setup and uses Jackfield's existing hygiene report.
+Check my setup and uses Sneck's existing hygiene report.
 
 The desktop directory uses two columns when all four groups are visible,
 keeping Settings alongside the expanded AI list. The visual comparison

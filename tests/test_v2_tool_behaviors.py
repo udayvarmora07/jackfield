@@ -1,5 +1,6 @@
 """Exercise shipped v2 operation guards under Node, with no real user data."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 from pathlib import Path
 import shutil

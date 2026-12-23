@@ -1,4 +1,5 @@
 """Failure paths and path handling retained by the review extraction."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import tempfile
 import unittest
@@ -40,7 +41,7 @@ class ReviewArtifactFailures(unittest.TestCase):
             root = Path(tmp)
             target = root / 'a' / 'b' / 'pins.json'
             (root / 'a' / 'deep' / 'down').mkdir(parents=True)
-            bystander = root / 'a' / 'deep' / 'down' / 'x.skillsmgr-tmp'
+            bystander = root / 'a' / 'deep' / 'down' / 'x.sneck-tmp'
             bystander.write_text('keep')
             walked = AssertionError('walked the tree')
             with mock.patch.object(Path, 'rglob', side_effect=walked), \

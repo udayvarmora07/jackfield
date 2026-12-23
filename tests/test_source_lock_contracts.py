@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import hashlib
 import tempfile
 import unittest
@@ -64,9 +65,9 @@ class SourceLockContracts(unittest.TestCase):
         self.assertEqual(source_identity("git", "owner/repo", revision="abc", digest=digest)["digest"], digest.lower())
 
     def test_manifest_is_bounded_and_excludes_manager_sidecar(self):
-        self._write(self.current, ".skillsmgr-provenance.json", "secret-free")
+        self._write(self.current, ".sneck-provenance.json", "secret-free")
         manifest = local_manifest(self.current)
-        self.assertNotIn(".skillsmgr-provenance.json", {item["path"] for item in manifest["files"]})
+        self.assertNotIn(".sneck-provenance.json", {item["path"] for item in manifest["files"]})
         self.assertEqual(len(manifest["sha256"]), 64)
 
     def test_preview_reports_add_remove_and_line_ending_only_without_mutation(self):
@@ -245,7 +246,7 @@ class SourceLockContracts(unittest.TestCase):
                 approve=True,
                 snapshot_root=self.root / "snapshots",
             )
-        (self.current / ".skillsmgr-source-lock.json").write_text("{}", encoding="utf-8")
+        (self.current / ".sneck-source-lock.json").write_text("{}", encoding="utf-8")
         with self.assertRaises(SourceLockError):
             read_source_lock(self.current)
 

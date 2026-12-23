@@ -44,8 +44,8 @@ def connection():
     <sc-if value="{{ needsKey }}" hint-placeholder-val="{{ true }}">
       <div><span class="tp-label">Key</span>
         <p class="tp-p" style="margin: 0 0 8px">{{ keyText }}</p>
-        <label for="c-key" class="tp-sr">Paste a key</label><input id="c-key" class="tp-input tp-mono" type="password" placeholder="Paste a key to save it in Jackfield instead">
-        <p class="sm-hint" style="margin: 6px 0 0">A saved key stays in Jackfield’s settings file on this computer and is never shown again. Changing the service or the address forgets it.</p>
+        <label for="c-key" class="tp-sr">Paste a key</label><input id="c-key" class="tp-input tp-mono" type="password" placeholder="Paste a key to save it in Sneck instead">
+        <p class="sm-hint" style="margin: 6px 0 0">A saved key stays in Sneck’s settings file on this computer and is never shown again. Changing the service or the address forgets it.</p>
       </div>
     </sc-if>
     <sc-if value="{{ isLocal }}" hint-placeholder-val="{{ false }}"><p class="tp-p" style="margin: 0">No key needed. This service runs on your computer, so nothing leaves it.</p></sc-if>
@@ -73,7 +73,7 @@ def connection():
     v.hasSuggest = svc.startsWith('Anthropic');
     v.needsKey = cur[2] && st !== 'not set up' ? true : cur[2] && st === 'not set up';
     v.isLocal = !cur[2] && svc.includes('local');
-    v.keyText = st === 'not set up' ? 'No key found. Set ANTHROPIC_API_KEY before starting Jackfield, or paste one below.' : 'Using the key in ANTHROPIC_API_KEY, ending in …a1b2.';
+    v.keyText = st === 'not set up' ? 'No key found. Set ANTHROPIC_API_KEY before starting Sneck, or paste one below.' : 'Using the key in ANTHROPIC_API_KEY, ending in …a1b2.';
     const s2 = S.tested || st;
     v.statusFailed = s2 === 'failed';
     v.connCls = s2 === 'works' ? 'ok' : s2 === 'failed' ? 'failed' : 'untested';
@@ -106,7 +106,7 @@ def draft():
     ''' + past_runs([('Today 10:02', 'release-notes-from-prs · draft 1', '2,310 in · 640 out')]), 'd-3')
     body += '\n        </div>'
     return add(page(file='TA-10-Draft.dc.html', title='Draft a skill', tool='ai-draft', h1='Draft a skill',
-                    lede='Describe a skill in a sentence or two. Your AI service drafts it, then Jackfield checks that it would be picked for the right requests and doesn’t take requests from skills you already have.',
+                    lede='Describe a skill in a sentence or two. Your AI service drafts it, then Sneck checks that it would be picked for the right requests and doesn’t take requests from skills you already have.',
                     body=body, code=ai_code('Send and draft'), states=AI_STATES, default='result', height=1750,
                     pre=replaced('Drafting is now a first choice in New skill: <a href="TA-36-New-skill-AI.dc.html">TA-36</a>.')))
 
@@ -151,7 +151,7 @@ def suggest_profile():
     body = '''        <div class="tp-stack">
 ''' + step(1, 'Choose a project', '''  <label for="sp-p" class="tp-label">Project folder</label>
   <select id="sp-p" class="sm-select"><option>api · ~/work/api</option><option>web · ~/work/web</option></select>
-  <p class="sm-hint" style="margin: 8px 0 0">Jackfield reads file names, package files and README headings on your computer. Your code is never sent.</p>''', 'sp-1') + '\n' + step(2, 'What will be sent', egress(sent, size='About 4,100 tokens in, 400 out', note='A short summary of the project, and your skills’ names and descriptions.'), 'sp-2') + '\n' + result_step(3, 'Suggested profile', '''    <div><label for="sp-n" class="tp-label">Name</label><input id="sp-n" class="tp-input" value="api work" style="max-width: 280px"></div>
+  <p class="sm-hint" style="margin: 8px 0 0">Sneck reads file names, package files and README headings on your computer. Your code is never sent.</p>''', 'sp-1') + '\n' + step(2, 'What will be sent', egress(sent, size='About 4,100 tokens in, 400 out', note='A short summary of the project, and your skills’ names and descriptions.'), 'sp-2') + '\n' + result_step(3, 'Suggested profile', '''    <div><label for="sp-n" class="tp-label">Name</label><input id="sp-n" class="tp-input" value="api work" style="max-width: 280px"></div>
     <fieldset style="border: 0; padding: 0; margin: 14px 0 0"><legend class="tp-label">Skills (5 of 6 suggested)</legend>
       <div class="tp-stack" style="gap: 8px">
 ''' + ''.join(f'''        <label class="tp-check" style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px"><input type="checkbox"{' checked' if c else ''} style="margin-top: 3px"><span><strong style="color: var(--ink)">{n}</strong><br><span class="sm-hint">{r}</span></span></label>

@@ -89,7 +89,7 @@ and 390 wide, keyboard-only where marked.
 **[SPEC]** No pixel-diff dependency is added. For each screen:
 
 1. Render the board offline: copy the board from `designs/final/<theme>/` next
-   to `handoff/3-ui/prototype/support.js` (the canvas runtime, with local
+   to the canvas runtime `support.js` (with local
    fonts) in a private temp folder and open it in the runner's Chrome. On a
    clean checkout, get `support.js` from the approved Claude canvas export or
    the maintainer's handoff. Keep the exported runtime outside version control.

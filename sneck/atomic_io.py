@@ -27,6 +27,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import TypeGuard
 
+from . import earlier_names
 from .diagnostics import diagnose as _diagnose
 from .errors import LockTimeoutError
 from .tree_hash import tree_content_hash
@@ -78,23 +79,32 @@ MUTATION_LOCK_TIMEOUT = 60.0
 
 #: Markers in transaction artifact names. Producers must use these constants so
 #: the detectors below match.
-STAGE_MARKER = ".skillsmgr-stage"
-BACKUP_MARKER = ".skillsmgr-backup"
-TMP_MARKER = ".skillsmgr-tmp"
+STAGE_MARKER = ".sneck-stage"
+BACKUP_MARKER = ".sneck-backup"
+TMP_MARKER = ".sneck-tmp"
+
+
+#: Staging and backup markers, including those an earlier release left behind.
+_PARKED_MARKERS = (STAGE_MARKER, BACKUP_MARKER, earlier_names.STAGE_MARKER, earlier_names.BACKUP_MARKER)
+_TEMPORARY_MARKERS = (TMP_MARKER, earlier_names.TMP_MARKER, *_PARKED_MARKERS)
 
 
 def is_transaction_artifact(name: str) -> bool:
     """True for a staging or parked-backup name ``doctor()`` reports."""
     return (
-        name.endswith((STAGE_MARKER, BACKUP_MARKER))
-        or f"{STAGE_MARKER}." in name
-        or f"{BACKUP_MARKER}." in name
+        name.endswith(_PARKED_MARKERS)
+        or any(f"{marker}." in name for marker in _PARKED_MARKERS)
     )
+
+
+def is_parked_backup(name: str) -> bool:
+    """True for a folder or file parked as a backup, also by an earlier release."""
+    return BACKUP_MARKER in name or earlier_names.BACKUP_MARKER in name
 
 
 def is_temporary_file(name: str) -> bool:
     """True only for *our* temporary files, never a user's ``notes.tmp``."""
-    return TMP_MARKER in name or STAGE_MARKER in name or BACKUP_MARKER in name
+    return any(marker in name for marker in _TEMPORARY_MARKERS)
 
 
 #: A sibling of ``skills/``, so locking an absent path cannot create a fake
@@ -402,7 +412,7 @@ def stage_sibling(dest: Path) -> Path:
     return candidate
 
 
-EDIT_STAGE_PREFIX = f".jackfield-edit{STAGE_MARKER}."
+EDIT_STAGE_PREFIX = f".sneck-edit{STAGE_MARKER}."
 
 
 def rename_new_directory(source: Path, destination: Path) -> None:

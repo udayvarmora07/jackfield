@@ -22,6 +22,7 @@ All state lives in an isolated temporary data directory/HOME.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import json
@@ -54,9 +55,9 @@ class EncodingCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self._old_data = os.environ.get("SKILLS_MANAGER_DATA")
+        self._old_data = os.environ.get("SNECK_DATA")
         self._old_home = os.environ.get("HOME")
-        os.environ["SKILLS_MANAGER_DATA"] = str(Path(self.tmp.name) / "data")
+        os.environ["SNECK_DATA"] = str(Path(self.tmp.name) / "data")
         os.environ["HOME"] = self.tmp.name
         self.store = Store()
         self.store.init_db()
@@ -66,7 +67,7 @@ class EncodingCase(unittest.TestCase):
     def _reset_environment(self):
         context.set_active_store(None)
         for key, old in (
-            ("SKILLS_MANAGER_DATA", self._old_data),
+            ("SNECK_DATA", self._old_data),
             ("HOME", self._old_home),
         ):
             if old is None:
@@ -290,8 +291,8 @@ class TestRestSurfacesStayClean(unittest.TestCase):
 
         cls._urllib = urllib.request
         cls.tmp = tempfile.TemporaryDirectory()
-        cls._old_data = os.environ.get("SKILLS_MANAGER_DATA")
-        os.environ["SKILLS_MANAGER_DATA"] = cls.tmp.name
+        cls._old_data = os.environ.get("SNECK_DATA")
+        os.environ["SNECK_DATA"] = cls.tmp.name
         store = Store()
         store.init_db()
         store.create("enc", description="Encoding probe")
@@ -309,9 +310,9 @@ class TestRestSurfacesStayClean(unittest.TestCase):
         cls.server.httpd.server_close()
         cls.tmp.cleanup()
         if cls._old_data is None:
-            os.environ.pop("SKILLS_MANAGER_DATA", None)
+            os.environ.pop("SNECK_DATA", None)
         else:
-            os.environ["SKILLS_MANAGER_DATA"] = cls._old_data
+            os.environ["SNECK_DATA"] = cls._old_data
 
     @classmethod
     def get(cls, path: str):

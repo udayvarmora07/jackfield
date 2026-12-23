@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import hashlib
 import io
 import json
@@ -498,7 +499,7 @@ class UpdateLocalEditsTests(unittest.TestCase):
         candidate = self._source("Version 1 AI edited\n")
         edits_review = prepare_local_update(
             self.data, "demo", "global", candidate,
-            source_value="skillsmgr-ai-edit",
+            source_value="sneck-ai-edit",
             local_edit=True,
             provenance={"feature": "edit-skill"},
         )

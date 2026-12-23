@@ -107,4 +107,4 @@ _sneck_complete() {
     values=(${=candidates})
     compadd -- "$values[@]"
 }
-compdef _sneck_complete sneck jackfield skills-mgr
+compdef _sneck_complete sneck

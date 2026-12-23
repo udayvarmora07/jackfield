@@ -1,5 +1,6 @@
 """Unusable parameters and declared huge bodies must fail promptly."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import http.client
 import json
 import socket

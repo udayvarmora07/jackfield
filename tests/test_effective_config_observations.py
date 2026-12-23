@@ -17,6 +17,7 @@ rendered text.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import json
@@ -55,9 +56,9 @@ class ConfigObservationCase(unittest.TestCase):
         self.data = self.base / "data"
         self.home.mkdir()
         self.project.mkdir()
-        self._saved = {key: os.environ.get(key) for key in ("HOME", "CODEX_HOME", "SKILLS_MANAGER_DATA")}
+        self._saved = {key: os.environ.get(key) for key in ("HOME", "CODEX_HOME", "SNECK_DATA")}
         os.environ["HOME"] = str(self.home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.data)
+        os.environ["SNECK_DATA"] = str(self.data)
         os.environ.pop("CODEX_HOME", None)
         self.addCleanup(self._restore_env)
         self._home_patch = mock.patch.object(Path, "home", return_value=self.home)

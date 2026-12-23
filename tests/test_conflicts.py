@@ -1,4 +1,5 @@
 """Contradiction candidates and the optional AI judge (docs/60 G2)."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import tempfile
@@ -56,9 +57,9 @@ class ConflictFixture(unittest.TestCase):
         self.data = base / 'data'
         for path in (self.home, self.project, self.data):
             path.mkdir(mode=0o700)
-        old = {key: os.environ.get(key) for key in ('HOME', 'SKILLS_MANAGER_DATA')}
+        old = {key: os.environ.get(key) for key in ('HOME', 'SNECK_DATA')}
         os.environ['HOME'] = str(self.home)
-        os.environ['SKILLS_MANAGER_DATA'] = str(self.data)
+        os.environ['SNECK_DATA'] = str(self.data)
         context.set_active_store(None)
 
         def restore():

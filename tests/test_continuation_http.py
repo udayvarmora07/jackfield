@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import http.client
 import json
 import os
@@ -22,7 +23,7 @@ class RequestCase(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.env = patch.dict(os.environ, {
             "HOME": str(self.root / "home"),
-            "SKILLS_MANAGER_DATA": str(self.root / "data"),
+            "SNECK_DATA": str(self.root / "data"),
         })
         self.env.start()
         self.addCleanup(self.env.stop)

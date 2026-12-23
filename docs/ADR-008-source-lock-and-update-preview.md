@@ -42,7 +42,7 @@ identities reject credentials, query strings, and fragments.
 
 ## Consequences
 
-The filesystem-owned `.skillsmgr-source-lock.json` sidecar records a bounded
+The filesystem-owned `.sneck-source-lock.json` sidecar records a bounded
 source identity, candidate content digest, explicit physical target, review
 timestamp/state, and review id. It is excluded from candidate content hashes
 and is written atomically with owner-only permissions. `review_local_update()`
@@ -53,7 +53,7 @@ the complete current tree, atomically swaps the candidate tree into place, and
 returns a rollback path. `restore_source_snapshot()` requires a separate
 explicit approval.
 
-The approved caller surface adds `skills-mgr update preview|apply|snapshots`,
+The approved caller surface adds `sneck update preview|apply|snapshots`,
 the corresponding local REST routes, and a review-first web UI. The service
 adds no Store method, SQLite column/schema value, network request, cache write,
 or background job. It stages candidate bytes under private expiring review

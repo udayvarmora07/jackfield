@@ -125,7 +125,7 @@ severity only.
 10. **Comparable products split the market.** Sync managers get the stars
     (xingkongliang/skills-manager, 7,681) but ship no AI. Eval and security
     tools do no library management. Nothing combines sync, observed usage,
-    measured lift and reviewed apply, which is Skills Manager's position.
+    measured lift and reviewed apply, which is Sneck's position.
 
 ## Round 4: the user's own browser and a literature deep dive
 

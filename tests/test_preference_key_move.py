@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import shutil
 import subprocess
@@ -46,8 +47,6 @@ class PreferenceKeyMoveTests(unittest.TestCase):
         "skillsmgr-theme": "dark",
         "skillsmgr-text-size": "large",
         "skillsmgr-locale": "en-IN",
-        "jackfield-first-table": "1",
-        "jackfield-last-library-backup": "2026-12-01",
         "skillsmgr-history-name": "demo",
         "skillsmgr-history-scope": "global",
         "skillsmgr-external-scan": "static",
@@ -56,7 +55,7 @@ class PreferenceKeyMoveTests(unittest.TestCase):
 
     def test_every_saved_value_moves_and_the_first_paint_uses_it(self):
         out = run(self.OLD)
-        moved = {key.replace("skillsmgr-", "sneck-").replace("jackfield-", "sneck-"): value
+        moved = {key.replace("skillsmgr-", "sneck-"): value
                  for key, value in self.OLD.items()}
         self.assertEqual(out["stored"], moved)
         self.assertEqual((out["theme"], out["shown"]), ("dark", "dark"))

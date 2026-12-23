@@ -1,6 +1,6 @@
 """Round 8: the skill-level dialogs the web UI opens but the canvas never drew.
 
-Copy follows skillsmgr/webui/app.js and index.html (checked 2026-11-30):
+Copy follows sneck/webui/app.js and index.html (checked 2026-11-30):
 openShare, openTrash, openPermanentDelete, reviewTrashRow, tableBatch,
 openAiEdit, openAiDiagnosis (ai-diagnostic.js) and fixBad (BROKEN_WHY).
 """
@@ -168,7 +168,7 @@ def restore():
         <sc-if value="{{ restored }}" hint-placeholder-val="{{ false }}">
           <p role="status" class="tp-row" style="margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--accent-soft); color: var(--ink)"><span style="flex: 1">Restored old-notes to Claude Code.</span><span class="pill ok">On</span><a href="A04-Skill-Page.dc.html">Show restored copy</a></p>
         </sc-if>'''
-    dbody = '''        <p class="tp-p" style="margin-top: 8px">Restore keeps the supporting files and on/off state. It uses the original folder when Jackfield recorded it. Older copies return to the place’s usual skill folder. If the destination is occupied, both copies stay where they are.</p>
+    dbody = '''        <p class="tp-p" style="margin-top: 8px">Restore keeps the supporting files and on/off state. It uses the original folder when Sneck recorded it. Older copies return to the place’s usual skill folder. If the destination is occupied, both copies stay where they are.</p>
         <dl class="tp-kv" style="margin-top: 14px"><dt>Restore to</dt><dd>''' + agm('Claude Code') + ''' Claude Code</dd><dt>Saved copy</dt><dd>28 Nov, 14:02</dd></dl>
         <sc-if value="{{ occupied }}" hint-placeholder-val="{{ false }}"><p role="alert" tabindex="-1" class="tp-err" style="margin-top: 14px; align-items: flex-start">''' + ICON_ERR + '''<span>cannot restore 'old-notes': a skill with that name already exists</span></p></sc-if>'''
     actions = '<button type="button" class="sm-btn" onClick="{{ cancel }}">Cancel</button><button type="button" class="sm-btn sm-btn--primary" disabled="{{ working }}" onClick="{{ confirm }}">{{ confirmLabel }}</button>'

@@ -1,5 +1,6 @@
 """Published-release verification uses the exact tested wheel and sdist."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import hashlib
 import io
 import json

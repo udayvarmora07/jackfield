@@ -278,7 +278,7 @@ def check_current_claims(root: Path = ROOT) -> list[str]:
     architecture = root / "docs/01-architecture.md"
     if architecture.is_file():
         text = architecture.read_text(encoding="utf-8")
-        if "skills-manager.db" not in text or "skills.db`" in text:
+        if "sneck.db" not in text or "skills.db`" in text:
             errors.append("docs/01-architecture.md: database path disagrees with store.py")
         if "local web UI" not in text or "sneck/webapp.py" not in text:
             errors.append("docs/01-architecture.md: current web architecture is missing")

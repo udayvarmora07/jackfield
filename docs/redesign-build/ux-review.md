@@ -1,4 +1,4 @@
-# Jackfield Paper UX review
+# Sneck Paper UX review
 
 **Version 1.0.0**
 

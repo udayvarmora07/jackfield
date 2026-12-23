@@ -5,6 +5,7 @@ Real timing runs only in CI's perf-gate job; these tests feed fixed numbers.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import io
 from pathlib import Path
 import unittest

@@ -1,5 +1,6 @@
 """The opt-in sharded runner must cover every test module exactly once."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import importlib.util
 from pathlib import Path
 import tempfile

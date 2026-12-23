@@ -1,4 +1,4 @@
-# Round-3 literature: new themes for an AI-assisted skills manager
+# Round-3 literature: new themes for an AI-assisted skill manager
 
 Date: 2026-11-22. Method: WebSearch + WebFetch of arxiv.org/abs pages and vendor blogs. Fetched content treated as untrusted data.
 Tags: [abstract] = only the arXiv abstract page read; [page] = blog/page body read via fetch; [snippet] = search-result summary only (not verified); [?] = unverified.
@@ -60,7 +60,7 @@ Practical implication: build a "why this skill" panel from three cheap, honest s
 | Google Cloud (topic 1) | 2026 | Paired repeated runs | >1/3 of tasks scored differently across consecutive identical runs; use Pass@3 [page] |
 | Scott Spence, sandboxed activation evals, https://scottspence.com/posts/measuring-claude-code-skill-activation-with-sandboxed-evals | 2026-02-08 | `claude -p` in sandboxes, parse JSONL for Skill() calls; 22 prompts, 2 runs, Sonnet 4.5, 4 Svelte skills | No hook 55%/50% activation; forced-eval hook 100%/100%; on 24 harder prompts forced-eval 75% accuracy, 0 false positives; llm-eval 20% on true negatives [page]. Small n, one model |
 
-Practical implication: for a skills manager the cheapest behavioural signal is the first tool call: did the agent invoke the right Skill() (and not a wrong one) in the stream-JSON trace? That is deterministic, needs no judge, and catches the Vercel-style "skill never invoked" failure that output grading misses. Grade outcome where possible, but add trace checks for required/forbidden tool calls (Anthropic's advice: required tools, not exact order). Always run each case k times and show pass@k and pass^k side by side; a skill that is "100% once" can be 42% pass^3. Show the number of runs next to every percentage and refuse to render a lift without a confidence interval when n is small.
+Practical implication: for a skill manager the cheapest behavioural signal is the first tool call: did the agent invoke the right Skill() (and not a wrong one) in the stream-JSON trace? That is deterministic, needs no judge, and catches the Vercel-style "skill never invoked" failure that output grading misses. Grade outcome where possible, but add trace checks for required/forbidden tool calls (Anthropic's advice: required tools, not exact order). Always run each case k times and show pass@k and pass^k side by side; a skill that is "100% once" can be 42% pass^3. Show the number of runs next to every percentage and refuse to render a lift without a confidence interval when n is small.
 
 ---
 ## 5. Always-on context vs on-demand skills vs deterministic hooks/scripts

@@ -104,11 +104,7 @@ below records its own dated measurement and is left as history.)
 683 complexity-tracked functions**, both measured on that tree.
 `docs/06-progress-log.md` is now a digest plus the entries dated **2026-09-23
 and later** — 64,666 bytes / 9,478 words, down from 313,968 / 40,906. The
-older append-only history moved verbatim to @docs/archive/README.md, which
-indexes the two slices and states the cut-off rule. `check_docs.py` needed no
-change: its HADS loop globs `docs/*.md` non-recursively, so archive files are
-outside the header contract, while `_all_markdown()` walks `docs/` recursively
-and still holds them to link, anchor, table and trailing-newline integrity.
+older append-only history is kept in git.
 The 1.12.0 block below records its own dated measurement and is left as
 history.)
 
@@ -121,7 +117,7 @@ complexity ratchet covers 16 modules and fails on orphaned baseline keys;
 the agent-scope toggle and the update commit hold cross-process locks; the
 Markdown renderer has a committed hostile-payload regression. See
 @docs/06-progress-log.md for the current digest; older history is in
-@docs/archive/README.md.)
+git.)
 
 **Version 1.11.0** (2026-09-22: P0 trust-gate and release-metadata
 hardening; 878 tests, 261 complexity-tracked functions. The final tree has a
@@ -225,7 +221,7 @@ advisory eval harness, both shipped by extending existing surfaces only — see
   remains canonical; `pywebview` stays rejected (```tests/test_desktop_launcher_contracts.py```).
   Chromium discovery uses `sneck.launcher_security.trusted_executable()` and skips
   unsafe PATH matches rather than executing them.
-- **Data-root trust (SEC-19)**: `SNECK_DATA` (earlier names `JACKFIELD_DATA`, `SKILLS_MANAGER_DATA`) and `XDG_DATA_HOME` are
+- **Data-root trust (SEC-19)**: `SNECK_DATA` and `XDG_DATA_HOME` are
   canonicalized and fail closed when the selected base or manager root is a
   filesystem root, regular file, non-writable, owned by another user, or
   writable by group/other users outside a sticky parent. Missing manager-owned
@@ -238,7 +234,7 @@ advisory eval harness, both shipped by extending existing surfaces only — see
   approval-state, CLI, and Store integration remain unimplemented, but ADR-004
   §6 is resolved.
 - **Install and risk (2026-11-09)**: `sneck/install.py` owns the runner allowlist, value guard, argv renderer, offline bridge plan and the two-step registry fetch/commit for both front-ends. `sneck/risk.py` owns advisory `risk_scan` and its bounded file listing. `sneck/insights.py` serves the compatibility API.
-- **Source/update evidence (2026-09-20)**: `sneck/source_lock.py` compares bounded complete candidate trees against an explicit physical target with validation and advisory risk evidence, persists bounded `.skillsmgr-source-lock.json` evidence, and provides explicit review-id/apply/rollback operations with complete-tree snapshots. `sneck/backup_sync.py` adds safe Git remote metadata/fetch delegation, private expiring sync reviews, candidate revalidation, and snapshot-backed apply through that source-lock seam. Neither module adds a CLI command, Store method, SQLite schema, runtime dependency, or credential persistence path.
+- **Source/update evidence (2026-09-20)**: `sneck/source_lock.py` compares bounded complete candidate trees against an explicit physical target with validation and advisory risk evidence, persists bounded `.sneck-source-lock.json` evidence, and provides explicit review-id/apply/rollback operations with complete-tree snapshots. `sneck/backup_sync.py` adds safe Git remote metadata/fetch delegation, private expiring sync reviews, candidate revalidation, and snapshot-backed apply through that source-lock seam. Neither module adds a CLI command, Store method, SQLite schema, runtime dependency, or credential persistence path.
 - **Safe local source updates (2026-09-22)**: `sneck/source_update.py` now binds the existing source-lock seam to one observed physical instance, private expiring review artifacts, activation-preserving staged candidates, exact-target apply, global-only resync, five-snapshot retention, and previewed rollback. The `update` CLI/REST/UI surfaces expose evidence and require explicit approval; browser uploads use a non-path source identity. No network update, Store method, SQLite schema, or background job was added.
 - **Skill Hygiene Report (2026-09-22)**: `sneck/hygiene.py` provides deterministic read-only evidence for malformed/unreadable documents, validator references and descriptions, exact duplicates, same-name drift, bounded heuristic near duplicates, context limits/hotspots, and source-lock state. `doctor --hygiene` and `GET /api/doctor?scope=SCOPE&hygiene=1` reuse the same report, while Quality loads it on entry/scope changes and keeps retry, filters, exact-instance navigation, degraded evidence, and unavailable signals separate from Library observations. No new command, Store method, schema, cache, network, or mutation was added.
 - **Registry bridge (network/provenance, 2026-09-19)**: `sneck/registry.py` backs the existing `install`/`POST /api/install` surfaces with bounded skills.sh browse/search/fetch, explicit trust confirmation, auth-isolated cache, stale-cache opt-in, response/path/resource limits, upstream-compatible hash comparison, atomic materialization, credential-free provenance sidecars, and pre-Store validation plus advisory risk evidence. See @docs/ADR-005-registry-network-and-provenance.md.
@@ -265,7 +261,7 @@ advisory eval harness, both shipped by extending existing surfaces only — see
 | Open the UI as a desktop window | `python3 desktop_launcher.py` (`--plain` for the browser, `--print-only` to preview) |
 | Integrate a local client (editor/extension) | @docs/08-web-ui.md → "Local client integration contract" + `tests/test_web_client_contracts.py` |
 | Explain which skill copy an agent actually loads | `python3 -m sneck doctor --explain <consumer> --project DIR [--skill NAME]` (`sneck/effective.py`) |
-| Inspect bounded read-only hygiene evidence | `python3 -m sneck doctor --hygiene --scope all --json` or Quality → Skill Hygiene Report (`@docs/20-skill-hygiene-report-implementation-plan.md`) |
+| Inspect bounded read-only hygiene evidence | `python3 -m sneck doctor --hygiene --scope all --json` or Quality → Skill Hygiene Report |
 | CLI surface question | @docs/03-cli-surface.md |
 
 ## Design system (short form)
@@ -322,17 +318,11 @@ advisory eval harness, both shipped by extending existing surfaces only — see
 
 25. **The progress log is a digest plus a window, not the history.**
     `docs/06-progress-log.md` carries current receipts and a bounded window;
-    older entries and completed task milestones are indexed in
-    @docs/archive/README.md, verbatim. The 2026-11-17 rule replaces the original
-    date cutoff; sections with relative links remain at their original location.
-    Append new work at the **top** of the resident file, and keep the digest's
-    "Current state" numbers true — or the file regrows into the problem
-    @docs/24 §C1 diagnosed. Two properties of the gate are worth knowing:
-    `check_house_style` enforces HADS headers with `(root / "docs").glob("*.md")`,
-    which is **non-recursive**, so `docs/archive/*.md` is outside the header
-    contract; but `_all_markdown()` walks `docs/` recursively, so archive files
-    ARE held to trailing-newline, table-integrity, `@docs/` pointer and
-    markdown-anchor rules. Nothing in `docs/archive/` is a current claim.
+    older entries are in git history. Append new work at the **top** of the
+    file, and keep the digest's "Current state" numbers true — or the file
+    regrows into the problem @docs/24 §C1 diagnosed. `check_house_style`
+    enforces HADS headers with `(root / "docs").glob("*.md")`, which is
+    **non-recursive**, while `_all_markdown()` walks `docs/` recursively.
 
 26. **Ask a PR's head commit, not its rollup and not its branch tip.**
     `gh pr statusCheckRollup` mixes in base-branch results and can report a state
@@ -408,7 +398,7 @@ bandit -r sneck -q
 
 The exact versions and the full-SHA Ruff action are recorded in
 @docs/STATIC-ANALYSIS.md. The artifact path uses the pinned build procedure
-from @docs/21-p0-trust-gate-and-release-metadata-hardening-plan.md.
+in @AGENTS.md.
 
 `check_docs.py` is not just a link checker any more (extended 2026-09-11): it discovers
 the stable union of Git-tracked Markdown, all regular Markdown under `docs/`,
@@ -530,9 +520,6 @@ docs/08-web-ui.md      # authoritative web UI doc
 docs/STATIC-ANALYSIS.md  # Ruff/Bandit scope and dated decisions
 docs/12-agent-root-discovery-2026-09-08.md  # discovery inventory v1.2.0 ([?]s closed)
 docs/06-progress-log.md# current receipts + bounded window (newest top)
-docs/archive/README.md  # archive index + lossless resident-window rule
-docs/archive/06-progress-log-2026-09.md  # verbatim entries 2026-09-04..09-22
-docs/archive/06-progress-log-2026-08.md  # verbatim entries 2026-08-13..08-16
 ```
 
 ## Open questions / next steps

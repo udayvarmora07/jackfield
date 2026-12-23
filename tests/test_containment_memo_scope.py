@@ -9,6 +9,7 @@ its check and its read.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import http.client
 import os
 import tempfile
@@ -70,7 +71,7 @@ class NoRequestWideMemo(unittest.TestCase):
         (base / "home").mkdir()
         env = mock.patch.dict(os.environ, {
             "HOME": str(base / "home"), "USERPROFILE": str(base / "home"),
-            "SNECK_DATA": str(base / "data"), "JACKFIELD_DATA": "", "SKILLS_MANAGER_DATA": "",
+            "SNECK_DATA": str(base / "data"),
         })
         env.start()
         self.addCleanup(env.stop)

@@ -291,12 +291,12 @@ Claude commits; `whitespace-equivalence.json` proves both complete Python ASTs
 are unchanged. Artifacts were rebuilt and installed probes repeated afterward.
 
 **[NOTE]** Evidence and backups are private local files at
-`/home/uday-varmora/skillsmgr-untangle-continuation-vj8oqe8v`:
+`<scratch>/untangle-continuation-vj8oqe8v`:
 `dist-final/` contains the verified distributions; `verified-source-hashes.json`
 binds 184 source/check/test files to the final ladder. Unit logs are
-`/tmp/skillsmgr-untangle-verified-py{311,312,313,314}.log`; packaging and installed
-probes are in `/tmp/skillsmgr-untangle-package-final.log` and
-`/tmp/skillsmgr-untangle-installed-final.log`. Source hashes were checked again
+`<tmp>/untangle-verified-py{311,312,313,314}.log`; packaging and installed
+probes are in `<tmp>/untangle-package-final.log` and
+`<tmp>/untangle-installed-final.log`. Source hashes were checked again
 after the matrix. `delivered-source-hashes.json` records the final bytes after
 the two AST-identical whitespace fixes; the equivalence record links them to
 the tested source. Remaining changes only update documentation/evidence.
@@ -379,7 +379,7 @@ checkout still match, and its branch remains `feat/v2-feature-parity`.
 
 **[NOTE]** Clean committed-tree wheel/sdist builds and package-data inspection
 passed; SHA-256 records and fresh unit/smoke/static logs are at
-`/home/uday-varmora/skillsmgr-main-integration-21iqvlon`. The main tree also
+`<scratch>/main-integration-21iqvlon`. The main tree also
 passed Store and HTTP smoke checks after the fast-forward. This receipt is a
 documentation follow-up to the pushed code commit. GitHub CI status is checked
 and reported separately; no release tag or package publication is part of the

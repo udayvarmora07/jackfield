@@ -1,5 +1,6 @@
 """Behavior checks for recovering a failed New skill destination."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 from pathlib import Path
 import shutil

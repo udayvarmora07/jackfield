@@ -1,5 +1,6 @@
 """The loaded stylesheets must resolve every custom property."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 from pathlib import Path
 import re
 import unittest

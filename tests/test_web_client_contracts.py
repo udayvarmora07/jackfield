@@ -7,6 +7,7 @@ cross-origin browser request stays rejected.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import http.client
 import json
 import os
@@ -25,9 +26,9 @@ class LocalClientContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
-        cls._old_data = os.environ.get("SKILLS_MANAGER_DATA")
+        cls._old_data = os.environ.get("SNECK_DATA")
         cls._old_home = os.environ.get("HOME")
-        os.environ["SKILLS_MANAGER_DATA"] = cls.tmp.name
+        os.environ["SNECK_DATA"] = cls.tmp.name
         # HOME too: scope-aware routes read the agent folders under it.
         cls._home = tempfile.TemporaryDirectory()
         os.environ["HOME"] = cls._home.name
@@ -48,9 +49,9 @@ class LocalClientContractTests(unittest.TestCase):
         cls._home.cleanup()
         cls.tmp.cleanup()
         if cls._old_data is None:
-            os.environ.pop("SKILLS_MANAGER_DATA", None)
+            os.environ.pop("SNECK_DATA", None)
         else:
-            os.environ["SKILLS_MANAGER_DATA"] = cls._old_data
+            os.environ["SNECK_DATA"] = cls._old_data
         if cls._old_home is None:
             os.environ.pop("HOME", None)
         else:

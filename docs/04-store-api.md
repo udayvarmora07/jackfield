@@ -38,7 +38,7 @@
 
 ## Constructor
 
-`Store(data_dir: Path | None = None)` — resolves `<data>/sneck`, or a pre-rename `<data>/skills-manager` kept in place (see @docs/01-architecture.md) and assigns the layout paths.  **It does not create the layout or initialise the DB** (STORE-14).  Call `init_db()` explicitly when an empty data directory must exist before the first call.
+`Store(data_dir: Path | None = None)` — resolves `<data>/sneck` (see @docs/01-architecture.md) and assigns the layout paths.  **It does not create the layout or initialise the DB** (STORE-14).  Call `init_db()` explicitly when an empty data directory must exist before the first call.
 
 **[SPEC] Reads create nothing (docs/24 §D3-4).** The **write** entry points
 (`create`, `edit`, `remove`, `add`, `import_`, `resync`, `db_rebuild`,
@@ -66,7 +66,7 @@ write paths, so the condition has one name wherever a user meets it.
   include derived, non-persisted observations: portable/extension frontmatter
   partitions, content and metadata hashes, observed timestamp, and provenance.
 - `search(self, term) -> list[dict]` — searches name, description, body, and category through the bounded wildcard scorer described in @docs/02-modules.md; invalid query complexity raises `ValueError`. Scope adapters use `list()` plus **one** `SELECT name, body` over the `_index_rows` read seam when they need body-aware ranking, so ranking costs no per-row document read; see the `search_all()` entry in @docs/02-modules.md. CLI global and merged searches pass their requested Store through that adapter, so `--data-dir` remains authoritative.
-- `add(self, src, name=None) -> dict` — install an existing skill directory (or SKILL.md file) from `src`; `name` overrides the destination name. Manager sidecars (`.skillsmgr-provenance.json`, `.skillsmgr-source-lock.json`) are dropped at any depth: an added folder is external intake, and that evidence describes a different install (R2). The caller's folder is not modified.
+- `add(self, src, name=None) -> dict` — install an existing skill directory (or SKILL.md file) from `src`; `name` overrides the destination name. Manager sidecars (`.sneck-provenance.json`, `.sneck-source-lock.json`) are dropped at any depth: an added folder is external intake, and that evidence describes a different install (R2). The caller's folder is not modified.
   The index and history writes are prepared in one transaction before the copy
   is published. If publication fails, both writes roll back. If the commit
   fails after publication, the installed copy stays on disk and the error

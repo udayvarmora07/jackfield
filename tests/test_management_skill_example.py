@@ -1,5 +1,6 @@
 """Contract checks for the opt-in Sneck management skill example."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import json
@@ -30,7 +31,7 @@ class ManagementSkillExampleTests(unittest.TestCase):
         self.data = self.root / "data"
         self.env = mock.patch.dict(os.environ, {
             "HOME": str(self.home),
-            "SKILLS_MANAGER_DATA": str(self.data),
+            "SNECK_DATA": str(self.data),
             "PYTHONDONTWRITEBYTECODE": "1",
         })
         self.env.start()

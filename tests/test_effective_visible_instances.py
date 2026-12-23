@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import tempfile
 import unittest
@@ -24,7 +25,7 @@ class VisibleInstancesTests(unittest.TestCase):
         self.project = self.home / 'project'
         self.project.mkdir()
         self.env = mock.patch.dict(os.environ, {
-            'HOME': str(self.home), 'SKILLS_MANAGER_DATA': str(self.data)})
+            'HOME': str(self.home), 'SNECK_DATA': str(self.data)})
         self.env.start()
         self.addCleanup(self.env.stop)
 

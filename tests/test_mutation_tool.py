@@ -6,6 +6,7 @@ fast; the real tool runs only in the weekly workflow.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import io
 import json
 import os

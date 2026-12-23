@@ -1,4 +1,5 @@
 """Native setting writers operate only on temporary project fixtures."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import stat

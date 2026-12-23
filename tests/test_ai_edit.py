@@ -1,4 +1,5 @@
 """Exact-copy editing through source review, with a synthetic model."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import hashlib
 import os
 import tempfile

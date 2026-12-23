@@ -2,7 +2,7 @@
 
 **Version 1.1.0**
 
-**AI manifest**: status of `DEEP-AUDIT-2026-09-11.md` — the audit records **findings only**. This
+**AI manifest**: status of the 2026-09-11 deep audit (kept in git history), which records **findings only**. This
 document is the record of what has since been *fixed*, and it is the single place
 that answers "is finding X solved?" — one row per finding ID, in the audit's own
 numbering.
@@ -116,7 +116,7 @@ targets do not produce spurious warnings; containment and the warning-only
 out-of-root link contract remain unchanged.
 
 - **`SEC-19`** — `paths.data_dir()` validates both the selected base and the
-  appended `skills-manager` root through `path_safety.trusted_root()`; focused
+  appended `sneck` root through `path_safety.trusted_root()`; focused
   coverage includes precedence, symlink canonicalization, unsafe permissions,
   non-directory roots, the filesystem root, and fail-closed override handling.
 - **`FM-19`** — `_reference_candidates()` URL-decodes local references and
@@ -188,7 +188,7 @@ protects local configuration, database, credential, and private-key files.
   OS-selected ephemeral port. The CDP seam remains intentionally local and
   unauthenticated because it is a developer-only process-private workflow, not
   a product service.
-- **`SEC-16`** — `skillsmgr.launcher_security.trusted_executable()` checks
+- **`SEC-16`** — `sneck.launcher_security.trusted_executable()` checks
   regular-file/executable status, skips unsafe earlier PATH candidates, and on
   POSIX rejects files or parent directories with untrusted ownership or
   non-sticky group/other write permission. Chrome and Node use this resolver.
@@ -231,7 +231,7 @@ has no build step.
   path.
 - **`SEC-7` — a write-capable job executing a PyPI distribution.** The
   `github-release` job holds `contents: write` (push refs, create/delete
-  releases) and yet `pip install`ed `skill-control-plane==<tag>` from public
+  releases) and yet `pip install`ed the published distribution at `<tag>` from public
   PyPI. Every install in that job is now `--no-index` against the artifacts this
   workflow built and attested, and the post-publish PyPI check moved to a new
   `postpublish-verify` job whose permissions are `contents: read` only. A test
@@ -267,7 +267,7 @@ has no build step.
   absent here. With the batch-5 toolchain installed, the answer is **yes** — the
   sdist shipped all 29 test modules — and the gate had stayed silent about it:
   `read_archive_files()` canonicalized sdist members by *searching* for
-  `skillsmgr/` and dropping everything else, so the `BUG-13` "inspect every
+  `sneck/` and dropping everything else, so the `BUG-13` "inspect every
   member" policy never saw a single `tests/` file. Both halves are now closed: an
   sdist member is kept unless it is package content (the `<name>-<version>/`
   root is stripped), and `MANIFEST.in` `prune tests` stops the suite from
@@ -321,7 +321,7 @@ below records that no area has open work from this audit.
    `/tmp/sm-backup-*/` archives. Nothing from this remediation is committed —
    batch 5 included (it exists as a working-tree diff only).
 5. **A green gate is not proof about a code path the gate cannot see.** Batch 5
-   found the `BUG-13` policy blind to every sdist member outside `skillsmgr/`
+   found the `BUG-13` policy blind to every sdist member outside `sneck/`
    while its own regression test passed on a wheel fixture. When a gate reports
    "PASS", check that the fixture exercises the branch the finding describes —
    prefer a real built artifact over a synthetic one wherever one can be built.
@@ -395,7 +395,7 @@ tests were defective and four functions had grown past the complexity ratchet.
   wherever the tree ended up; every original assertion kept.
 - `IndexMutationLockTests::test_resync_holds_the_skills_directory_lock` locked a
   hand-written path (`<data>/skills`) while the implementation's shared key is
-  `<data>/skills/.skillsmgr-index-lock`, so it failed against correct code. Now
+  `<data>/skills/.sneck-index-lock`, so it failed against correct code. Now
   resolved through the module's own `_index_lock_path`, plus a new
   property-based sibling (`test_resync_and_create_share_a_lock`) that survives a
   future lock redesign instead of pinning a key.
@@ -429,7 +429,7 @@ symlink is not dereferenced into the archive and the archive round-trips).
   is now `FIXED` above.
 - The batch-4 row for **`SEC-13`** claimed `unexpected_members()` inspects *every*
   member of both archives. It inspects every member it is given, but
-  `read_archive_files()` handed it only the wheel's and the `skillsmgr/`-prefixed
+  `read_archive_files()` handed it only the wheel's and the `sneck/`-prefixed
   members of the sdist, so a shipped `tests/` was invisible and the "gate half"
   was closed for wheels only. Batch 5 corrected the reader, the row now says
   `FIXED`, and a test reproduces the old blind spot on an sdist fixture.
@@ -475,7 +475,7 @@ symlink is not dereferenced into the archive and the archive round-trips).
 | `BUG-10` | Loader | A dot-directory under a scope root is listed as a skill named `.hidden-skill`; a non-UTF-8 document is advertised with a replacement-character description | FIXED |  |
 | `BUG-11` | Templates | `create_template` acquires the mutation lock before `templates_dir.mkdir()` | FIXED |  |
 | `BUG-12` | Memory | `_MUTATION_LOCKS` grows without bound — one `RLock` retained per distinct resolved path ever touched | FIXED |  |
-| `BUG-13` | Packaging | `check_package_data.py` filters inspected members to `skillsmgr/webui/`, so `tests/`, `docs/`, `.env` or a DB file added to a build would never be flagged | FIXED |  |
+| `BUG-13` | Packaging | `check_package_data.py` filters inspected members to `sneck/webui/`, so `tests/`, `docs/`, `.env` or a DB file added to a build would never be flagged | FIXED |  |
 | `BUG-14` | Gate integrity | The SHA-pin contract regex cannot match reusable-workflow refs (`owner/repo/.github/workflows/x.yml@main`) | FIXED |  |
 | `BUG-15` | Dead code | `_scopeParam`/`_scopeQs` defined but never called; `esc` exported but unused; `webbrowser` imported but unused; 2 dead locals | FIXED |  |
 | `CLI-1` | DoS (ReDoS) | A regex assertion in `evals/evals.json` causes catastrophic backtracking: the CLI hangs forever and the **web UI process freezes GIL-wide** (even Ctrl-C cannot run). Reproduced independently here. | FIXED |  |
@@ -515,7 +515,7 @@ symlink is not dereferenced into the archive and the archive round-trips).
 | `INS-1` | Static analysis | `risk._SCRIPT_RE` is an unsound heuristic (\| bash, `base64 \| sh`, `rm -r -f`, `rm --recursive --force`, `chmod 777`, `shell=True`, `eval` all bypass it) — dormant, zero product callers | FIXED | `risk_scan()` broadens common detections but marks all findings advisory/heuristic and cannot be used as an enforcement gate; `tests/test_insights_contracts.py::TestRiskScan::test_ins1_script_detection_is_broad_but_explicitly_advisory` covers the policy. |
 | `INS-2` | Registry bridge | `trust_confirmed`/`may_install`/`hash_status` are self-asserted with nothing verified; `may_install` flips purely on a caller flag | FIXED | Offline plans retain compatibility fields but never claim verified trust, hash, or eligibility; registry contract tests cover caller intent, unverified hashes, and `may_install: false`. |
 | `SCOPE-1` | Symlink / confidentiality | `sync_skill` copies symlinks as **content** — reads files outside every managed root and materializes them into another agent scope (88-byte skill → 65 KB exfiltrated) | FIXED |  |
-| `SCOPE-2` | Symlink / inconsistency | An escaping symlink in a scope root is invisible to every read view but blocks every write — the exact shape `skills-mgr install` produces | FIXED |  |
+| `SCOPE-2` | Symlink / inconsistency | An escaping symlink in a scope root is invisible to every read view but blocks every write — the exact shape `sneck install` produces | FIXED |  |
 | `SCOPE-3` | Symlink / data loss | In-root symlink alias: `remove`/`toggle`/`edit` mutate a **different** skill than the one named; the physical skill is double-counted and misnamed | FIXED |  |
 | `SCOPE-4` | Error handling | One unreadable `SKILL.md` (or skill dir) aborts **every** scope view with a raw `PermissionError` → `/api/scopes`, `/api/skills?scope=all`, `/api/tokens` all HTTP 500 | FIXED |  |
 | `SCOPE-5` | Path safety | `_safe_scope_skill_path` mixed a resolved discovered path with an unresolved root, so nested skills became unreachable when any ancestor of the scope root was a symlink (the macOS `/tmp → /private/tmp` shape) | FIXED | `_safe_scope_skill_path` derives the relative address from one resolved root and `contained_entry_under` returns the named path; symlinked-home, symlinked-root, grouping-directory and toggle regressions pass |
@@ -544,13 +544,13 @@ symlink is not dereferenced into the archive and the archive round-trips).
 | `SEC-10` | Web / DoS | `/api/tokens` (and several `/api/skills` paths) performed a **full multi-scope filesystem rescan on every request** — 2.4–2.7 s of CPU per unauthenticated GET | FIXED | `list_all()` scans each physical root once; `/api/stats` reuses one merged record set for descriptors and largest entries; a request-level scan-count regression passes |
 | `SEC-11` | Web / parser | `parse_multipart` silently truncated uploaded content at `--<boundary>` and stripped trailing newlines, so stored skills differed from what the user uploaded | FIXED | RFC-framed delimiter parsing preserves embedded bare delimiter lookalikes and exact content bytes, removes only framing CRLF, and compat32/RFC2231 filename parsing decodes quoted/non-ASCII names; six fidelity regressions pass |
 | `SEC-12` | Concurrency | `mutation_lock` was **process-local only** (`threading.RLock`); concurrent CLI + Web UI on one data dir had no mutual exclusion (measured corroboration in STORE-11) | FIXED | The bounded reentrant lock table now wraps each key with POSIX `flock` (and Windows `msvcrt` where available), while `resync()` sweeps only stale transaction/temp artifacts and emits diagnostics |
-| `SEC-13` | Packaging | sdist ships `tests/test*.py` and no gate inspects non-`webui` archive members | FIXED | both halves closed. Batch 5 installed the pinned build toolchain and settled the `[?]`: the sdist **did** ship all 29 test modules, and the gate stayed silent because `read_archive_files()` dropped every sdist member outside `skillsmgr/` before the `BUG-13` policy could see it — so the gate half was only closed for wheels. Sdist members are now kept (root component stripped) and `MANIFEST.in` `prune tests` stops the suite from shipping: a real rebuild went from 73 members (29 test files) to 45, with the gate passing on both exact artifacts |
+| `SEC-13` | Packaging | sdist ships `tests/test*.py` and no gate inspects non-`webui` archive members | FIXED | both halves closed. Batch 5 installed the pinned build toolchain and settled the `[?]`: the sdist **did** ship all 29 test modules, and the gate stayed silent because `read_archive_files()` dropped every sdist member outside `sneck/` before the `BUG-13` policy could see it — so the gate half was only closed for wheels. Sdist members are now kept (root component stripped) and `MANIFEST.in` `prune tests` stops the suite from shipping: a real rebuild went from 73 members (29 test files) to 45, with the gate passing on both exact artifacts |
 | `SEC-14` | GHA hardening | Provenance-signing and other first-party actions run on mutable major tags although the exact SHAs are already recorded in the workflow comments | FIXED | `tests/test_audit_batch8_contracts.py::WorkflowHardeningTests.test_sec14_every_first_party_action_is_pinned` pins every first-party action in both workflows to its reviewed full SHA. |
 | `SEC-15` | Launcher | `browser_harness.py` runs Chrome with `--no-sandbox` and an unauthenticated loopback CDP endpoint, in CI and locally | FIXED | `tests/test_audit_batch8_contracts.py::LauncherHardeningTests.test_sec15_keeps_the_chrome_sandbox_and_binds_cdp_to_loopback` removes the sandbox bypass and asserts the explicit loopback/ephemeral CDP boundary; the remaining unauthenticated seam is documented as local-only. |
 | `SEC-16` | Launcher | Chromium/Node discovery executes the first `PATH` match with no ownership/permission check | FIXED | `tests/test_audit_batch8_contracts.py::LauncherHardeningTests.test_sec16_rejects_a_world_writable_path_match` and `test_sec16_skips_an_unsafe_earlier_path_match` cover rejection and safe fallback; both launchers use `trusted_executable()`. |
 | `SEC-17` | Governance | No `CODEOWNERS`, no `dependabot.yml`; the only `contents: write` job has no `environment:` gate | FIXED | `tests/test_audit_batch8_contracts.py::WorkflowHardeningTests.test_sec17_codeowners_and_dependabot_cover_workflows` and `test_sec17_release_writer_has_a_protected_environment` pin the review/governance files and release gate. |
 | `SEC-18` | Secrets hygiene | `.gitignore` has no rule for `.env`, `*.db`, `*.pem`, `*.key`, `.netrc` | FIXED | `tests/test_audit_batch8_contracts.py::GitignoreHygieneTests.test_sec18_ignores_local_configuration_databases_and_keys` pins the preventive ignore set. |
-| `SEC-19` | Trust root | `SKILLS_MANAGER_DATA` / `XDG_DATA_HOME` select an unvalidated read/write root (containment is only enforced *below* it) | FIXED | `tests/test_audit_sec19_contracts.py::TrustRootSelectionTests` covers canonicalization, precedence, unsafe permissions, non-directory roots, root rejection, and fail-closed override handling. |
+| `SEC-19` | Trust root | `SNECK_DATA` / `XDG_DATA_HOME` select an unvalidated read/write root (containment is only enforced *below* it) | FIXED | `tests/test_audit_sec19_contracts.py::TrustRootSelectionTests` covers canonicalization, precedence, unsafe permissions, non-directory roots, root rejection, and fail-closed override handling. |
 | `STORE-1` | Atomicity / data loss | An interrupt (Ctrl-C) during `import_`'s commit move **destroys the user's only copy of the skill** — the staging dir holding the displaced original is deleted by the `finally` | FIXED |  |
 | `STORE-2` | Concurrency | `add()` copies into the live tree with **no lock**; a concurrent `remove()` leaves a 20,000-file husk that `doctor()` calls healthy | FIXED |  |
 | `STORE-3` | Invariant violation | `add()` installs a skill containing **both** `SKILL.md` and `SKILL.md.disabled`; a later `disable()`/`enable()` silently destroys one document | FIXED |  |
@@ -561,7 +561,7 @@ symlink is not dereferenced into the archive and the archive round-trips).
 | `STORE-8` | Atomicity | `export()` is non-atomic, reuses a second-resolution filename (`backup()` silently overwrites `export()`), and leaves a truncated archive in place on failure | FIXED | batch 3 (parallel session) - verified here independently |
 | `STORE-9` | Path safety | `export()`/`_tree_content_hash()` follow symlinks: a skill containing a symlink exports to an archive `import_` **rejects outright**, and the manifest hash covers bytes outside the managed root | FIXED | batch 3 (parallel session) - verified here independently |
 | `STORE-10` | Index divergence | Read paths trust SQLite over the filesystem: an `active` row with no directory is still returned by `list()`/`get()`/`search()` and counted by `stats()` | FIXED | batch 3 (parallel session) - verified here independently |
-| `STORE-11` | Concurrency | The mutation lock was process-local only: cross-process mutations leaked raw `FileNotFoundError`, stranded `.skillsmgr-tmp` files in trash copies, and left `doctor()` permanently unhealthy | FIXED | Cross-process advisory locking covers the existing mutation seams; toggle races become clean `StoreError`s, and `resync()` clears stale transaction/temp artifacts older than the five-minute live-writer grace window with a stderr diagnostic |
+| `STORE-11` | Concurrency | The mutation lock was process-local only: cross-process mutations leaked raw `FileNotFoundError`, stranded `.sneck-tmp` files in trash copies, and left `doctor()` permanently unhealthy | FIXED | Cross-process advisory locking covers the existing mutation seams; toggle races become clean `StoreError`s, and `resync()` clears stale transaction/temp artifacts older than the five-minute live-writer grace window with a stderr diagnostic |
 
 | `STORE-12` | Concurrency | `resync()` and `db_rebuild()` mutate the index with no lock; `db_rebuild()` `unlink()`s the DB under live connections | FIXED | batch 3 (parallel session) - verified here independently |
 | `STORE-13` | Index divergence | `doctor()` cannot see real damage: document-less directories in `skills/` are invisible, and it can report a permanent `ok: False` that `resync()` cannot fix | FIXED | batch 3 (parallel session) - verified here independently |

@@ -8,6 +8,7 @@ status and the reason each refusal must carry.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import unittest
 
 from sneck.web_security import RequestError, is_loopback_host, url_host, validate_request

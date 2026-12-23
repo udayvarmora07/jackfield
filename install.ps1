@@ -1,6 +1,4 @@
-# One-command installer for Sneck, formerly Jackfield and Skills Manager, Windows.
-# PyPI package: sneck. Releases up to 1.0.2 are called skill-control-plane; an
-# install of that name is replaced, never left beside the new one.
+# One-command installer for Sneck, Windows. PyPI package: sneck.
 #
 #   powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/udayvarmora07/sneck/main/install.ps1 | iex"
 #
@@ -8,16 +6,12 @@
 #
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/udayvarmora07/sneck/main/install.ps1))) -WithTiktoken
 #
-# Order of preference: an existing installation (our marked or legacy virtual
-# environment, then uv, then pipx), otherwise `uv tool install`, then
-# `pipx install`, then a private virtual environment under
-# %LOCALAPPDATA%\sneck-app\venv using a Python >= 3.11. When no
-# suitable Python is found it downloads a private CPython (about 20-32 MB,
-# SHA-256 checked) into %LOCALAPPDATA%\sneck-app\python. An install that already
-# lives in %LOCALAPPDATA%\skill-control-plane stays there.
-#
-# It also creates a `sneck` alias beside `skills-mgr` when the installed
-# release does not ship a `sneck` command yet.
+# Order of preference: an existing installation (our virtual environment, then
+# uv, then pipx), otherwise `uv tool install`, then `pipx install`, then a
+# private virtual environment under %LOCALAPPDATA%\sneck-app\venv using a Python
+# >= 3.11. When no suitable Python is found it downloads a private CPython
+# (about 20-32 MB, SHA-256 checked) into %LOCALAPPDATA%\sneck-app\python. An
+# install made by an earlier release is replaced, never left beside the new one.
 #
 # It never edits your PATH or profile, downloads another installer (it may
 # download Python itself), or touches your skills or the manager's data
@@ -25,12 +19,12 @@
 
 [CmdletBinding()]
 param(
-    [string]$Method = $env:SKILLS_MGR_INSTALL_METHOD,
+    [string]$Method = $env:SNECK_INSTALL_METHOD,
     [string]$Version = '',
     [switch]$Source,
     [string]$From = '',
     [switch]$WithTiktoken,
-    [string]$Prefix = $env:SKILLS_MGR_INSTALL_PREFIX,
+    [string]$Prefix = $env:SNECK_INSTALL_PREFIX,
     [switch]$DryRun,
     [switch]$Uninstall,
     [switch]$Help
@@ -39,23 +33,33 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 3
 
-$NewDist = 'sneck'
-# Releases up to 1.0.2.
-$OldDist = 'skill-control-plane'
-$Dist = $NewDist
-$OtherDist = $OldDist
-$Command = 'skills-mgr'
+$AliasComment = '@rem Created by the Sneck installer.'
+
+# --- Names used by earlier releases --------------------------------------
+# Upgrade and uninstall need them to find and remove those installs. No other
+# part of this script spells them out.
+$OldDist = 'skill-control-plane'          # package and app folder
+$OldDistInfo = 'skill_control_plane'      # its metadata folder
+$OldCommand = 'skills-mgr'                # commands that are no longer installed
+$OlderCommand = 'jackfield'
+$OldRecordName = '.skills-manager-install' # ownership record file
+$OldVenvOwner = "skill-control-plane venv 1`n"
+$OldPythonOwner = "skill-control-plane python 1`n"
+$OldMutexName = 'SkillsManager-Venv-'
+# The `sneck.cmd` an earlier installer wrote beside the old command.
+$OldAliasContent = $AliasComment + "`r`n" + '@"%~dp0skills-mgr.exe" %*' + "`r`n"
+# -------------------------------------------------------------------------
+
+$Dist = 'sneck'
 $Sneck = 'sneck'
-$LegacyCommand = 'jackfield'
 $SourceArchive = 'https://github.com/udayvarmora07/sneck/archive/refs/heads/main.tar.gz'
-# Ownership records already on users' disks. Changing them would orphan them.
-$VenvOwner = "skill-control-plane venv 1`n"
-$PythonOwner = "skill-control-plane python 1`n"
+# Ownership records written into the folders this script creates.
+$RecordName = '.sneck-install'
+$VenvOwner = "sneck venv 1`n"
+$PythonOwner = "sneck python 1`n"
 $PythonVersion = '3.13.18'
 $PythonRelease = '20261215'
 $PythonBaseUrl = "https://github.com/astral-sh/python-build-standalone/releases/download/$PythonRelease/cpython-$PythonVersion%2B$PythonRelease"
-$AliasComment = '@rem Created by the Sneck installer.'
-$SneckAliasContent = $AliasComment + "`r`n" + '@"%~dp0skills-mgr.exe" %*' + "`r`n"
 $PythonHashes = @{
     'aarch64-apple-darwin' = 'd48c41b0e03bb060c3a87e18b00e4b1947671fb0286fa6c9066e1637f40c82c8'
     'x86_64-apple-darwin' = 'f42a1c210e73a27dcbecb5bafc0ef6733b5d9f2606c73fc714ecef3e3428cfc0'
@@ -91,21 +95,16 @@ function Invoke-Step {
 }
 
 function Test-PreviousVersion {
-    if ($Method -eq 'venv') {
-        $bin = Get-VenvBin $Prefix
-        $candidate = Get-Exe $bin $Command
-        if (-not (Test-PlainFile $candidate)) { return $false }
-        $ErrorActionPreference = 'Continue'
+    $dir = $null
+    if ($Method -eq 'venv') { $dir = Get-VenvBin $Prefix }
+    elseif ($Method -eq 'uv' -or $Method -eq 'pipx') { $dir = $MethodBin }
+    if (-not $dir) { return $false }
+    $ErrorActionPreference = 'Continue'
+    foreach ($name in @($Sneck, $OldCommand)) {
+        $candidate = Get-Exe $dir $name
+        if (-not (Test-PlainFile $candidate)) { continue }
         & $candidate --version 2>$null | Out-Null
-        return ($LASTEXITCODE -eq 0)
-    }
-    if ($Method -eq 'uv' -or $Method -eq 'pipx') {
-        if (-not $MethodBin) { return $false }
-        $candidate = Get-Exe $MethodBin $Command
-        if (-not (Test-PlainFile $candidate)) { return $false }
-        $ErrorActionPreference = 'Continue'
-        & $candidate --version 2>$null | Out-Null
-        return ($LASTEXITCODE -eq 0)
+        if ($LASTEXITCODE -eq 0) { return $true }
     }
     return $false
 }
@@ -189,7 +188,31 @@ function Get-DownloadedPythonExe([string]$Root) {
     return (Join-Path (Join-Path $Root 'bin') 'python3')
 }
 
-function Test-PythonMarked { return (Test-OwnerRecord $PythonOwnerPath) }
+# Is $Dir ours, by the record written now or by the one earlier releases wrote?
+function Test-Record([string]$Dir, [string]$Content, [string]$OldContent) {
+    return ((Test-ExactFile (Join-Path $Dir $RecordName) $Content) -or
+            (Test-ExactFile (Join-Path $Dir $OldRecordName) $OldContent))
+}
+
+function Test-PythonMarked([string]$Dir) { return (Test-Record $Dir $PythonOwner $OldPythonOwner) }
+
+function Write-Record([string]$Dir, [string]$Content) {
+    $path = Join-Path $Dir $RecordName
+    if (Get-PathItem $path) { return }
+    $stream = [System.IO.File]::Open($path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
+    try {
+        $bytes = [System.Text.Encoding]::ASCII.GetBytes($Content)
+        $stream.Write($bytes, 0, $bytes.Length)
+    } finally { $stream.Dispose() }
+}
+
+# Once an install works, its folder carries only the current record.
+function Rename-Record([string]$Dir, [string]$Content, [string]$OldContent) {
+    $old = Join-Path $Dir $OldRecordName
+    if ($DryRun -or -not (Test-PlainDirectory $Dir) -or -not (Test-ExactFile $old $OldContent)) { return }
+    Write-Record $Dir $Content
+    [System.IO.File]::Delete($old)
+}
 
 function Test-PythonUsable([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
@@ -202,12 +225,6 @@ function Test-PythonUsable([string]$Path) {
     }
 }
 
-function Test-OwnerRecord([string]$Path) {
-    if (-not (Test-PlainFile $Path)) { return $false }
-    if ((Get-PathItem $Path).Length -ne $PythonOwner.Length) { return $false }
-    return ([System.IO.File]::ReadAllText($Path) -ceq $PythonOwner)
-}
-
 function Get-PythonLeftovers([string]$Parent) {
     # A folder is a leftover only if this script's process number is in its name
     # and that process has ended; a set-aside Python must also carry our record.
@@ -218,7 +235,7 @@ function Get-PythonLeftovers([string]$Parent) {
         $owner = [int]$Matches[2]
         if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { continue }
         if ($owner -ne $PID -and (Get-Process -Id $owner -ErrorAction SilentlyContinue)) { continue }
-        if ($kind -eq 'old' -and -not (Test-OwnerRecord (Join-Path $item.FullName '.skills-manager-install'))) { continue }
+        if ($kind -eq 'old' -and -not (Test-PythonMarked $item.FullName)) { continue }
         $item
     }
 }
@@ -247,7 +264,7 @@ function Invoke-DownloadPython {
                 ($current.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
                 Fail "$PythonDir is not an ordinary directory; choose another location"
             }
-            if (Test-PythonMarked) {
+            if (Test-PythonMarked $PythonDir) {
                 $exe = Get-DownloadedPythonExe $PythonDir
                 if (Test-PythonUsable $exe) {
                     Remove-PythonLeftovers (Split-Path -Parent $PythonDir)
@@ -313,7 +330,7 @@ function Invoke-DownloadPython {
         Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
         Fail 'the downloaded Python archive did not contain a working interpreter; nothing was installed.'
     }
-    [System.IO.File]::WriteAllText((Join-Path $extracted '.skills-manager-install'), $PythonOwner, [System.Text.Encoding]::ASCII)
+    [System.IO.File]::WriteAllText((Join-Path $extracted $RecordName), $PythonOwner, [System.Text.Encoding]::ASCII)
     if (Test-Path -LiteralPath $PythonDir) {
         $old = Join-Path $parent ('.python.sneck-old.' + $PID)
         [System.IO.Directory]::Move($PythonDir, $old)
@@ -349,13 +366,6 @@ function Get-VenvBin([string]$Root) {
     return (Join-Path $Root 'bin')
 }
 
-function Test-RealLauncher([string]$Bin, [string]$Name) {
-    foreach ($candidate in @((Join-Path $Bin "$Name.exe"), (Join-Path $Bin $Name))) {
-        if (Test-PlainFile $candidate) { return $true }
-    }
-    return $false
-}
-
 function Get-PathItem([string]$Path) {
     Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
 }
@@ -376,13 +386,6 @@ function Test-ExactFile([string]$Path, [string]$Content) {
     try { return ([System.IO.File]::ReadAllText($Path) -ceq $Content) } catch { return $false }
 }
 
-function Test-ExactFileAny([string]$Path, [string[]]$Contents) {
-    foreach ($candidate in $Contents) {
-        if (Test-ExactFile $Path $candidate) { return $true }
-    }
-    return $false
-}
-
 function Write-ExactFile([string]$Path, [string]$Content) {
     Write-Host "+ write $Path"
     if ($DryRun) { return }
@@ -395,9 +398,8 @@ function Write-ExactFile([string]$Path, [string]$Content) {
     try { $stream.Write($bytes, 0, $bytes.Length) } finally { $stream.Dispose() }
 }
 
-function Test-MarkedVenv {
-    return ((Test-PlainFile $OwnerPath) -and (Get-PathItem $OwnerPath).Length -eq $VenvOwner.Length -and
-            [System.IO.File]::ReadAllText($OwnerPath) -ceq $VenvOwner)
+function Test-MarkedVenv([string]$Root) {
+    return (Test-Record $Root $VenvOwner $OldVenvOwner)
 }
 
 function Test-ProductMetadata([string]$Path) {
@@ -405,7 +407,7 @@ function Test-ProductMetadata([string]$Path) {
     $reader = [System.IO.File]::OpenText($Path)
     try {
         while (($line = $reader.ReadLine())) {
-            if ($line -match '^Name: ') { return (($line -eq "Name: $NewDist") -or ($line -eq "Name: $OldDist")) }
+            if ($line -match '^Name: ') { return (($line -eq "Name: $Dist") -or ($line -eq "Name: $OldDist")) }
         }
         return $false
     } finally {
@@ -413,17 +415,18 @@ function Test-ProductMetadata([string]$Path) {
     }
 }
 
-function Test-LegacyVenv {
-    # Previous releases kept no ownership record. Only their dedicated app
+function Test-LegacyVenv([string]$Root) {
+    # Early releases kept no ownership record. Only their dedicated app
     # directory is eligible, with both the launcher and distribution metadata.
-    if ($Prefix -ne $DefaultPrefix -or -not (Test-PlainFile $VenvConfig)) { return $false }
-    $bin = Get-VenvBin $Prefix
-    if (-not (Test-PlainDirectory $bin) -or -not (Test-PlainFile (Get-Exe $bin $Command))) { return $false }
-    $lib = Join-Path $Prefix 'Lib'
+    if (($Root -ne $DefaultPrefix -and $Root -ne $OldPrefix) -or
+        -not (Test-PlainFile (Join-Path $Root 'pyvenv.cfg'))) { return $false }
+    $bin = Get-VenvBin $Root
+    if (-not (Test-PlainDirectory $bin) -or -not (Test-PlainFile (Get-Exe $bin $OldCommand))) { return $false }
+    $lib = Join-Path $Root 'Lib'
     $site = Join-Path $lib 'site-packages'
     if (-not (Test-PlainDirectory $lib) -or -not (Test-PlainDirectory $site)) { return $false }
     $found = @(Get-ChildItem -LiteralPath $site -Directory -Filter '*.dist-info' -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -like 'sneck-*' -or $_.Name -like 'skill_control_plane-*' })
+        Where-Object { $_.Name -like "$Dist-*" -or $_.Name -like "$OldDistInfo-*" })
     foreach ($metadata in $found) {
         if ($metadata.Attributes -band [System.IO.FileAttributes]::ReparsePoint) { continue }
         if (Test-ProductMetadata (Join-Path $metadata.FullName 'METADATA')) { return $true }
@@ -431,14 +434,14 @@ function Test-LegacyVenv {
     return $false
 }
 
+function Test-OwnedVenv([string]$Root) {
+    return ((Test-PlainDirectory $Root) -and ((Test-MarkedVenv $Root) -or (Test-LegacyVenv $Root)))
+}
+
 function Write-VenvOwner {
-    Say "recording virtual environment ownership in $OwnerPath"
+    Say "recording virtual environment ownership in $(Join-Path $Prefix $RecordName)"
     if ($DryRun) { return }
-    $marker = [System.IO.File]::Open($OwnerPath, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write)
-    try {
-        $bytes = [System.Text.Encoding]::UTF8.GetBytes($VenvOwner)
-        $marker.Write($bytes, 0, $bytes.Length)
-    } finally { $marker.Dispose() }
+    Write-Record $Prefix $VenvOwner
 }
 
 function Test-VenvHealthy {
@@ -455,9 +458,14 @@ function Test-VenvHealthy {
     }
 }
 
-function Clear-Venv {
-    foreach ($item in (Get-ChildItem -LiteralPath $Prefix -Force -ErrorAction SilentlyContinue)) {
-        if ($item.Name -eq '.skills-manager-install') { continue }
+# Empties an environment but keeps its ownership records, so an interrupted run
+# can still tell that the folder is ours.
+function Clear-Venv([string]$Root) {
+    # Links go first: one whose target is already gone cannot be deleted.
+    $items = @(Get-ChildItem -LiteralPath $Root -Force -ErrorAction SilentlyContinue |
+        Sort-Object { -not ($_.Attributes -band [System.IO.FileAttributes]::ReparsePoint) })
+    foreach ($item in $items) {
+        if ($item.Name -eq $RecordName -or $item.Name -eq $OldRecordName) { continue }
         Write-Host "+ remove $($item.FullName)"
         if ($DryRun) { continue }
         if ($item -is [System.IO.DirectoryInfo]) {
@@ -472,13 +480,12 @@ function Clear-Venv {
     }
 }
 
-function Open-VenvLock {
-    if ($DryRun) { return $null }
+function Enter-Mutex([string]$Name, [string]$Root) {
     $sha = [System.Security.Cryptography.SHA256]::Create()
     try {
-        $digest = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($Prefix.ToUpperInvariant()))
+        $digest = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($Root.ToUpperInvariant()))
     } finally { $sha.Dispose() }
-    $mutex = [System.Threading.Mutex]::new($false, 'SkillsManager-Venv-' + [System.BitConverter]::ToString($digest))
+    $mutex = [System.Threading.Mutex]::new($false, $Name + [System.BitConverter]::ToString($digest))
     try {
         if ($mutex.WaitOne(0)) { return $mutex }
     } catch [System.Threading.AbandonedMutexException] {
@@ -488,42 +495,39 @@ function Open-VenvLock {
         throw
     }
     $mutex.Dispose()
-    Fail "could not lock $Prefix; another installer is using this directory"
+    Fail "could not lock $Root; another installer is using this directory"
 }
 
-function Close-VenvLock($Mutex) {
-    if ($Mutex) {
-        try { $Mutex.ReleaseMutex() }
-        finally { $Mutex.Dispose() }
+function Close-VenvLock($Mutexes) {
+    foreach ($mutex in @($Mutexes)) {
+        if (-not $mutex) { continue }
+        try { $mutex.ReleaseMutex() }
+        finally { $mutex.Dispose() }
     }
 }
 
-function Test-VenvHasDist([string]$Name) {
-    $filter = $(if ($Name -eq $OldDist) { 'skill_control_plane-*.dist-info' } else { "$Name-*.dist-info" })
-    $sites = @(Join-Path $Prefix 'Lib/site-packages')
-    foreach ($lib in @(Get-ChildItem -LiteralPath (Join-Path $Prefix 'lib') -Directory -Filter 'python*' -ErrorAction SilentlyContinue)) {
+# The second lock keeps an earlier installer out of the same environment.
+function Open-VenvLock([string]$Root) {
+    if ($DryRun) { return $null }
+    $first = Enter-Mutex 'Sneck-Venv-' $Root
+    try {
+        $second = Enter-Mutex $OldMutexName $Root
+    } catch {
+        Close-VenvLock @($first)
+        throw
+    }
+    return @($first, $second)
+}
+
+function Test-VenvHasDist([string]$Name, [string]$Root) {
+    $sites = @(Join-Path $Root 'Lib/site-packages')
+    foreach ($lib in @(Get-ChildItem -LiteralPath (Join-Path $Root 'lib') -Directory -Filter 'python*' -ErrorAction SilentlyContinue)) {
         $sites += Join-Path $lib.FullName 'site-packages'
     }
     foreach ($site in $sites) {
-        if (Get-ChildItem -LiteralPath $site -Directory -Filter $filter -ErrorAction SilentlyContinue) { return $true }
+        if (Get-ChildItem -LiteralPath $site -Directory -Filter "$Name-*.dist-info" -ErrorAction SilentlyContinue) { return $true }
     }
     return $false
-}
-
-# Both package names ship the same commands. Keep only the one just installed.
-# pip removes commands and files by name, so reinstall after removing the other
-# one, and also when an earlier run stopped between those two steps.
-function Update-OtherDist([string]$VenvPython, [string]$Launcher) {
-    $reinstall = $false
-    if ((Test-VenvHasDist $OtherDist) -and ($DryRun -or (Test-VenvHasDist $Dist))) {
-        Say "replacing the earlier $OtherDist install"
-        Invoke-Step $VenvPython @('-m', 'pip', 'uninstall', '-y', '--disable-pip-version-check', $OtherDist) "removing $OtherDist with pip"
-        $reinstall = $true
-    }
-    if (-not $DryRun -and (Test-VenvHasDist $Dist) -and -not (Test-PlainFile $Launcher)) { $reinstall = $true }
-    if ($reinstall) {
-        Invoke-Step $VenvPython @('-m', 'pip', 'install', '--force-reinstall', '--no-deps', '--disable-pip-version-check', $Spec) "reinstalling $Spec with pip"
-    }
 }
 
 function Test-SelfCheck([string]$Launcher) {
@@ -554,155 +558,170 @@ function Test-SelfCheck([string]$Launcher) {
     }
 }
 
+# Keep one package in the environment. pip removes files by name, so check the
+# new command again afterwards.
+function Update-OldDist([string]$VenvPython, [string]$Launcher) {
+    if (-not (Test-VenvHasDist $OldDistInfo $Prefix)) { return }
+    if (-not $DryRun -and -not (Test-VenvHasDist $Dist $Prefix)) { return }
+    Say 'replacing the earlier install'
+    Invoke-Step $VenvPython @('-m', 'pip', 'uninstall', '-y', '--disable-pip-version-check', $OldDist) 'removing the earlier package with pip'
+    if (-not $DryRun -and -not (Test-VenvLauncher $Launcher)) {
+        Invoke-Step $VenvPython @('-m', 'pip', 'install', '--force-reinstall', '--no-deps', '--disable-pip-version-check', $Spec) "reinstalling $Spec with pip"
+        if (-not (Test-VenvLauncher $Launcher)) { Fail "self-check failed after reinstalling $Spec with $Method" }
+    }
+}
+
+function Test-VenvLauncher([string]$Launcher) {
+    if ($DryRun) { return $true }
+    return ((Test-PlainFile $Launcher) -and (Test-SelfCheck $Launcher))
+}
+
 function Get-BinLauncherContent([string]$Target) {
     return $AliasComment + "`r`n" + '@"' + $Target + '" %*' + "`r`n"
 }
 
-function Get-VenvBinDir {
-    return (Join-Path $AppDir 'bin')
+# Removes $Path when it holds exactly one of the given contents.
+function Remove-ExactFile([string]$Path, [string[]]$Contents) {
+    foreach ($content in $Contents) {
+        if (Test-ExactFile $Path $content) {
+            Write-Host "+ remove $Path"
+            if (-not $DryRun) { [System.IO.File]::Delete($Path) }
+            return $true
+        }
+    }
+    return $false
+}
+
+# Removes the launchers in <app>\bin that start a command inside $Root.
+function Remove-VenvLaunchers([string]$App, [string]$Root, [string[]]$Names) {
+    $binDir = Join-Path $App 'bin'
+    $removedAny = $false
+    foreach ($name in $Names) {
+        $contents = @()
+        foreach ($scripts in @((Join-Path $Root 'Scripts'), (Join-Path $Root 'bin'))) {
+            $contents += Get-BinLauncherContent (Join-Path $scripts $name)
+            $contents += Get-BinLauncherContent (Join-Path $scripts "$name.exe")
+        }
+        if (Remove-ExactFile (Join-Path $binDir "$name.cmd") $contents) { $removedAny = $true }
+    }
+    return $removedAny
 }
 
 function Test-VenvBinConflicts {
-    $binDir = Get-VenvBinDir
-    $scriptsDir = Get-VenvBin $Prefix
-    $skillsContent = Get-BinLauncherContent (Get-Exe $scriptsDir $Command)
-    $sneckContent = Get-BinLauncherContent (Join-Path $scriptsDir 'sneck')
-    foreach ($name in @('skills-mgr.cmd', 'skills-mgr.exe')) {
-        $path = Join-Path $binDir $name
-        if (Get-PathItem $path) {
-            if (-not (Test-ExactFile $path $skillsContent)) {
-                Fail "$path exists and is not Sneck's; remove it before installing"
-            }
-        }
-    }
+    $content = Get-BinLauncherContent (Join-Path (Get-VenvBin $Prefix) $Sneck)
+    $binDir = Join-Path $AppDir 'bin'
     foreach ($path in @((Join-Path $binDir 'sneck.cmd'), (Join-Path $binDir 'sneck.exe'))) {
-        if (Get-PathItem $path) {
-            if (-not (Test-ExactFile $path $sneckContent)) {
-                $State.SneckAvailable = $false
-                Say "warning: $path is another program, not Sneck; it will not be replaced. Run skills-mgr instead."
-            }
-        }
-    }
-    $scriptsAlias = Join-Path $scriptsDir 'sneck.cmd'
-    if ((Get-PathItem $scriptsAlias) -and -not (Test-RealLauncher $scriptsDir $Sneck)) {
-        if (-not (Test-ExactFile $scriptsAlias $SneckAliasContent)) {
-            $State.SneckAvailable = $false
-            Say "warning: $scriptsAlias is another program, not Sneck; it will not be replaced. Run skills-mgr instead."
+        if ((Get-PathItem $path) -and -not (Test-ExactFile $path $content)) {
+            Fail "$path exists and is not Sneck's; remove it before installing"
         }
     }
 }
 
-function Install-VenvLaunchers {
-    $binDir = Get-VenvBinDir
-    $scriptsDir = Get-VenvBin $Prefix
-    $skillsContent = Get-BinLauncherContent (Get-Exe $scriptsDir $Command)
-    $sneckContent = Get-BinLauncherContent (Join-Path $scriptsDir 'sneck')
-    $scriptsAlias = Join-Path $scriptsDir 'sneck.cmd'
-    if (Test-RealLauncher $scriptsDir $Sneck) {
-        if (Test-ExactFile $scriptsAlias $SneckAliasContent) {
-            Write-Host "+ remove $scriptsAlias"
-            if (-not $DryRun) { [System.IO.File]::Delete($scriptsAlias) }
-        }
-    } elseif (-not (Get-PathItem $scriptsAlias)) {
-        Write-ExactFile $scriptsAlias $SneckAliasContent
-    } elseif (-not (Test-ExactFile $scriptsAlias $SneckAliasContent)) {
-        $State.SneckAvailable = $false
-        Say "warning: $scriptsAlias is another program, not Sneck; it will not be replaced. Run skills-mgr instead."
-    }
-    if ($State.SneckAvailable) {
-        $binSneck = Join-Path $binDir 'sneck.cmd'
-        if (-not (Get-PathItem $binSneck)) {
-            Write-ExactFile $binSneck $sneckContent
-        } elseif (-not (Test-ExactFile $binSneck $sneckContent)) {
-            $State.SneckAvailable = $false
-            Say "warning: $binSneck is another program, not Sneck; it will not be replaced. Run skills-mgr instead."
-        }
-    }
-    $binSkills = Join-Path $binDir 'skills-mgr.cmd'
-    if (-not (Get-PathItem $binSkills)) {
-        Write-ExactFile $binSkills $skillsContent
-    } elseif (-not (Test-ExactFile $binSkills $skillsContent)) {
-        Fail "$binSkills exists and is not Sneck's; remove it before installing"
+function Install-VenvLauncher {
+    $content = Get-BinLauncherContent (Join-Path (Get-VenvBin $Prefix) $Sneck)
+    $path = Join-Path (Join-Path $AppDir 'bin') 'sneck.cmd'
+    if (-not (Get-PathItem $path)) {
+        Write-ExactFile $path $content
+    } elseif (-not (Test-ExactFile $path $content)) {
+        Fail "$path exists and is not Sneck's; remove it before installing"
     }
 }
 
-function Remove-OwnedVenv {
-    $mutex = Open-VenvLock
+function Remove-OwnedPython([string]$Dir) {
+    if (-not (Get-PathItem $Dir)) { return $false }
+    if ((Test-PlainDirectory $Dir) -and (Test-PythonMarked $Dir)) {
+        Write-Host "+ remove downloaded Python $Dir"
+        if (-not $DryRun) { [System.IO.Directory]::Delete($Dir, $true) }
+        return $true
+    }
+    Say "leaving $Dir alone: ownership could not be verified"
+    return $false
+}
+
+# Only the installer's own folders, never one chosen with -Prefix.
+function Remove-EmptyAppDirs([string]$App) {
+    if ($DryRun) { return }
+    Remove-PythonLeftovers $App
+    foreach ($dir in @((Join-Path $App 'bin'), $App)) {
+        if ((Test-PlainDirectory $dir) -and -not (Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue)) {
+            try { [System.IO.Directory]::Delete($dir, $false) } catch { }
+        }
+    }
+}
+
+# Uninstalls the environment $Root and what belongs to it in the app folder $App.
+function Remove-OwnedVenv([string]$Root, [string]$App) {
+    $mutex = Open-VenvLock $Root
     try {
         $removedAny = $false
-        $binDir = Get-VenvBinDir
-        $scriptsDir = Get-VenvBin $Prefix
-        $skillsContents = @()
-        $sneckContents = @()
-        foreach ($candidateDir in @((Join-Path $Prefix 'Scripts'), (Join-Path $Prefix 'bin'))) {
-            $skillsContents += Get-BinLauncherContent (Get-Exe $candidateDir $Command)
-            $sneckContents += Get-BinLauncherContent (Join-Path $candidateDir 'sneck')
+        $names = @($Sneck, $OldCommand)
+        $current = Get-PathItem $Root
+        if ($current -and -not (Test-OwnedVenv $Root)) {
+            Say "leaving $Root alone: ownership could not be verified"
+            if (Remove-VenvLaunchers $App $Root $names) { $removedAny = $true }
+            return $removedAny
         }
-        $current = Get-PathItem $Prefix
         if ($current) {
-            if ($current -isnot [System.IO.DirectoryInfo] -or
-                ($current.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -or
-                (-not (Test-MarkedVenv) -and -not (Test-LegacyVenv))) {
-                Say "leaving $Prefix alone: ownership could not be verified"
-                foreach ($path in @((Join-Path $binDir 'sneck.cmd'), (Join-Path $binDir 'skills-mgr.cmd'))) {
-                    $owned = if ($path.EndsWith('sneck.cmd')) { Test-ExactFileAny $path $sneckContents } else { Test-ExactFileAny $path $skillsContents }
-                    if ($owned) {
-                        Write-Host "+ remove $path"
-                        if (-not $DryRun) { [System.IO.File]::Delete($path) }
-                        $removedAny = $true
-                    }
-                }
-                return $removedAny
+            foreach ($scripts in @((Join-Path $Root 'Scripts'), (Join-Path $Root 'bin'))) {
+                if (Remove-ExactFile (Join-Path $scripts 'sneck.cmd') @($OldAliasContent)) { $removedAny = $true }
             }
-            $scriptsAlias = Join-Path $scriptsDir 'sneck.cmd'
-            if (Test-ExactFile $scriptsAlias $SneckAliasContent) {
-                Write-Host "+ remove $scriptsAlias"
-                if (-not $DryRun) { [System.IO.File]::Delete($scriptsAlias) }
-                $removedAny = $true
-            }
-            foreach ($path in @((Join-Path $binDir 'sneck.cmd'), (Join-Path $binDir 'skills-mgr.cmd'))) {
-                $owned = if ($path.EndsWith('sneck.cmd')) { Test-ExactFileAny $path $sneckContents } else { Test-ExactFileAny $path $skillsContents }
-                if ($owned) {
-                    Write-Host "+ remove $path"
-                    if (-not $DryRun) { [System.IO.File]::Delete($path) }
-                    $removedAny = $true
-                }
-            }
-            Write-Host "+ remove virtual environment $Prefix"
+        }
+        if (Remove-VenvLaunchers $App $Root $names) { $removedAny = $true }
+        if ($current) {
+            Write-Host "+ remove virtual environment $Root"
             # Directory.Delete treats the path literally and does not recurse
             # through reparse points on Windows, including in .NET Framework.
-            if (-not $DryRun) { [System.IO.Directory]::Delete($Prefix, $true) }
+            if (-not $DryRun) { [System.IO.Directory]::Delete($Root, $true) }
             $removedAny = $true
-        } else {
-            foreach ($path in @((Join-Path $binDir 'sneck.cmd'), (Join-Path $binDir 'skills-mgr.cmd'))) {
-                $owned = if ($path.EndsWith('sneck.cmd')) { Test-ExactFileAny $path $sneckContents } else { Test-ExactFileAny $path $skillsContents }
-                if ($owned) {
-                    Write-Host "+ remove $path"
-                    if (-not $DryRun) { [System.IO.File]::Delete($path) }
-                    $removedAny = $true
-                }
-            }
         }
-        if ((Get-PathItem $PythonDir)) {
-            if ((Test-PlainDirectory $PythonDir) -and (Test-PythonMarked)) {
-                Write-Host "+ remove downloaded Python $PythonDir"
-                if (-not $DryRun) { [System.IO.Directory]::Delete($PythonDir, $true) }
-                $removedAny = $true
-            } else {
-                Say "leaving $PythonDir alone: ownership could not be verified"
-            }
-        }
-        if (-not $DryRun) {
-            # Only the installer's own folders, never one chosen with -Prefix.
-            Remove-PythonLeftovers $AppDir
-            foreach ($dir in @($BinDir, $AppDir)) {
-                if ((Test-PlainDirectory $dir) -and -not (Get-ChildItem -LiteralPath $dir -Force -ErrorAction SilentlyContinue)) {
-                    try { [System.IO.Directory]::Delete($dir, $false) } catch { }
-                }
-            }
-        }
+        if (Remove-OwnedPython (Join-Path $App 'python')) { $removedAny = $true }
+        Remove-EmptyAppDirs $App
         return $removedAny
     } finally { Close-VenvLock $mutex }
+}
+
+function Test-LinkedItem([string]$Path) {
+    $item = Get-PathItem $Path
+    return [bool]($item -and ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint))
+}
+
+# The new install works: remove what an earlier release left in its own app
+# folder. Nothing without an ownership record (or its launcher) is removed, and
+# a failure here only warns.
+function Remove-OldApp {
+    if ($Prefix -ne $DefaultPrefix -or -not (Test-Path -LiteralPath $OldAppDir)) { return }
+    # A linked app folder may be the new one under another name.
+    if ((Test-LinkedItem $OldAppDir) -or (Test-LinkedItem $AppDir)) { return }
+    $oldBin = Join-Path $OldAppDir 'bin'
+    $binWasOnPath = (Test-Path -LiteralPath $oldBin) -and (Test-DirOnPath $oldBin)
+    try {
+        if (Get-PathItem $OldPrefix) {
+            if (-not (Test-OwnedVenv $OldPrefix)) { return }
+            Say "removing the earlier install in $OldPrefix"
+            if (-not $DryRun) { Write-Record $OldPrefix $VenvOwner }
+            foreach ($scripts in @((Join-Path $OldPrefix 'Scripts'), (Join-Path $OldPrefix 'bin'))) {
+                [void] (Remove-ExactFile (Join-Path $scripts 'sneck.cmd') @($OldAliasContent))
+            }
+            [void] (Remove-VenvLaunchers $OldAppDir $OldPrefix @($Sneck, $OldCommand))
+            Clear-Venv $OldPrefix
+            if (-not $DryRun) { [System.IO.Directory]::Delete($OldPrefix, $true) }
+        } else {
+            [void] (Remove-VenvLaunchers $OldAppDir $OldPrefix @($Sneck, $OldCommand))
+        }
+        $oldPython = Join-Path $OldAppDir 'python'
+        if ((Test-PlainDirectory $oldPython) -and (Test-PythonMarked $oldPython)) {
+            # An environment built from that Python still needs it.
+            $needed = (Test-PlainFile $VenvConfig) -and
+                ([System.IO.File]::ReadAllText($VenvConfig).IndexOf($OldAppDir, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
+            if (-not $needed) { [void] (Remove-OwnedPython $oldPython) }
+        }
+        Remove-EmptyAppDirs $OldAppDir
+    } catch {
+        Say "warning: could not remove all of the earlier install in $OldAppDir; remove it by hand. $($_.Exception.Message)"
+    }
+    if ($binWasOnPath -and -not $DryRun -and -not (Test-Path -LiteralPath $oldBin)) {
+        Say "$oldBin is gone; remove it from your PATH"
+    }
 }
 
 function Test-UvHoldsDist([string]$Name) {
@@ -744,45 +763,30 @@ function Get-UvCommands([string]$Name) {
     return $found
 }
 
-function Test-UvConflict([string]$Bin, [string]$Tools) {
-    $commands = @(Get-UvCommands $NewDist) + @(Get-UvCommands $OldDist)
-    $holds = (Test-UvHoldsDist $NewDist) -or (Test-UvHoldsDist $OldDist)
-    foreach ($name in @($Sneck, $Command, $LegacyCommand)) {
+# The first program that installing would overwrite or remove. The old commands
+# are only at risk when one of the two packages is already installed.
+function Test-UvConflict([string]$Bin) {
+    $held = (Test-UvHoldsDist $Dist) -or (Test-UvHoldsDist $OldDist)
+    $commands = @(Get-UvCommands $Dist) + @(Get-UvCommands $OldDist)
+    $names = @($Sneck)
+    if ($held) { $names += @($OldCommand, $OlderCommand) }
+    foreach ($name in $names) {
         $cmdPath = Join-Path $Bin "$name.cmd"
         if (Get-PathItem $cmdPath) {
-            if ($name -ne $Sneck -or -not (Test-ExactFile $cmdPath $SneckAliasContent)) { return $cmdPath }
+            if ($name -ne $Sneck -or -not (Test-ExactFile $cmdPath $OldAliasContent)) { return $cmdPath }
         }
         $exePath = Join-Path $Bin "$name.exe"
         if (Get-PathItem $exePath) {
-            if (-not ($holds -and ($commands -contains $name))) { return $exePath }
+            if (-not ($held -and ($commands -contains $name))) { return $exePath }
         }
     }
     return $null
 }
 
-function Install-UvLaunchers([string]$Bin, [string]$Tools) {
-    $commands = @(Get-UvCommands $Dist)
-    $real = Join-Path $Tools "$Dist/Scripts/$Sneck.exe"
-    $realAlt = Join-Path $Tools "$Dist/bin/$Sneck"
-    $provides = ($commands -contains $Sneck) -or (Test-PlainFile $real) -or (Test-PlainFile $realAlt)
-    $aliasPath = Join-Path $Bin "$Sneck.cmd"
-    if ($provides) {
-        if (Test-ExactFile $aliasPath $SneckAliasContent) {
-            Write-Host "+ remove $aliasPath"
-            if (-not $DryRun) { [System.IO.File]::Delete($aliasPath) }
-        }
-        $State.SneckAvailable = $true
-    } else {
-        if (-not (Get-PathItem $aliasPath)) {
-            Write-ExactFile $aliasPath $SneckAliasContent
-            $State.SneckAvailable = $true
-        } elseif (Test-ExactFile $aliasPath $SneckAliasContent) {
-            $State.SneckAvailable = $true
-        } else {
-            $State.SneckAvailable = $false
-            Say "warning: $aliasPath is another program, not Sneck; it will not be replaced. Run skills-mgr instead."
-        }
-    }
+# Old command names that uv installed for us, noted before anything changes.
+function Get-UvOldCommands {
+    $commands = @(Get-UvCommands $Dist) + @(Get-UvCommands $OldDist)
+    return @(@($OldCommand, $OlderCommand) | Where-Object { $commands -contains $_ })
 }
 
 function Test-PipxHoldsDist([string]$Name) {
@@ -801,49 +805,46 @@ function Get-PipxValue([string]$Key) {
     return ([string]$lines[0]).Trim()
 }
 
+function Test-PipxProvides([string]$Venvs, [string]$Name) {
+    foreach ($package in @($Dist, $OldDist)) {
+        if (-not (Test-PipxHoldsDist $package)) { continue }
+        $venvRoot = Join-Path $Venvs $package
+        if ((Test-PlainFile (Join-Path $venvRoot "Scripts/$Name.exe")) -or (Test-PlainFile (Join-Path $venvRoot "bin/$Name"))) {
+            return $true
+        }
+    }
+    return $false
+}
+
 function Test-PipxConflict([string]$Bin, [string]$Venvs) {
-    $held = @(@($NewDist, $OldDist) | Where-Object { Test-PipxHoldsDist $_ })
-    foreach ($name in @($Sneck, $Command, $LegacyCommand)) {
+    $names = @($Sneck)
+    if ((Test-PipxHoldsDist $Dist) -or (Test-PipxHoldsDist $OldDist)) { $names += @($OldCommand, $OlderCommand) }
+    foreach ($name in $names) {
         $cmdPath = Join-Path $Bin "$name.cmd"
         if (Get-PathItem $cmdPath) {
-            if ($name -ne $Sneck -or -not (Test-ExactFile $cmdPath $SneckAliasContent)) { return $cmdPath }
+            if ($name -ne $Sneck -or -not (Test-ExactFile $cmdPath $OldAliasContent)) { return $cmdPath }
         }
         $exePath = Join-Path $Bin "$name.exe"
-        if (Get-PathItem $exePath) {
-            $inVenv = $false
-            foreach ($package in $held) {
-                $venvRoot = Join-Path $Venvs $package
-                if ((Test-PlainFile (Join-Path $venvRoot "Scripts/$name.exe")) -or (Test-PlainFile (Join-Path $venvRoot "bin/$name"))) {
-                    $inVenv = $true
-                }
-            }
-            if (-not $inVenv) { return $exePath }
-        }
+        if ((Get-PathItem $exePath) -and -not (Test-PipxProvides $Venvs $name)) { return $exePath }
     }
     return $null
 }
 
-function Install-PipxLaunchers([string]$Bin, [string]$Venvs) {
-    $venvRoot = Join-Path $Venvs $Dist
-    $provides = (Test-PlainFile (Join-Path $venvRoot "Scripts/$Sneck.exe")) -or (Test-PlainFile (Join-Path $venvRoot "bin/$Sneck"))
-    $aliasPath = Join-Path $Bin "$Sneck.cmd"
-    if ($provides) {
-        if (Test-ExactFile $aliasPath $SneckAliasContent) {
-            Write-Host "+ remove $aliasPath"
-            if (-not $DryRun) { [System.IO.File]::Delete($aliasPath) }
-        }
-        $State.SneckAvailable = $true
-    } else {
-        if (-not (Get-PathItem $aliasPath)) {
-            Write-ExactFile $aliasPath $SneckAliasContent
-            $State.SneckAvailable = $true
-        } elseif (Test-ExactFile $aliasPath $SneckAliasContent) {
-            $State.SneckAvailable = $true
-        } else {
-            $State.SneckAvailable = $false
-            Say "warning: $aliasPath is another program, not Sneck; it will not be replaced. Run skills-mgr instead."
-        }
+# After a good install: drop the old alias and the old command copies of ours.
+function Remove-OldToolCommands([string]$Bin, [string[]]$Names) {
+    [void] (Remove-ExactFile (Join-Path $Bin 'sneck.cmd') @($OldAliasContent))
+    foreach ($name in $Names) {
+        $path = Get-Exe $Bin $name
+        if (-not (Test-PlainFile $path)) { continue }
+        Write-Host "+ remove $path"
+        if (-not $DryRun) { [System.IO.File]::Delete($path) }
     }
+}
+
+function Test-ToolLauncher([string]$Launcher) {
+    if ($DryRun) { return }
+    if (-not (Test-PlainFile $Launcher)) { Fail "the package did not install a $Sneck command" }
+    if (-not (Test-SelfCheck $Launcher)) { Fail "self-check failed after installing $Spec with $Method" }
 }
 
 function Test-DirOnPath([string]$Dir) {
@@ -883,12 +884,10 @@ function Get-CommandSource([string]$Name) {
 
 if ($Help) {
     @'
-Install Sneck in one step. For releases that do not ship a `sneck` command
-yet, the installer creates a `sneck` alias beside `skills-mgr`.
+Install Sneck in one step.
 
   -Method M       uv, pipx or venv (default: reuse an existing install, else the first available)
-  -Version V      install this PyPI release instead of the latest
-                  (1.0.2 and earlier install as skill-control-plane)
+  -Version V      install this PyPI release (1.1.0 or later) instead of the latest
   -Source         install the current GitHub main branch instead of PyPI
   -From SPEC      install from any pip spec: a local checkout, a URL, a wheel
   -WithTiktoken   also install tiktoken for exact token counts
@@ -898,6 +897,9 @@ yet, the installer creates a `sneck` alias beside `skills-mgr`.
 
 The venv method downloads a private Python 3.13 (about 20-32 MB) when no
 Python 3.11 or newer with venv and pip is available.
+
+Environment: SNECK_INSTALL_METHOD and SNECK_INSTALL_PREFIX set the same
+defaults as -Method and -Prefix.
 '@ | Write-Host
     return
 }
@@ -909,30 +911,19 @@ $ExplicitMethod = [bool]$Method
 
 $installBase = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } else { Join-Path $HOME '.local/share' }
 # Not "sneck": on some systems that folder holds the manager's data.
-$NewAppDir = Join-Path $installBase 'sneck-app'
-$OldAppDir = Join-Path $installBase 'skill-control-plane'
-$AppDir = $NewAppDir
-if (-not (Test-Path -LiteralPath $NewAppDir) -and (Test-Path -LiteralPath $OldAppDir -PathType Container)) {
-    $AppDir = $OldAppDir
-}
+$AppDir = [System.IO.Path]::GetFullPath((Join-Path $installBase 'sneck-app'))
+$OldAppDir = [System.IO.Path]::GetFullPath((Join-Path $installBase $OldDist))
 $DefaultPrefix = [System.IO.Path]::GetFullPath((Join-Path $AppDir 'venv'))
+$OldPrefix = [System.IO.Path]::GetFullPath((Join-Path $OldAppDir 'venv'))
 $PythonDir = [System.IO.Path]::GetFullPath((Join-Path $AppDir 'python'))
-$PythonOwnerPath = Join-Path $PythonDir '.skills-manager-install'
-$BinDir = [System.IO.Path]::GetFullPath((Join-Path $AppDir 'bin'))
 if (-not $Prefix) { $Prefix = $DefaultPrefix }
 $Prefix = [System.IO.Path]::GetFullPath($Prefix)
 if ($Prefix -eq [System.IO.Path]::GetPathRoot($Prefix)) { Fail '-Prefix needs a virtual environment directory' }
 $Prefix = $Prefix.TrimEnd([char[]] @([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar))
 $VenvConfig = Join-Path $Prefix 'pyvenv.cfg'
-$OwnerPath = Join-Path $Prefix '.skills-manager-install'
 
 $MethodBin = $null
-# A table, not a script-scoped variable: with options this file runs as a script
-# block, where functions cannot set the caller's variables.
-$State = @{ SneckAvailable = $true }
-$SneckDir = $null
 $CommandDir = $null
-$NextLauncher = $null
 $installed = $null
 
 $Spec = $Dist
@@ -941,59 +932,48 @@ if ($From) { $Spec = $From }
 if ($Version) {
     if ($Source -or $From) { Fail '-Version cannot be combined with -Source or -From' }
     if ($Version -notmatch '^[0-9A-Za-z][0-9A-Za-z.+!-]*$') { Fail "invalid -Version '$Version'" }
-    if ($Version -match '^(0\.|1\.0($|\.))') { $Dist = $OldDist; $OtherDist = $NewDist }
+    if ($Version -match '^(0($|[^0-9])|1$|1\.0($|[^0-9]))') { Fail 'versions before 1.1.0 cannot be installed with this script' }
     $Spec = "$Dist==$Version"
 }
-if ((($Spec -split '[\\/]')[-1]) -match '^skill[-_]control[-_]plane') { $Dist = $OldDist; $OtherDist = $NewDist }
+# A folder says its own package name; anything else is judged by its name.
+if (-not (Test-Path -LiteralPath $Spec -PathType Container)) {
+    $oldPattern = '^(' + [regex]::Escape($OldDist) + '|' + [regex]::Escape($OldDistInfo) + ')'
+    if ($Spec -match $oldPattern -or ($Spec -split '[\\/]')[-1] -match $oldPattern) {
+        Fail 'versions before 1.1.0 cannot be installed with this script'
+    }
+}
 if ($Spec.StartsWith('-')) { Fail "a package spec cannot start with '-'" }
 
 if ($Uninstall) {
     $ErrorActionPreference = 'Continue'
     $removed = $false
     if ((-not $Method -or $Method -eq 'uv') -and (Have 'uv')) {
-        foreach ($package in @($NewDist, $OldDist)) {
+        $names = @(Get-UvOldCommands)
+        foreach ($package in @($Dist, $OldDist)) {
             if (Test-UvHoldsDist $package) { Invoke-Step 'uv' @('tool', 'uninstall', $package) 'uv tool uninstall'; $removed = $true }
         }
         $uvBin = Get-UvBinDir
         if ($uvBin) {
-            $alias = Join-Path $uvBin "$Sneck.cmd"
-            if (Test-ExactFile $alias $SneckAliasContent) {
-                Write-Host "+ remove $alias"
-                if (-not $DryRun) { [System.IO.File]::Delete($alias) }
-                $removed = $true
-            }
+            if (Remove-ExactFile (Join-Path $uvBin 'sneck.cmd') @($OldAliasContent)) { $removed = $true }
+            # uv removes its own commands; this catches copies left behind.
+            if ($removed -and -not $DryRun) { Remove-OldToolCommands $uvBin $names }
         }
     }
     if ((-not $Method -or $Method -eq 'pipx') -and (Have 'pipx')) {
-        foreach ($package in @($NewDist, $OldDist)) {
+        foreach ($package in @($Dist, $OldDist)) {
             if (Test-PipxHoldsDist $package) { Invoke-Step 'pipx' @('uninstall', $package) 'pipx uninstall'; $removed = $true }
         }
         $pipxBin = Get-PipxValue 'PIPX_BIN_DIR'
-        if ($pipxBin) {
-            $alias = Join-Path $pipxBin "$Sneck.cmd"
-            if (Test-ExactFile $alias $SneckAliasContent) {
-                Write-Host "+ remove $alias"
-                if (-not $DryRun) { [System.IO.File]::Delete($alias) }
-                $removed = $true
-            }
-        }
+        if ($pipxBin -and (Remove-ExactFile (Join-Path $pipxBin 'sneck.cmd') @($OldAliasContent))) { $removed = $true }
     }
     if (-not $Method -or $Method -eq 'venv') {
         $ErrorActionPreference = 'Stop'
-        if (Remove-OwnedVenv) { $removed = $true }
-        # The other default folder, if an install of each name is present.
-        $otherApp = $(if ($AppDir -eq $NewAppDir) { $OldAppDir } else { $NewAppDir })
-        if ($Prefix -eq $DefaultPrefix -and (Test-Path -LiteralPath $otherApp)) {
-            $AppDir = $otherApp
-            $Prefix = [System.IO.Path]::GetFullPath((Join-Path $AppDir 'venv'))
-            $DefaultPrefix = $Prefix
-            $PythonDir = [System.IO.Path]::GetFullPath((Join-Path $AppDir 'python'))
-            $PythonOwnerPath = Join-Path $PythonDir '.skills-manager-install'
-            $BinDir = [System.IO.Path]::GetFullPath((Join-Path $AppDir 'bin'))
-            $VenvConfig = Join-Path $Prefix 'pyvenv.cfg'
-            $OwnerPath = Join-Path $Prefix '.skills-manager-install'
-            if (Remove-OwnedVenv) { $removed = $true }
+        # The earlier app folder too, when the default location was asked for.
+        if ($Prefix -eq $DefaultPrefix -and (Test-Path -LiteralPath $OldAppDir) -and
+            -not (Test-LinkedItem $OldAppDir) -and -not (Test-LinkedItem $AppDir)) {
+            if (Remove-OwnedVenv $OldPrefix $OldAppDir) { $removed = $true }
         }
+        if (Remove-OwnedVenv $Prefix $AppDir) { $removed = $true }
     }
     if (-not $removed) { Say 'nothing installed by this script was found' }
     elseif ($DryRun) { Say 'dry run: nothing was changed' }
@@ -1001,10 +981,11 @@ if ($Uninstall) {
     return
 }
 
+$OldOwned = ($Prefix -eq $DefaultPrefix) -and (Test-OwnedVenv $OldPrefix)
 if (-not $Method) {
-    if ((Test-MarkedVenv) -or (Test-LegacyVenv)) { $Method = 'venv' }
-    elseif ((Have 'uv') -and ((Test-UvHoldsDist $NewDist) -or (Test-UvHoldsDist $OldDist))) { $Method = 'uv' }
-    elseif ((Have 'pipx') -and ((Test-PipxHoldsDist $NewDist) -or (Test-PipxHoldsDist $OldDist))) { $Method = 'pipx' }
+    if ($OldOwned -or (Test-OwnedVenv $Prefix)) { $Method = 'venv' }
+    elseif ((Have 'uv') -and ((Test-UvHoldsDist $Dist) -or (Test-UvHoldsDist $OldDist))) { $Method = 'uv' }
+    elseif ((Have 'pipx') -and ((Test-PipxHoldsDist $Dist) -or (Test-PipxHoldsDist $OldDist))) { $Method = 'pipx' }
     elseif (Have 'uv') { $Method = 'uv' }
     elseif (Have 'pipx') { $Method = 'pipx' }
     else { $Method = 'venv' }
@@ -1013,9 +994,7 @@ if ($Method -eq 'uv') {
     if (-not (Have 'uv')) { Fail 'uv is not on PATH' }
     $MethodBin = Get-UvBinDir
     if (-not $MethodBin) { Fail "could not find uv's bin folder" }
-    $UvTools = Get-UvToolsDir
-    if (-not $UvTools) { $UvTools = '' }
-    $conflict = Test-UvConflict $MethodBin $UvTools
+    $conflict = Test-UvConflict $MethodBin
     if ($conflict) {
         if ($ExplicitMethod) {
             Fail "$conflict is another program, not Sneck's; uv --force would overwrite it. Remove it or choose -Method venv."
@@ -1023,7 +1002,6 @@ if ($Method -eq 'uv') {
         Say "warning: $conflict is another program, not Sneck's; using the private virtual environment method so it is not replaced"
         $Method = 'venv'
         $MethodBin = $null
-        $State.SneckAvailable = $true
     }
 }
 if ($Method -eq 'pipx') {
@@ -1040,7 +1018,6 @@ if ($Method -eq 'pipx') {
         Say "warning: $conflict is another program, not Sneck's; using the private virtual environment method so it is not replaced"
         $Method = 'venv'
         $MethodBin = $null
-        $State.SneckAvailable = $true
     }
 }
 Say "installing $Spec with $Method"
@@ -1049,50 +1026,46 @@ switch ($Method) {
     'uv' {
         $uvArgs = @('tool', 'install', '--force', '--python', '>=3.11')
         if ($WithTiktoken) { $uvArgs += @('--with', 'tiktoken') }
-        $hadOther = Test-UvHoldsDist $OtherDist
+        $hadOld = Test-UvHoldsDist $OldDist
+        $oldNames = @(Get-UvOldCommands)
         Invoke-Step 'uv' ($uvArgs + @($Spec)) 'uv tool install'
-        if ($hadOther -and ($DryRun -or (Test-UvHoldsDist $Dist))) {
-            Say "replacing the earlier $OtherDist install"
-            Invoke-Step 'uv' @('tool', 'uninstall', $OtherDist) 'uv tool uninstall'
-            # uv removes the earlier tool's commands by name, including the ones
-            # this install just took over, so put them back.
-            Invoke-Step 'uv' ($uvArgs + @($Spec)) 'uv tool install'
-        }
-        Install-UvLaunchers $MethodBin $UvTools
-        $SneckDir = $MethodBin
         $CommandDir = $MethodBin
-        $installed = Get-Exe $MethodBin $Command
-        $NextLauncher = $installed
-        if (-not $DryRun) {
-            if (-not (Test-PlainFile $installed)) { Fail "the package did not install a $Command launcher" }
-            if (-not (Test-SelfCheck $installed)) { Fail "self-check failed after installing $Spec with $Method" }
+        $installed = Get-Exe $MethodBin $Sneck
+        Test-ToolLauncher $installed
+        if ($hadOld -and ($DryRun -or (Test-UvHoldsDist $Dist))) {
+            Say 'replacing the earlier install'
+            Invoke-Step 'uv' @('tool', 'uninstall', $OldDist) 'uv tool uninstall'
+            # Should the removal have taken the command with it, put it back.
+            if (-not $DryRun -and -not (Test-PlainFile (Get-Exe $MethodBin $Sneck))) {
+                Invoke-Step 'uv' ($uvArgs + @($Spec)) 'uv tool install'
+                $installed = Get-Exe $MethodBin $Sneck
+                Test-ToolLauncher $installed
+            }
         }
+        Remove-OldToolCommands $MethodBin $oldNames
     }
     'pipx' {
         $python = Find-Python
         $pipxArgs = @('install', '--force')
         if ($python) { $pipxArgs += @('--python', $python) }
-        $hadOther = Test-PipxHoldsDist $OtherDist
+        $hadOld = Test-PipxHoldsDist $OldDist
+        $oldNames = @(@($OldCommand, $OlderCommand) | Where-Object { Test-PipxProvides $PipxVenvs $_ })
         Invoke-Step 'pipx' ($pipxArgs + @($Spec)) 'pipx install'
-        if ($hadOther -and ($DryRun -or (Test-PipxHoldsDist $Dist))) {
-            Say "replacing the earlier $OtherDist install"
-            Invoke-Step 'pipx' @('uninstall', $OtherDist) 'pipx uninstall'
-            # pipx keeps links this install took over. Where it removes commands
-            # by name (copied launchers), put them back.
-            if (-not $DryRun -and -not (Test-Path -LiteralPath (Get-Exe $MethodBin $Command))) {
+        $CommandDir = $MethodBin
+        $installed = Get-Exe $MethodBin $Sneck
+        Test-ToolLauncher $installed
+        if ($hadOld -and ($DryRun -or (Test-PipxHoldsDist $Dist))) {
+            Say 'replacing the earlier install'
+            Invoke-Step 'pipx' @('uninstall', $OldDist) 'pipx uninstall'
+            # Should the removal have taken the command with it, put it back.
+            if (-not $DryRun -and -not (Test-PlainFile (Get-Exe $MethodBin $Sneck))) {
                 Invoke-Step 'pipx' ($pipxArgs + @($Spec)) 'pipx install'
+                $installed = Get-Exe $MethodBin $Sneck
+                Test-ToolLauncher $installed
             }
         }
         if ($WithTiktoken) { Invoke-Step 'pipx' @('inject', $Dist, 'tiktoken') 'pipx inject' }
-        Install-PipxLaunchers $MethodBin $PipxVenvs
-        $SneckDir = $MethodBin
-        $CommandDir = $MethodBin
-        $installed = Get-Exe $MethodBin $Command
-        $NextLauncher = $installed
-        if (-not $DryRun) {
-            if (-not (Test-PlainFile $installed)) { Fail "the package did not install a $Command launcher" }
-            if (-not (Test-SelfCheck $installed)) { Fail "self-check failed after installing $Spec with $Method" }
-        }
+        Remove-OldToolCommands $MethodBin $oldNames
     }
     'venv' {
         foreach ($name in @('PYTHONHOME', 'PYTHONPATH', 'PIP_TARGET', 'PIP_PREFIX', 'PIP_ROOT')) {
@@ -1105,20 +1078,22 @@ switch ($Method) {
         if (-not $python) { $python = Invoke-DownloadPython }
         if (-not $python) { Fail 'no Python 3.11 or newer found. Install one from python.org, or install uv (https://docs.astral.sh/uv/) and run this again: uv fetches Python for you.' }
         Say "using $python"
-        $mutex = Open-VenvLock
+        $mutex = Open-VenvLock $Prefix
         try {
+            # Moving to the new folder keeps the optional package the old one had.
+            if ($OldOwned -and (Test-VenvHasDist 'tiktoken' $OldPrefix)) { $WithTiktoken = $true }
             $current = Get-PathItem $Prefix
             if ($current) {
                 if ($current -isnot [System.IO.DirectoryInfo] -or ($current.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
                     Fail "$Prefix is not an ordinary directory; choose another -Prefix"
                 }
-                if (-not (Test-MarkedVenv)) {
-                    if (-not (Test-LegacyVenv)) { Fail "$Prefix does not belong to Sneck; choose another -Prefix" }
+                if (-not (Test-MarkedVenv $Prefix)) {
+                    if (-not (Test-LegacyVenv $Prefix)) { Fail "$Prefix does not belong to Sneck; choose another -Prefix" }
                     Write-VenvOwner
                 }
                 if (-not $DryRun -and -not (Test-VenvHealthy)) {
                     Say "rebuilding the virtual environment in $Prefix"
-                    Clear-Venv
+                    Clear-Venv $Prefix
                     Invoke-Step $python @('-m', 'venv', $Prefix) 'creating the virtual environment'
                 }
             } else {
@@ -1135,42 +1110,40 @@ switch ($Method) {
             $pipArgs = @('-m', 'pip', 'install', '--upgrade', '--disable-pip-version-check', $Spec)
             if ($WithTiktoken) { $pipArgs += 'tiktoken' }
             Invoke-Step $venvPython $pipArgs "installing $Spec with pip"
-            $installed = Get-Exe $bin $Command
-            Update-OtherDist $venvPython $installed
+            # The command is checked inside the environment before any launcher changes.
+            if (-not (Test-VenvLauncher (Get-Exe $bin $Sneck))) {
+                Say 'self-check failed; reinstalling once with --force-reinstall'
+                Invoke-Step $venvPython ($pipArgs + @('--force-reinstall')) "reinstalling $Spec with pip"
+                if (-not (Test-VenvLauncher (Get-Exe $bin $Sneck))) { Fail "self-check failed after reinstalling $Spec with $Method" }
+            }
+            Update-OldDist $venvPython (Get-Exe $bin $Sneck)
+            $installed = Get-Exe $bin $Sneck
+            Install-VenvLauncher
+            foreach ($scripts in @((Join-Path $Prefix 'Scripts'), (Join-Path $Prefix 'bin'))) {
+                [void] (Remove-ExactFile (Join-Path $scripts 'sneck.cmd') @($OldAliasContent))
+            }
+            [void] (Remove-VenvLaunchers $AppDir $Prefix @($OldCommand))
+            Rename-Record $Prefix $VenvOwner $OldVenvOwner
+            Rename-Record $PythonDir $PythonOwner $OldPythonOwner
+            $CommandDir = Join-Path $AppDir 'bin'
             if (-not $DryRun) {
-                if (-not (Test-PlainFile $installed)) { Fail "the package did not install a $Command launcher" }
-                Install-VenvLaunchers
-                if (-not (Test-SelfCheck $installed)) {
-                    Say 'self-check failed; reinstalling once with --force-reinstall'
-                    Invoke-Step $venvPython ($pipArgs + @('--force-reinstall')) "reinstalling $Spec with pip"
-                    Install-VenvLaunchers
-                    if (-not (Test-SelfCheck $installed)) { Fail "self-check failed after reinstalling $Spec with $Method" }
-                }
                 $installedVersion = & $installed --version
                 if ($LASTEXITCODE -ne 0) { Fail "$installed failed its version check" }
                 Say "installed: $installedVersion"
             }
-            $SneckDir = Get-VenvBinDir
-            $CommandDir = $SneckDir
-            $NextLauncher = Join-Path $SneckDir $(if ($State.SneckAvailable) { 'sneck.cmd' } else { 'skills-mgr.cmd' })
+            Remove-OldApp
         } finally { Close-VenvLock $mutex }
     }
 }
 
 if ($DryRun) { Say 'dry run: nothing was changed'; return }
 
-if (-not $installed) {
-    $cmd = Get-Command $Command -ErrorAction SilentlyContinue
-    if ($cmd) { $installed = $cmd.Source }
-}
-if ($installed -and $Method -ne 'venv') {
+if ($Method -ne 'venv') {
     Say ('installed: ' + (& $installed --version))
 }
 $foundSneck = Get-CommandSource $Sneck
-if ($foundSneck) {
-    if (-not $State.SneckAvailable -or -not (Test-CommandOurs $Sneck $SneckDir)) {
-        Say "warning: sneck on your PATH is $foundSneck, another program; the terminal will run $foundSneck"
-    }
+if ($foundSneck -and -not (Test-CommandOurs $Sneck $CommandDir)) {
+    Say "warning: sneck on your PATH is $foundSneck, another program; the terminal will run $foundSneck"
 }
 if (-not (Test-DirOnPath $CommandDir)) {
     if ($Method -eq 'venv') {
@@ -1187,12 +1160,10 @@ if (-not (Test-DirOnPath $CommandDir)) {
         Write-Host ('$env:Path = "' + (Escape-PsDouble $CommandDir) + $sep + '$env:Path"')
     }
 }
-$next = $null
-if ($State.SneckAvailable -and (Test-CommandOurs $Sneck $SneckDir)) {
+if (Test-CommandOurs $Sneck $CommandDir) {
     $next = 'sneck webui'
-} elseif (Test-CommandOurs $Command $CommandDir) {
-    $next = 'skills-mgr webui'
 } else {
-    $next = '& "' + $NextLauncher + '" webui'
+    $launcher = $(if ($Method -eq 'venv') { Join-Path $CommandDir 'sneck.cmd' } else { $installed })
+    $next = '& "' + $launcher + '" webui'
 }
 Say "next step: run $next to open the local web app"

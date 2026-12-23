@@ -5,7 +5,7 @@
   "workload": "GET /api/skills?scope=all&body=0 (real HTTP, in-process server, full response read)",
   "tool": "benchmarks/list_perf.py",
   "method": {
-    "fixture": "deterministic synthetic library (global + 7 agent scopes, ~1/3 of names mirrored); disposable HOME and SKILLS_MANAGER_DATA; no personal skills",
+    "fixture": "deterministic synthetic library (global + 7 agent scopes, ~1/3 of names mirrored); disposable HOME and SNECK_DATA; no personal skills",
     "pairing": "identical fixture bytes; before = git archive of the baseline commit, after = working tree; variants alternate order each round",
     "per_round": "1 warm-up request then N timed requests; round statistic = median",
     "summary": "median of round medians",

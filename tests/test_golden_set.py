@@ -6,6 +6,7 @@ depends on this repository's own history or a network.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import io
 import json
 from pathlib import Path

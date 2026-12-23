@@ -5,6 +5,7 @@ Claude Code documents ``~/.claude/skills`` and project ``.claude/skills`` but no
 it. The hygiene report explains that gap read-only. It never creates a link or a
 copy; the remedy it names is the existing ``sync`` command.
 """
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import io
 import os
 import tempfile
@@ -28,9 +29,9 @@ class AgentsBridgeTests(unittest.TestCase):
         self.home.mkdir(mode=0o700)
         data = base / "data"
         data.mkdir(mode=0o700)
-        self._old = {key: os.environ.get(key) for key in ("HOME", "SKILLS_MANAGER_DATA")}
+        self._old = {key: os.environ.get(key) for key in ("HOME", "SNECK_DATA")}
         os.environ["HOME"] = str(self.home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(data)
+        os.environ["SNECK_DATA"] = str(data)
         context.set_active_store(None)
         self.addCleanup(self._restore)
         self.agents = self.home / ".agents/skills"

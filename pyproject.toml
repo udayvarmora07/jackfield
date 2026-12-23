@@ -20,8 +20,7 @@ extend-exclude = ["designs/generator-round-7"]
 select = ["F"]
 
 [project]
-# Releases up to 1.0.2 were published as ``skill-control-plane``. Installers, the upgrade
-# check and trusted publishing all depend on this name.
+# Installers, the upgrade check and trusted publishing all depend on this name.
 name = "sneck"
 version = "1.1.0"
 description = "Sneck: a local control plane for the skills AI coding agents load; manage SKILL.md across agents from one CLI + web UI"
@@ -54,9 +53,6 @@ Changelog = "https://github.com/udayvarmora07/sneck/blob/main/CHANGELOG.md"
 
 [project.scripts]
 sneck = "sneck.cli:main"
-# Earlier command names, kept as aliases so existing scripts and habits keep working.
-jackfield = "sneck.cli:main"
-skills-mgr = "sneck.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["sneck*"]

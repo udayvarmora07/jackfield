@@ -3,7 +3,7 @@
 **Version 1.1.0**
 
 **AI manifest**: Market and user research gathered 2026-10-30 to answer "why
-would people use skills-manager, and what should it do next?". Sources: the
+would people use Sneck, and what should it do next?". Sources: the
 official Claude Code skills docs, Codex/Gemini CLI/OpenCode skill-toggle docs,
 `anthropics/claude-code`, `vercel-labs/skills` and competitor issue trackers
 (reaction counts), Reddit r/ClaudeAI and r/ClaudeCode and X/Twitter (both read
@@ -114,7 +114,7 @@ Also: `disable-model-invocation: true` (frontmatter), `disableBundledSkills`,
 cost + biggest contributors) and `/skill-doctor` (unused skills). Plugin skills
 are **not** covered by `skillOverrides`.
 
-**Consequence for skills-manager.** Today `disable` renames `SKILL.md` →
+**Consequence for Sneck.** Today `disable` renames `SKILL.md` →
 `SKILL.md.disabled`. That is **global and all-or-nothing**: disabling
 `video-editing` for your coding repo also disables it for your video project.
 Users asked for exactly the opposite (profiles per project). The native knob is
@@ -138,7 +138,7 @@ default for Claude Code.
 | Cursor | none found | — | — | — |
 
 **[SPEC] A defect in this app, found by this research.** `grep` over
-`skillsmgr/` finds no reference to `config.toml` or `skillOverrides`. So the
+`sneck/` finds no reference to `config.toml` or `skillOverrides`. So the
 "observed state" the UI reports is the *presence* layer only. A competitor's
 issue tracker documents exactly what goes wrong for Codex
 (xingkongliang/skills-manager, "Codex skills.config enablement is invisible"):
@@ -182,7 +182,7 @@ There is no category winner, and the two platform players (Claude Code's
 
 **[NOTE] The category is crowded on *sync* and *install*.** Nobody combines
 (a) cross-agent inventory, (b) *what the model actually sees* per project,
-(c) evidence-first safety, and (d) recovery. skills-manager already has (a),
+(c) evidence-first safety, and (d) recovery. Sneck already has (a),
 (c) and (d) — `doctor --explain`, hygiene, risk scan, snapshots, trash, review-
 first updates — which is the moat. Competing on "number of registries" is the
 weakest position.
@@ -313,7 +313,7 @@ catalog and a curator.
 
 ## 7. Positioning line (proposal)
 
-> **Your agent can't use a skill it can't see.** skills-manager shows exactly
+> **Your agent can't use a skill it can't see.** Sneck shows exactly
 > which skills each project's agent sees, which ones are silently dropped or
 > colliding, and lets you switch per-project profiles with a preview, the
 > token saving, and one-click recovery — across Claude Code, Codex, Cursor,

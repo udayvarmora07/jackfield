@@ -1,4 +1,5 @@
 """Ablate and retire (docs/60 G1) with a synthetic model."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import tempfile
@@ -321,7 +322,7 @@ class AblateCliTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.base = Path(folder.name) / 'base'
         self.base.mkdir(mode=0o700)
-        store = Store(self.base / 'skills-manager')
+        store = Store(self.base / 'sneck')
         self.addCleanup(context.set_active_store, None)
         store.create('magic', 'Use magic when asked for the magic word.', body=_BODY)
         cases = {'skill_name': 'magic', 'evals': [

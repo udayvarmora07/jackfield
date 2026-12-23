@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 from contextlib import closing, contextmanager
 import errno
 import io
@@ -42,7 +43,7 @@ class StoreContractCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        os.environ["SKILLS_MANAGER_DATA"] = self.tmp.name
+        os.environ["SNECK_DATA"] = self.tmp.name
         self.store = Store()
         self.store.init_db()
 

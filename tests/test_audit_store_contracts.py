@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import os
 import shutil
@@ -128,7 +129,7 @@ class RemovePurgeAtomicityTests(AuditStoreTestCase):
         else:
             self.assertFalse(report["ok"])
             self.assertEqual(
-                report["transaction_artifacts"], [os.path.join("skills", "demo.skillsmgr-stage")]
+                report["transaction_artifacts"], [os.path.join("skills", "demo.sneck-stage")]
             )
 
     def test_remove_purge_keeps_the_tree_when_nothing_was_deleted(self):
@@ -272,11 +273,11 @@ class HuskVisibilityTests(AuditStoreTestCase):
 
     def test_store_scan_still_ignores_its_own_staging_markers(self):
         self.make_skill("demo")
-        (self.data_dir / "skills" / "demo.skillsmgr-stage").mkdir()
+        (self.data_dir / "skills" / "demo.sneck-stage").mkdir()
         report = self.store.doctor()
         self.assertEqual(report["orphan_dirs"], [])
         self.assertEqual(
-            report["transaction_artifacts"], [os.path.join("skills", "demo.skillsmgr-stage")]
+            report["transaction_artifacts"], [os.path.join("skills", "demo.sneck-stage")]
         )
 
 

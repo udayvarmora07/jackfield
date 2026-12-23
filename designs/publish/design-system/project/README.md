@@ -1,6 +1,6 @@
 # Sneck design system
 
-The look and language of Sneck (earlier names: Jackfield, Skills Manager): a calm, plain-spoken table of truth for the skills of every AI coding agent on one computer. Built from the approved Skills table (phase 3, round 3, 2026-11-24).
+The look and language of Sneck: a calm, plain-spoken table of truth for the skills of every AI coding agent on one computer. Built from the approved Skills table (phase 3, round 3, 2026-11-24).
 
 ## Who it is for, and how it should feel
 

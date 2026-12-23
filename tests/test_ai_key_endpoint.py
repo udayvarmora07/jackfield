@@ -2,11 +2,12 @@
 
 ``POST /api/ai/settings`` may point ``base_url`` at any https or loopback host,
 so keys from the environment go only to the provider's default endpoint, or to
-the one endpoint the operator names in ``SKILLS_MANAGER_AI_ENV_KEY_ENDPOINT``.
+the one endpoint the operator names in ``SNECK_AI_ENV_KEY_ENDPOINT``.
 """
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import io
 import json
 import os

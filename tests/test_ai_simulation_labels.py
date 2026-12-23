@@ -1,4 +1,5 @@
 """Routing UI preserves the simulation boundary before and after a run."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import shutil
 import unittest
 

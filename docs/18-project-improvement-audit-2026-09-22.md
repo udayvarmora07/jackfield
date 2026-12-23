@@ -2,11 +2,11 @@
 
 **Version 1.0.0**
 
-**AI manifest**: Dated, evidence-backed audit of the complete skills-manager repository and documentation surface as inspected on 2026-09-22. It records engineering health, product gaps, competitor capabilities, community demand, user scenarios, and a prioritized improvement roadmap. Treat measurements and competitor observations as dated evidence rather than permanent specifications. Load this document before planning product-positioning, source-update, onboarding, cleanup, distribution, or adoption work.
+**AI manifest**: Dated, evidence-backed audit of the complete Sneck repository and documentation surface as inspected on 2026-09-22. It records engineering health, product gaps, competitor capabilities, community demand, user scenarios, and a prioritized improvement roadmap. Treat measurements and competitor observations as dated evidence rather than permanent specifications. Load this document before planning product-positioning, source-update, onboarding, cleanup, distribution, or adoption work.
 
 ## Executive conclusion
 
-**[NOTE]** `skills-manager` is technically stronger than its current adoption
+**[NOTE]** `sneck` is technically stronger than its current adoption
 suggests. Its local-first design, filesystem-as-truth model, recovery controls,
 multi-agent scope support, zero-dependency runtime, and unusually thorough
 testing are meaningful strengths.
@@ -72,7 +72,7 @@ measured statement coverage was approximately 82 percent.
 ### Recovery-path defect
 
 **[NOTE]** A forced rollback failure reproduced a real defect in
-`skillsmgr/archive.py`. `_rollback_full_install()` calls `_diagnose()` when it
+`sneck/archive.py`. `_rollback_full_install()` calls `_diagnose()` when it
 cannot restore a previous payload, but that symbol is not imported. The
 resulting `NameError` masks the original rollback failure. This code executes
 precisely when a destructive recovery operation is already failing, so it is a
@@ -138,8 +138,8 @@ does not make the existing hotspots inexpensive to change.
 | `webapp._route_post` | 197 lines, complexity 76 | Separate parsing, authorization, domain call, and serialization |
 | `Store._edit_unlocked` | 116 lines, complexity 36 | Extract validation, backup, write, and reindex phases |
 | `Store.import_` | 141 lines, complexity 34 | Split planning, staging, commit, and rollback paths |
-| `skillsmgr/webui/app.js` | About 2,100 lines | Split by view and action using static scripts or native modules; retain the no-build constraint |
-| `skillsmgr/store.py` | About 2,500 lines | Move cohesive private services out without changing the public Store API |
+| `sneck/webui/app.js` | About 2,100 lines | Split by view and action using static scripts or native modules; retain the no-build constraint |
+| `sneck/store.py` | About 2,500 lines | Move cohesive private services out without changing the public Store API |
 
 Coverage improvements should concentrate on recovery behavior and low-covered
 boundaries such as `cli_handlers`, `atomic_io`, `webapp`, `source_lock`, and
@@ -178,7 +178,7 @@ is no longer accurate. The market now includes direct managers, desktop control
 centers, package managers, governance tools, and the increasingly capable
 official ecosystem CLI.
 
-| Competitor | Strongest advantage | Lesson for skills-manager |
+| Competitor | Strongest advantage | Lesson for Sneck |
 |---|---|---|
 | [xingkongliang skills-manager](https://github.com/xingkongliang/skills-manager) | Mature desktop experience, broad tool support, marketplace, Git installs, presets, workspaces, backup and sync, auto-update | Users value easy installation, visible updates, and multi-device workflows |
 | [iamzhihuix skills-manage](https://github.com/iamzhihuix/skills-manage) | Broad platform support and downloadable releases | Download-and-run packaging can matter more than architectural elegance |
@@ -317,10 +317,10 @@ expanding the product surface.
    comparison.
 7. Add a strong screenshot or short demonstration near the top of the README.
 8. Release a metadata-corrected package version. The
-   [current PyPI page](https://pypi.org/project/skill-control-plane/) still
+   published package page still
    contains publication-era wording even though version 1.0.1 is published.
 9. Align the contribution policy with repository permissions. At the audit
-   date, [GitHub issue creation](https://github.com/udayvarmora07/skills-manager/issues)
+   date, [GitHub issue creation](https://github.com/udayvarmora07/sneck/issues)
    was restricted even though contributors were instructed to open an issue.
 10. Triage the visible dependency-update pull requests.
 
@@ -381,17 +381,8 @@ without addressing adoption.
 
 ## Positioning and naming
 
-**[NOTE]** The project currently has three public identifiers:
-
-- GitHub repository: `skills-manager`.
-- PyPI distribution: `skill-control-plane`.
-- CLI entry point: `skills-mgr`.
-
-Multiple unrelated projects use `skills-manager`, and the phrase `Skill Control
-Plane` is also used commercially. This fragments search results and complicates
-word-of-mouth adoption. Choose a distinctive project brand while retaining
-`local AI agent skill control plane` as the descriptive subtitle. Preserve the
-CLI name as a compatibility alias if the public brand changes.
+**[NOTE]** At the audit date the project's public identifiers did not match each
+other. That was settled on 2026-12-22: the name is `sneck`.
 
 Recommended positioning:
 
@@ -435,8 +426,6 @@ Recommended changes:
 
 **[?]** The following decisions require owner approval or user evidence:
 
-- What distinctive public brand should replace or qualify the generic
-  `skills-manager` name?
 - Should the first source-update surface be CLI-first, web-first, or delivered
   as a thin vertical slice across both?
 - Which five to ten users will form the first design-partner cohort?

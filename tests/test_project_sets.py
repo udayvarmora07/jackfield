@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import subprocess
@@ -31,7 +32,7 @@ class ProjectSetCase(unittest.TestCase):
         self.project = self.home / 'work/app'
         self.project.mkdir(parents=True)
         self.env = mock.patch.dict(os.environ, {
-            'HOME': str(self.home), 'SKILLS_MANAGER_DATA': str(self.data),
+            'HOME': str(self.home), 'SNECK_DATA': str(self.data),
             'CODEX_HOME': str(self.home / '.codex')})
         self.env.start()
         self.addCleanup(self.env.stop)
@@ -1078,10 +1079,10 @@ with mock.patch.object(project_plans, 'apply_native', side_effect=kill_on_gemini
         self.assertTrue(undone['agents'][0]['reason'])
         self.assertEqual(target.read_text(), later)
 
-    def test_legacy_data_directory_names_work(self):
-        for legacy_name in ('jackfield', 'skills-manager'):
-            with self.subTest(name=legacy_name):
-                legacy = self.home / legacy_name
+    def test_any_data_directory_name_works(self):
+        for folder_name in ('custom-library', 'sneck'):
+            with self.subTest(name=folder_name):
+                legacy = self.home / folder_name
                 legacy.mkdir(mode=0o700, exist_ok=True)
                 document = json.loads(tracking.settings_path(self.data).read_text())
                 tracking.settings_path(legacy).write_text(json.dumps(document))

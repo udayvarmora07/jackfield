@@ -1,4 +1,5 @@
 """A batch plan is bound to the content and state it previewed."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import tempfile
@@ -28,8 +29,8 @@ class BatchServerCase(unittest.TestCase):
         base = _private(Path(self._tmp.name).resolve())
         self.home = _private(base / "home")
         self.agents = _private(self.home / ".agents/skills")
-        saved = {key: os.environ.get(key) for key in ("SKILLS_MANAGER_DATA", "HOME")}
-        os.environ["SKILLS_MANAGER_DATA"] = str(_private(base / "data"))
+        saved = {key: os.environ.get(key) for key in ("SNECK_DATA", "HOME")}
+        os.environ["SNECK_DATA"] = str(_private(base / "data"))
         os.environ["HOME"] = str(self.home)
 
         def restore():

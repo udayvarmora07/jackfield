@@ -14,7 +14,7 @@ Run date 2026-11-22. Read only: nothing was voted, posted, joined, saved or type
 | Failure 1 | `/r/<sub>/search/?q=...` without `restrict_sr=1` ignores the query and returns the sub's top posts (useless). Use `restrict_sr=1` or sitewide search. |
 | Failure 2 | Thread URLs without the slug (`/comments/<id>/`) render an empty page; the full slug URL works. |
 | Failure 3 | One thread (r/codex, "keep the instructions in sync" Codex plus Claude Code) returned an empty page from a mistyped slug; not re-read. |
-| Searches run | About 22 listings: skills not triggering, CLAUDE.md contradictions, description truncated, too many skills, AGENTS.md contradict, delete CLAUDE.md, cursor rules, skills manager, r/codex, r/LocalLLaMA, r/ChatGPTCoding, r/claudeskills, r/ClaudeCode, r/cursor, r/vibecoding. |
+| Searches run | About 22 listings: skills not triggering, CLAUDE.md contradictions, description truncated, too many skills, AGENTS.md contradict, delete CLAUDE.md, cursor rules, skill manager, r/codex, r/LocalLLaMA, r/ChatGPTCoding, r/claudeskills, r/ClaudeCode, r/cursor, r/vibecoding. |
 | Threads read with comments | 31 (list under "Threads read"). No CAPTCHA appeared. |
 | Closed | `opencli browser close --session reddit-r` returned "tab lease released". No other tab touched. |
 | Caveat | Reddit has bots and many "I built a tool" posts are promotional; figures quoted by posters are anecdotes [?] unless stated. Several comments assert Claude Code features (`/doctor`, `prompt-audit`) that I did not verify against Anthropic docs [?]. |

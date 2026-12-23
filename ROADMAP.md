@@ -1,6 +1,6 @@
 # Roadmap
 
-Public direction for Sneck (formerly Jackfield and Skills Manager). Items move from Proposed → Accepted → Building → Shipped. Anything touching the [locked constraints](README.md#contributing) needs maintainer approval first. The dated competitive/product/business rationale and implementation-ready proposal live in [docs/14-competitive-product-business-strategy-2026-09-15.md](docs/14-competitive-product-business-strategy-2026-09-15.md) and [docs/15-product-ux-delivery-plan-2026-09-15.md](docs/15-product-ux-delivery-plan-2026-09-15.md); neither marks a proposal shipped.
+Public direction for Sneck. Items move from Proposed → Accepted → Building → Shipped. Anything touching the [locked constraints](README.md#contributing) needs maintainer approval first. The dated competitive/product/business rationale and implementation-ready proposal live in [docs/14-competitive-product-business-strategy-2026-09-15.md](docs/14-competitive-product-business-strategy-2026-09-15.md) and [docs/15-product-ux-delivery-plan-2026-09-15.md](docs/15-product-ux-delivery-plan-2026-09-15.md); neither marks a proposal shipped.
 
 ## Next (v1.1)
 
@@ -43,8 +43,7 @@ with strategy and architecture rationale in [docs/14-competitive-product-busines
 
 ## Then (v1.2+)
 
-Research verdicts 2026-09-09 (`TODO.md` Deferred section; `PLAN.md` §11
-annex) govern these — verdict first, then the roadmap line. ZIP import is
+Research verdicts of 2026-09-09 govern these — verdict first, then the roadmap line. ZIP import is
 shipped; the remaining lines below are future or rejected directions:
 
 - [x] **Optional desktop window** (2026-09-11, issue #9): the bundled `pywebview` direction stays rejected; the allowed artefact ships as `desktop_launcher.py` — unbundled, loopback-only, zero new dependencies, opening the existing UI in a Chromium `--app=` window with a browser fallback (`tests/test_desktop_launcher_contracts.py`).
@@ -64,14 +63,12 @@ shipped; the remaining lines below are future or rejected directions:
   prepares `1.1.0`, which adds the v2 default, reviewed project controls
   and recovery improvements. Publishing still runs through the release
   workflow after a matching version tag.
-  [PyPI files and provenance](https://pypi.org/project/skill-control-plane/1.0.2/#files)
   [GitHub release](https://github.com/udayvarmora07/sneck/releases/tag/v1.0.2)
 
 - **`v1.0.1` published successfully (2026-09-10).** The existing release
-  workflow built and verified the exact `skill_control_plane-1.0.1` wheel and
+  workflow built and verified the exact 1.0.1 wheel and
   sdist, attested provenance, published to TestPyPI and PyPI, created the
-  GitHub Release, and passed post-publish install/CRUD verification. The
-  distribution is available at [PyPI](https://pypi.org/project/skill-control-plane/).
+  GitHub Release, and passed post-publish install/CRUD verification.
   No publication action is performed by this documentation cleanup.
 
 - **HISTORICAL/SUPERSEDED — v1.0.0 gate holds, publication blocked externally

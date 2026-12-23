@@ -23,13 +23,13 @@ This doc adds the money side.
 | Signal | Value |
 |---|---|
 | GitHub stars on this repo | 1 |
-| PyPI downloads, last month (`skill-control-plane`) | 121 |
+| PyPI downloads, last month | 121 |
 | Category leader (xingkongliang/skills-manager) | 7,079 stars, MIT, funded by a "Buy me a coffee" link |
 | Other free managers | skills-hub 1,845; microsoft/apm 4,154; asm 961; all MIT |
 | Most-installed skill on skills.sh | find-skills, about 4.1M installs |
 
 **The leader has 7,079 stars and a tip jar.** That is the central fact. The
-category's best-distributed product has not turned a free skills manager into
+category's best-distributed product has not turned a free skill manager into
 revenue. A plan that assumes this project will do so by being better must
 explain what the leader is missing. "Better engineering" is not an answer
 buyers can see.

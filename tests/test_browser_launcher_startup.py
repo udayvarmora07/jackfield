@@ -1,4 +1,5 @@
 """Developer browser launchers publish only complete startup URLs."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import ast
 import os
 import tempfile
@@ -54,14 +55,14 @@ class BrowserLauncherStartupTests(unittest.TestCase):
     def test_v2_fixture_server_excludes_host_credentials_and_settings(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            inherited = {"OPENAI_API_KEY": "synthetic-test-key", "SKILLS_MANAGER_DATA": "host-data",
+            inherited = {"OPENAI_API_KEY": "synthetic-test-key", "SNECK_DATA": "host-data",
                          "CODEX_HOME": "host-codex", "XDG_CONFIG_HOME": "host-config",
                          "http_proxy": "http://invalid.example", "PYTHONPATH": "host-package-path"}
             with mock.patch.dict(os.environ, inherited):
                 env = _fixture_environment(root, root / "home", root / "data")
             for name in ("OPENAI_API_KEY", "http_proxy", "PYTHONPATH"):
                 self.assertNotIn(name, env)
-            for name in ("HOME", "CODEX_HOME", "XDG_CONFIG_HOME", "SKILLS_MANAGER_DATA", "TMPDIR"):
+            for name in ("HOME", "CODEX_HOME", "XDG_CONFIG_HOME", "SNECK_DATA", "TMPDIR"):
                 self.assertTrue(Path(env[name]).is_relative_to(root))
 
     def test_css_coverage_refuses_runs_that_collect_no_rule_usage(self):

@@ -1092,8 +1092,7 @@ def verify_platform_picker_hook(binary: Path, *, timeout: int = 30) -> None:
             (skill_dir / "SKILL.md").write_bytes(skill)
         env = os.environ.copy()
         for key in ("SNECK_PICK_DEBUG", "SNECK_PICK_OFF", "HOME", "USERPROFILE",
-                    "CLAUDE_CONFIG_DIR", "CODEX_HOME", "SNECK_DATA",
-                    "JACKFIELD_DATA", "SKILLS_MANAGER_DATA"):
+                    "CLAUDE_CONFIG_DIR", "CODEX_HOME", "SNECK_DATA"):
             env.pop(key, None)
         env.update({
             "HOME": str(home),

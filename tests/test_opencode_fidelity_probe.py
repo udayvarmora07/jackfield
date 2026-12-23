@@ -1,5 +1,6 @@
 """Offline evidence rules for the OpenCode compatibility probe."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 from dataclasses import replace
 import unittest

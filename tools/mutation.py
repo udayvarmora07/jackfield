@@ -117,7 +117,6 @@ def run_module(repo: Path, module: str, *, time_limit: float | None) -> dict:
         (work / "setup.cfg").write_text(mutmut_config(module, top_level), encoding="utf-8")
         env = {**os.environ, "TMPDIR": str(private_tmp), "PYTHONDONTWRITEBYTECODE": "1"}
         env.pop("SNECK_DATA", None)
-        env.pop("JACKFIELD_DATA", None)
         code, output = _run([*mutmut_command(), "run"], work, env, time_limit)
         finished = code == 0
         if code not in (0, None):

@@ -1,5 +1,6 @@
 """Offline failure checks for the published-to-candidate release rehearsal."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import hashlib
 from pathlib import Path
 import tempfile

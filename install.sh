@@ -1,7 +1,5 @@
 #!/bin/sh
-# One-command installer for Sneck, formerly Jackfield and Skills Manager.
-# PyPI package: sneck. Releases up to 1.0.2 are called skill-control-plane; an
-# install of that name is replaced, never left beside the new one.
+# One-command installer for Sneck. PyPI package: sneck.
 #
 #   curl -fsSL https://raw.githubusercontent.com/udayvarmora07/sneck/main/install.sh | sh
 #
@@ -13,20 +11,16 @@
 # What it does, in order of preference:
 #   1. `uv tool install`  when uv is on PATH (uv also supplies Python >= 3.11),
 #   2. `pipx install`     when pipx is on PATH,
-#   3. a private virtual environment plus links in ~/.local/bin, using a Python
-#      >= 3.11 it finds. When no suitable Python is found it downloads a
+#   3. a private virtual environment plus a `sneck` link in ~/.local/bin, using a
+#      Python >= 3.11 it finds. When no suitable Python is found it downloads a
 #      private CPython from python-build-standalone (about 20-32 MB, SHA-256
-#      checked) into ~/.local/share/sneck-app/python. An install that already
-#      lives in ~/.local/share/skill-control-plane stays there.
-#
-# It also creates a `sneck` alias beside `skills-mgr` when the installed
-# release does not ship a `sneck` command yet.
+#      checked) into ~/.local/share/sneck-app/python.
+# An existing install is reused and upgraded. An install made by an earlier
+# release is replaced, never left beside the new one.
 #
 # What it never does: run as root on purpose, edit your shell start-up files,
 # download another installer (it may download Python itself), or touch your
-# skills or the manager's data directory (~/.local/share/sneck, or an existing
-# ~/.local/share/jackfield or ~/.local/share/skills-manager).
-# Uninstall leaves that data in place.
+# skills or the manager's data directory. Uninstall leaves that data in place.
 #
 # The whole script is a function called on the last line, so a download cut
 # short cannot run half of it.
@@ -38,39 +32,45 @@ set -eu
 # refuses to keep its data there. A stricter umask is kept as it is.
 umask g-w,o-w
 
-NEW_DIST="sneck"
-# Releases up to 1.0.2.
-OLD_DIST="skill-control-plane"
-DIST=$NEW_DIST
-OTHER_DIST=$OLD_DIST
-COMMAND="skills-mgr"
+# --- Names used by earlier releases --------------------------------------
+# Upgrade and uninstall need them to find and remove those installs. No other
+# part of this script spells them out.
+OLD_DIST="skill-control-plane"          # package and app folder
+OLD_DIST_INFO="skill_control_plane"     # its metadata folder
+OLD_COMMAND="skills-mgr"                # commands that are no longer installed
+OLDER_COMMAND="jackfield"
+OLD_RECORD=".skills-manager-install"    # ownership record file
+OLD_VENV_OWNER="skill-control-plane venv 1"
+OLD_PYTHON_OWNER="skill-control-plane python 1"
+OLD_LOCK_SUFFIX=".skills-manager-lock"
+# -------------------------------------------------------------------------
+
+DIST="sneck"
 SNECK="sneck"
-LEGACY_COMMAND="jackfield"
 SOURCE_ARCHIVE="https://github.com/udayvarmora07/sneck/archive/refs/heads/main.tar.gz"
-# Ownership records already on users' disks. Changing them would orphan them.
-VENV_OWNER="skill-control-plane venv 1"
-PYTHON_OWNER="skill-control-plane python 1"
+# Ownership records written into the folders this script creates.
+RECORD=".sneck-install"
+VENV_OWNER="sneck venv 1"
+PYTHON_OWNER="sneck python 1"
 PYTHON_VERSION="3.13.18"
 PYTHON_RELEASE="20261215"
 PYTHON_BASE_URL="https://github.com/astral-sh/python-build-standalone/releases/download/$PYTHON_RELEASE/cpython-$PYTHON_VERSION%2B$PYTHON_RELEASE"
 
 usage() {
     cat <<'EOF'
-Install Sneck in one step. For releases that do not ship a `sneck` command
-yet, the installer creates a `sneck` alias beside `skills-mgr`.
+Install Sneck in one step.
 
 Usage: install.sh [options]
 
   --method M        uv, pipx or venv (default: reuse an existing install, else the first available)
-  --version V       install this PyPI release instead of the latest
-                    (1.0.2 and earlier install as skill-control-plane)
+  --version V       install this PyPI release (1.1.0 or later) instead of the latest
   --source          install the current GitHub main branch instead of PyPI
   --from SPEC       install from any pip spec: a local checkout, a URL, a wheel
   --with-tiktoken   also install tiktoken for exact token counts
                     (it downloads one encoding file the first time it is used)
   --prefix DIR      venv method: where the environment lives
                     (default: $XDG_DATA_HOME/sneck-app/venv)
-  --bin-dir DIR     venv method: where the sneck and skills-mgr links go
+  --bin-dir DIR     venv method: where the sneck link goes
                     (default: ~/.local/bin)
   --dry-run         print the commands and the Python download step, change nothing
   --uninstall       remove what this script installed (your skills stay)
@@ -79,8 +79,8 @@ Usage: install.sh [options]
 The venv method downloads a private Python 3.13 (about 20-32 MB) when no
 Python 3.11 or newer with venv and pip is available.
 
-Environment: SKILLS_MGR_INSTALL_METHOD, SKILLS_MGR_INSTALL_PREFIX and
-SKILLS_MGR_INSTALL_BIN_DIR set the same defaults as the options above.
+Environment: SNECK_INSTALL_METHOD, SNECK_INSTALL_PREFIX and
+SNECK_INSTALL_BIN_DIR set the same defaults as the options above.
 EOF
 }
 
@@ -252,8 +252,13 @@ sha256_of() {
     fi
 }
 
+# $1 is a folder, $2 the record written now, $3 the record of earlier releases.
+has_record() {
+    file_matches "$1/$RECORD" "$2" || file_matches "$1/$OLD_RECORD" "$3"
+}
+
 python_marked() {
-    file_matches "$PYTHON_DIR/.skills-manager-install" "$PYTHON_OWNER"
+    has_record "${1:-$PYTHON_DIR}" "$PYTHON_OWNER" "$OLD_PYTHON_OWNER"
 }
 
 python_bin_path() { printf '%s/bin/python3' "$PYTHON_DIR"; }
@@ -270,7 +275,7 @@ python_leftover() {
     [ -d "$1" ] && [ ! -L "$1" ] || return 1
     if [ "$pl_pid" != "$$" ] && kill -0 "$pl_pid" 2>/dev/null; then return 1; fi
     case "$1" in
-        */.python.sneck-old.*) file_matches "$1/.skills-manager-install" "$PYTHON_OWNER" ;;
+        */.python.sneck-old.*) python_marked "$1" ;;
     esac
 }
 
@@ -291,15 +296,17 @@ recover_python() {
 
 previous_version_present() {
     case "$METHOD" in
-        venv)
-            [ -x "$BIN_DIR/$COMMAND" ] && "$BIN_DIR/$COMMAND" --version >/dev/null 2>&1
-            ;;
-        uv|pipx)
-            [ -n "${METHOD_BIN:-}" ] && [ -x "$METHOD_BIN/$COMMAND" ] &&
-                "$METHOD_BIN/$COMMAND" --version >/dev/null 2>&1
-            ;;
+        venv) pv_dir=$BIN_DIR ;;
+        uv|pipx) pv_dir=${METHOD_BIN:-} ;;
         *) return 1 ;;
     esac
+    [ -n "$pv_dir" ] || return 1
+    for pv_name in "$SNECK" "$OLD_COMMAND"; do
+        if [ -x "$pv_dir/$pv_name" ] && "$pv_dir/$pv_name" --version >/dev/null 2>&1; then
+            return 0
+        fi
+    done
+    return 1
 }
 
 fail_install() {
@@ -384,7 +391,7 @@ download_python() {
         rm -rf "$tmp"
         die "the downloaded Python archive did not contain a working interpreter; nothing was installed."
     fi
-    (umask 077; printf '%s\n' "$PYTHON_OWNER" > "$extracted/.skills-manager-install") || {
+    (umask 077; printf '%s\n' "$PYTHON_OWNER" > "$extracted/$RECORD") || {
         rm -rf "$tmp"
         die "could not record ownership of the downloaded Python"
     }
@@ -422,11 +429,12 @@ pick_method() {
     if [ -n "$METHOD" ]; then
         return 0
     fi
-    if [ ! -L "$PREFIX" ] && { marked_venv || legacy_venv; }; then
+    if [ "$OLD_OWNED" = 1 ] ||
+        { [ ! -L "$PREFIX" ] && { marked_venv "$PREFIX" || legacy_venv "$PREFIX"; }; }; then
         METHOD=venv
-    elif have uv && { uv_holds "$DIST" || uv_holds "$OTHER_DIST"; }; then
+    elif have uv && { uv_holds "$DIST" || uv_holds "$OLD_DIST"; }; then
         METHOD=uv
-    elif have pipx && { pipx_holds "$DIST" || pipx_holds "$OTHER_DIST"; }; then
+    elif have pipx && { pipx_holds "$DIST" || pipx_holds "$OLD_DIST"; }; then
         METHOD=pipx
     elif have uv; then
         METHOD=uv
@@ -455,54 +463,62 @@ venv_healthy() {
     "$py" -c 'import pip' >/dev/null 2>&1
 }
 
-owned_launcher() {
-    [ -L "$link" ] || return 1
-    target_path=$(readlink "$link") || return 1
-    case "$target_path" in
-        "$PREFIX/bin/$COMMAND"|"$PREFIX/Scripts/$COMMAND") return 0 ;;
+# Is $1 a link to the command $3 inside the environment $2?
+link_into() {
+    [ -L "$1" ] || return 1
+    li_target=$(readlink "$1") || return 1
+    case "$li_target" in
+        "$2/bin/$3"|"$2/Scripts/$3") return 0 ;;
     esac
     return 1
 }
 
-owned_link_for() {
-    ol_name=$1
-    ol_path="$BIN_DIR/$ol_name"
-    [ -L "$ol_path" ] || return 1
-    ol_target=$(readlink "$ol_path") || return 1
-    case "$ol_target" in
-        "$PREFIX/bin/$ol_name"|"$PREFIX/Scripts/$ol_name") return 0 ;;
-    esac
-    if [ "$ol_name" = "$SNECK" ] && [ "$ol_target" = "$COMMAND" ]; then
-        return 0
-    fi
-    return 1
+# A link into the chosen environment, or into the earlier one that is ours.
+ours_venv_link() {
+    link_into "$1" "$PREFIX" "$2" || { [ "$OLD_OWNED" = 1 ] && link_into "$1" "$OLD_PREFIX" "$2"; }
+}
+
+# Is $1 the relative `sneck` link that an earlier installer made?
+is_old_alias() {
+    [ -L "$1" ] && [ "$(readlink "$1" 2>/dev/null || true)" = "$OLD_COMMAND" ]
+}
+
+venv_sneck_ours() {
+    vs_path="$BIN_DIR/$SNECK"
+    if ours_venv_link "$vs_path" "$SNECK"; then return 0; fi
+    is_old_alias "$vs_path" || return 1
+    [ ! -e "$BIN_DIR/$OLD_COMMAND" ] || ours_venv_link "$BIN_DIR/$OLD_COMMAND" "$OLD_COMMAND"
 }
 
 venv_config() {
-    [ ! -L "$PREFIX/pyvenv.cfg" ] && [ -f "$PREFIX/pyvenv.cfg" ]
+    vc_root=${1:-$PREFIX}
+    [ ! -L "$vc_root/pyvenv.cfg" ] && [ -f "$vc_root/pyvenv.cfg" ]
 }
 
 marked_venv() {
-    file_matches "$marker" "$VENV_OWNER"
+    has_record "$1" "$VENV_OWNER" "$OLD_VENV_OWNER"
 }
 
+# Early installers left no ownership record, only the link to their command.
 legacy_venv() {
-    venv_config && owned_launcher && [ ! -L "$target_path" ] && [ -f "$target_path" ] && [ -x "$target_path" ] || return 1
-    [ "$PREFIX" = "$DEFAULT_PREFIX" ] || holds_only_sneck
+    venv_config "$1" && link_into "$BIN_DIR/$OLD_COMMAND" "$1" "$OLD_COMMAND" || return 1
+    lv_target=$(readlink "$BIN_DIR/$OLD_COMMAND") || return 1
+    [ ! -L "$lv_target" ] && [ -f "$lv_target" ] && [ -x "$lv_target" ] || return 1
+    [ "$1" = "$DEFAULT_PREFIX" ] || [ "$1" = "$OLD_PREFIX" ] || holds_only_sneck "$1"
 }
 
-# Early installers left no ownership record. Outside the default folder, only an
-# environment that holds Sneck and nothing but its own dependencies counts as
-# ours, so a project's own environment is never rebuilt or removed.
+# Without a record, outside the default folders, only an environment that holds
+# Sneck and nothing but its own dependencies counts as ours, so a project's own
+# environment is never rebuilt or removed.
 holds_only_sneck() {
     hs_found=1
-    for hs_info in "$PREFIX"/lib*/python*/site-packages/*.dist-info; do
+    for hs_info in "$1"/lib*/python*/site-packages/*.dist-info; do
         [ -d "$hs_info" ] || continue
         hs_name=${hs_info##*/}
         case "$hs_name" in
-            skill_control_plane-*|sneck-*)
+            "$OLD_DIST_INFO"-*|sneck-*)
                 case "$hs_name" in
-                    sneck-*) hs_dist=$NEW_DIST ;;
+                    sneck-*) hs_dist=$DIST ;;
                     *) hs_dist=$OLD_DIST ;;
                 esac
                 [ ! -L "$hs_info" ] && [ ! -L "$hs_info/METADATA" ] &&
@@ -517,36 +533,43 @@ holds_only_sneck() {
 }
 
 check_venv_links() {
-    if [ -L "$link" ]; then
-        owned_launcher || die "$link points to a different installation; pass --bin-dir"
-    elif [ -e "$link" ]; then
-        die "$link exists and is not a link; remove it or pass --bin-dir"
+    cv_path="$BIN_DIR/$SNECK"
+    if [ -L "$cv_path" ]; then
+        venv_sneck_ours || die "$cv_path points to a different installation; pass --bin-dir"
+    elif [ -e "$cv_path" ]; then
+        die "$cv_path exists and is not a link; remove it or pass --bin-dir"
     fi
-    if [ -e "$BIN_DIR/$SNECK" ] || [ -L "$BIN_DIR/$SNECK" ]; then
-        if ! owned_link_for "$SNECK"; then
-            SNECK_AVAILABLE=0
-            say "warning: $BIN_DIR/$SNECK is another program, not Sneck; it will not be replaced. Run skills-mgr instead."
-        fi
+}
+
+write_record() {
+    if [ ! -e "$1/$RECORD" ] && [ ! -L "$1/$RECORD" ]; then
+        (umask 077; set -C; printf '%s\n' "$2" > "$1/$RECORD")
     fi
-    if [ -e "$BIN_DIR/$LEGACY_COMMAND" ] || [ -L "$BIN_DIR/$LEGACY_COMMAND" ]; then
-        if ! owned_link_for "$LEGACY_COMMAND"; then
-            say "warning: $BIN_DIR/$LEGACY_COMMAND is another program, not Sneck; it will not be replaced."
-        fi
-    fi
+}
+
+# Once an install works, its folder carries only the current record.
+rename_record() {
+    [ "$DRY_RUN" = 0 ] && [ ! -L "$1" ] || return 0
+    file_matches "$1/$OLD_RECORD" "$3" || return 0
+    write_record "$1" "$2"
+    rm -f "$1/$OLD_RECORD"
 }
 
 mark_venv() {
-    say "recording virtual environment ownership in $marker"
+    say "recording virtual environment ownership in $PREFIX/$RECORD"
     if [ "$DRY_RUN" = 0 ]; then
-        (umask 077; set -C; printf '%s\n' "$VENV_OWNER" > "$marker")
+        write_record "$PREFIX" "$VENV_OWNER"
     fi
 }
 
+# Empties environment $1 but keeps its ownership records, so an interrupted run
+# can still tell that the folder is ours.
 clear_venv() {
-    for entry in "$PREFIX"/* "$PREFIX"/.[!.]* "$PREFIX"/..?*; do
+    for entry in "$1"/* "$1"/.[!.]* "$1"/..?*; do
         [ -e "$entry" ] || [ -L "$entry" ] || continue
-        [ "$entry" = "$marker" ] && continue
-        run rm -rf "$entry"
+        [ "$entry" = "$1/$RECORD" ] && continue
+        [ "$entry" = "$1/$OLD_RECORD" ] && continue
+        run rm -rf "$entry" || return 1
     done
 }
 
@@ -557,9 +580,31 @@ cleanup_lock() {
     fi
 }
 
+# An earlier installer may still be working on environment $1.
+check_old_lock() {
+    [ "$DRY_RUN" = 0 ] || return 0
+    co_dir="$1$OLD_LOCK_SUFFIX"
+    [ -e "$co_dir" ] || [ -L "$co_dir" ] || return 0
+    co_pid=""
+    if [ -d "$co_dir" ] && [ ! -L "$co_dir" ] && [ ! -L "$co_dir/pid" ] && [ -f "$co_dir/pid" ]; then
+        co_pid=$(cat "$co_dir/pid" 2>/dev/null || true)
+    fi
+    case "$co_pid" in
+        ''|*[!0-9]*) ;;
+        *)
+            if ! kill -0 "$co_pid" 2>/dev/null; then
+                rm -f "$co_dir/pid"
+                rmdir "$co_dir" 2>/dev/null || true
+                return 0
+            fi ;;
+    esac
+    die "could not lock $1; check for another installer using this directory. If none is running, remove the lock folder $(quote_sh "$co_dir")"
+}
+
 lock_venv() {
     [ "$DRY_RUN" = 0 ] || return 0
-    lock_dir="$PREFIX.skills-manager-lock"
+    check_old_lock "$1"
+    lock_dir="$1.sneck-lock"
     if mkdir "$lock_dir" 2>/dev/null; then
         printf '%s\n' "$$" > "$lock_dir/pid"
         trap 'cleanup_lock' EXIT
@@ -567,28 +612,28 @@ lock_venv() {
         return 0
     fi
     if [ ! -d "$lock_dir" ] || [ -L "$lock_dir" ]; then
-        die "could not lock $PREFIX; $lock_dir is not a lock folder"
+        die "could not lock $1; $lock_dir is not a lock folder"
     fi
     pid_file="$lock_dir/pid"
     if [ -L "$pid_file" ] || [ ! -f "$pid_file" ]; then
-        die "could not lock $PREFIX; check for another installer using this directory. If none is running, remove the empty lock folder with: rmdir $(quote_sh "$lock_dir")"
+        die "could not lock $1; check for another installer using this directory. If none is running, remove the empty lock folder with: rmdir $(quote_sh "$lock_dir")"
     fi
     pid=$(cat "$pid_file" 2>/dev/null || true)
     case "$pid" in
         ''|*[!0-9]*)
-            die "could not lock $PREFIX; check for another installer using this directory. If none is running, remove the lock folder with: rmdir $(quote_sh "$lock_dir")" ;;
+            die "could not lock $1; check for another installer using this directory. If none is running, remove the lock folder with: rmdir $(quote_sh "$lock_dir")" ;;
     esac
     if kill -0 "$pid" 2>/dev/null; then
-        die "could not lock $PREFIX; another installer (pid $pid) is using this directory"
+        die "could not lock $1; another installer (pid $pid) is using this directory"
     fi
     stale="$lock_dir.stale.$$"
     if ! mv "$lock_dir" "$stale" 2>/dev/null; then
-        die "could not lock $PREFIX; another installer took over the lock"
+        die "could not lock $1; another installer took over the lock"
     fi
     moved_pid=$(cat "$stale/pid" 2>/dev/null || true)
     if [ "$moved_pid" != "$pid" ]; then
         mv "$stale" "$lock_dir" 2>/dev/null || true
-        die "could not lock $PREFIX; another installer is using this directory"
+        die "could not lock $1; another installer is using this directory"
     fi
     rm -rf "$stale"
     if mkdir "$lock_dir" 2>/dev/null; then
@@ -597,7 +642,7 @@ lock_venv() {
         trap 'exit 1' HUP INT TERM
         return 0
     fi
-    die "could not lock $PREFIX; another installer is using this directory"
+    die "could not lock $1; another installer is using this directory"
 }
 
 uv_bin_dir() {
@@ -624,31 +669,37 @@ uv_listed_commands() {
     done
 }
 
-is_ours_uv_path() {
-    path=$1
-    name=$2
-    tools=$3
-    if [ "$name" = "$SNECK" ] && [ -L "$path" ] && [ "$(readlink "$path" 2>/dev/null || true)" = "$COMMAND" ]; then
-        return 0
-    fi
-    if [ -L "$path" ]; then
-        target=$(readlink "$path" 2>/dev/null || true)
-        if [ -n "$target" ] && { path_under "$target" "$tools/$NEW_DIST" ||
-            path_under "$target" "$tools/$OLD_DIST"; }; then
-            return 0
-        fi
-    fi
-    return 1
+# Is $1 a link into one of this package's tool folders below $2?
+link_under_tools() {
+    [ -L "$1" ] || return 1
+    lt_target=$(readlink "$1" 2>/dev/null || true)
+    [ -n "$lt_target" ] || return 1
+    path_under "$lt_target" "$2/$DIST" || path_under "$lt_target" "$2/$OLD_DIST"
 }
 
-uv_conflict() {
-    bin=$1
-    tools=$2
-    for name in "$SNECK" "$COMMAND" "$LEGACY_COMMAND"; do
-        path="$bin/$name"
-        if [ -e "$path" ] || [ -L "$path" ]; then
-            if ! is_ours_uv_path "$path" "$name" "$tools"; then
-                printf '%s' "$path"
+# $1 is the bin folder, $2 the tools folder, $3 the command name.
+is_ours_tool_path() {
+    if [ "$3" = "$SNECK" ] && is_old_alias "$1/$3"; then
+        [ ! -e "$1/$OLD_COMMAND" ] || link_under_tools "$1/$OLD_COMMAND" "$2"
+        return
+    fi
+    link_under_tools "$1/$3" "$2"
+}
+
+# Prints the first program that installing would overwrite or remove. $3 tells
+# whether a package is installed: the old commands are only at risk when one is.
+tool_conflict() {
+    tc_bin=$1
+    tc_tools=$2
+    tc_holds=$3
+    set -- "$SNECK"
+    if "$tc_holds" "$DIST" || "$tc_holds" "$OLD_DIST"; then
+        set -- "$SNECK" "$OLD_COMMAND" "$OLDER_COMMAND"
+    fi
+    for tc_name in "$@"; do
+        if [ -e "$tc_bin/$tc_name" ] || [ -L "$tc_bin/$tc_name" ]; then
+            if ! is_ours_tool_path "$tc_bin" "$tc_tools" "$tc_name"; then
+                printf '%s' "$tc_bin/$tc_name"
                 return 0
             fi
         fi
@@ -656,44 +707,44 @@ uv_conflict() {
     return 1
 }
 
-ensure_uv_links() {
-    bin=$1
-    tools=$2
-    if [ "$DRY_RUN" = 0 ]; then
-        [ -f "$bin/$COMMAND" ] && [ -x "$bin/$COMMAND" ] || die "the package did not install a $COMMAND launcher"
+# An earlier installer's `sneck` link becomes a link to the real command.
+replace_old_alias() {
+    if [ "$DRY_RUN" = 0 ] && is_old_alias "$1/$SNECK" && [ -x "$2" ]; then
+        run rm -f "$1/$SNECK"
+        run ln -s "$2" "$1/$SNECK"
     fi
-    real="$tools/$DIST/bin/$SNECK"
-    provides_sneck=0
-    if uv_listed_commands | grep -qx "$SNECK"; then
-        provides_sneck=1
-    elif [ -f "$real" ] && [ -x "$real" ]; then
-        provides_sneck=1
-    fi
-    if [ "$provides_sneck" = 1 ]; then
-        if [ -L "$bin/$SNECK" ] && [ "$(readlink "$bin/$SNECK" 2>/dev/null || true)" = "$COMMAND" ]; then
-            if [ "$DRY_RUN" = 0 ] && [ -f "$real" ]; then
-                run rm -f "$bin/$SNECK"
-                run ln -s "$real" "$bin/$SNECK"
-            fi
-        elif [ ! -e "$bin/$SNECK" ] && [ ! -L "$bin/$SNECK" ]; then
-            if [ "$DRY_RUN" = 0 ] && [ -f "$real" ]; then
-                run ln -s "$real" "$bin/$SNECK"
+}
+
+# Removes the named links in bin folder $1 that point below $2.
+remove_links_under() {
+    rl_bin=$1
+    rl_root=$2
+    shift 2
+    for rl_name in "$@"; do
+        rl_path="$rl_bin/$rl_name"
+        if [ -L "$rl_path" ]; then
+            rl_target=$(readlink "$rl_path" 2>/dev/null || true)
+            if [ -n "$rl_target" ] && path_under "$rl_target" "$rl_root"; then
+                run rm -f "$rl_path"
+                removed=1
             fi
         fi
-        SNECK_AVAILABLE=1
-    else
-        if [ ! -e "$bin/$SNECK" ] && [ ! -L "$bin/$SNECK" ]; then
-            run ln -s "$COMMAND" "$bin/$SNECK"
-            SNECK_AVAILABLE=1
-        elif [ -L "$bin/$SNECK" ] && [ "$(readlink "$bin/$SNECK" 2>/dev/null || true)" = "$COMMAND" ]; then
-            SNECK_AVAILABLE=1
-        elif is_ours_uv_path "$bin/$SNECK" "$SNECK" "$tools"; then
-            SNECK_AVAILABLE=1
-        else
-            SNECK_AVAILABLE=0
-            say "warning: $bin/$SNECK is another program, not Sneck; it will not be replaced. Run skills-mgr instead."
-        fi
+    done
+    return 0
+}
+
+remove_old_tool_commands() {
+    remove_links_under "$1" "$2/$DIST" "$OLD_COMMAND" "$OLDER_COMMAND"
+    remove_links_under "$1" "$2/$OLD_DIST" "$OLD_COMMAND" "$OLDER_COMMAND"
+}
+
+check_tool_launcher() {
+    [ "$DRY_RUN" = 0 ] || return 0
+    # A link left by an earlier installer is not the new command.
+    if is_old_alias "$LAUNCHER" || [ ! -f "$LAUNCHER" ] || [ ! -x "$LAUNCHER" ]; then
+        die "the package did not install a $SNECK command"
     fi
+    self_check "$LAUNCHER" || die "self-check failed after installing $SPEC with $METHOD"
 }
 
 install_uv() {
@@ -702,23 +753,21 @@ install_uv() {
         set -- "$@" --with tiktoken
     fi
     set -- "$@" "$SPEC"
-    had_other=0
-    if uv_holds "$OTHER_DIST"; then had_other=1; fi
+    had_old=0
+    if uv_holds "$OLD_DIST"; then had_old=1; fi
     if run "$@"; then :; else status=$?; fail_install "$status" "uv tool install"; fi
-    if [ "$had_other" = 1 ] && { [ "$DRY_RUN" = 1 ] || uv_holds "$DIST"; }; then
-        say "replacing the earlier $OTHER_DIST install"
-        if run uv tool uninstall "$OTHER_DIST"; then :; else status=$?; fail_install "$status" "uv tool uninstall"; fi
-        # uv removes the earlier tool's commands by name, including the ones
-        # this install just took over, so put them back.
-        if run "$@"; then :; else status=$?; fail_install "$status" "uv tool install"; fi
-    fi
-    LAUNCHER="$METHOD_BIN/$COMMAND"
-    ensure_uv_links "$METHOD_BIN" "$UV_TOOLS"
-    if [ "$DRY_RUN" = 0 ]; then
-        if ! self_check "$LAUNCHER"; then
-            die "self-check failed after installing $SPEC with $METHOD"
+    replace_old_alias "$METHOD_BIN" "$UV_TOOLS/$DIST/bin/$SNECK"
+    check_tool_launcher
+    if [ "$had_old" = 1 ] && { [ "$DRY_RUN" = 1 ] || uv_holds "$DIST"; }; then
+        say "replacing the earlier install"
+        if run uv tool uninstall "$OLD_DIST"; then :; else status=$?; fail_install "$status" "uv tool uninstall"; fi
+        # Should the removal have taken the command with it, put it back.
+        if [ "$DRY_RUN" = 0 ] && [ ! -x "$LAUNCHER" ]; then
+            if run "$@"; then :; else status=$?; fail_install "$status" "uv tool install"; fi
+            check_tool_launcher
         fi
     fi
+    remove_old_tool_commands "$METHOD_BIN" "$UV_TOOLS"
 }
 
 pipx_bin_dir() {
@@ -737,76 +786,6 @@ pipx_holds() {
     pipx list --short 2>/dev/null | grep -q "^$1 "
 }
 
-is_ours_pipx_path() {
-    path=$1
-    name=$2
-    venvs=$3
-    if [ "$name" = "$SNECK" ] && [ -L "$path" ] && [ "$(readlink "$path" 2>/dev/null || true)" = "$COMMAND" ]; then
-        return 0
-    fi
-    if [ -L "$path" ]; then
-        target=$(readlink "$path" 2>/dev/null || true)
-        if [ -n "$target" ] && { path_under "$target" "$venvs/$NEW_DIST" ||
-            path_under "$target" "$venvs/$OLD_DIST"; }; then
-            return 0
-        fi
-    fi
-    return 1
-}
-
-pipx_conflict() {
-    bin=$1
-    venvs=$2
-    for name in "$SNECK" "$COMMAND" "$LEGACY_COMMAND"; do
-        path="$bin/$name"
-        if [ -e "$path" ] || [ -L "$path" ]; then
-            if ! is_ours_pipx_path "$path" "$name" "$venvs"; then
-                printf '%s' "$path"
-                return 0
-            fi
-        fi
-    done
-    return 1
-}
-
-ensure_pipx_links() {
-    bin=$1
-    venvs=$2
-    if [ "$DRY_RUN" = 0 ]; then
-        [ -f "$bin/$COMMAND" ] && [ -x "$bin/$COMMAND" ] || die "the package did not install a $COMMAND launcher"
-    fi
-    real="$venvs/$DIST/bin/$SNECK"
-    provides_sneck=0
-    if [ -f "$real" ] && [ -x "$real" ]; then
-        provides_sneck=1
-    fi
-    if [ "$provides_sneck" = 1 ]; then
-        if [ -L "$bin/$SNECK" ] && [ "$(readlink "$bin/$SNECK" 2>/dev/null || true)" = "$COMMAND" ]; then
-            if [ "$DRY_RUN" = 0 ]; then
-                run rm -f "$bin/$SNECK"
-                run ln -s "$real" "$bin/$SNECK"
-            fi
-        elif [ ! -e "$bin/$SNECK" ] && [ ! -L "$bin/$SNECK" ]; then
-            if [ "$DRY_RUN" = 0 ]; then
-                run ln -s "$real" "$bin/$SNECK"
-            fi
-        fi
-        SNECK_AVAILABLE=1
-    else
-        if [ ! -e "$bin/$SNECK" ] && [ ! -L "$bin/$SNECK" ]; then
-            run ln -s "$COMMAND" "$bin/$SNECK"
-            SNECK_AVAILABLE=1
-        elif [ -L "$bin/$SNECK" ] && [ "$(readlink "$bin/$SNECK" 2>/dev/null || true)" = "$COMMAND" ]; then
-            SNECK_AVAILABLE=1
-        elif is_ours_pipx_path "$bin/$SNECK" "$SNECK" "$venvs"; then
-            SNECK_AVAILABLE=1
-        else
-            SNECK_AVAILABLE=0
-            say "warning: $bin/$SNECK is another program, not Sneck; it will not be replaced. Run skills-mgr instead."
-        fi
-    fi
-}
-
 install_pipx() {
     python=$(find_python) || python=""
     set -- pipx install --force
@@ -814,144 +793,142 @@ install_pipx() {
         set -- "$@" --python "$python"
     fi
     set -- "$@" "$SPEC"
-    had_other=0
-    if pipx_holds "$OTHER_DIST"; then had_other=1; fi
+    had_old=0
+    if pipx_holds "$OLD_DIST"; then had_old=1; fi
     if run "$@"; then :; else status=$?; fail_install "$status" "pipx install"; fi
-    if [ "$had_other" = 1 ] && { [ "$DRY_RUN" = 1 ] || pipx_holds "$DIST"; }; then
-        say "replacing the earlier $OTHER_DIST install"
-        if run pipx uninstall "$OTHER_DIST"; then :; else status=$?; fail_install "$status" "pipx uninstall"; fi
-        # pipx keeps links this install took over. Where it removes commands
-        # by name (copied launchers), put them back.
-        if [ "$DRY_RUN" = 0 ] && [ ! -x "$METHOD_BIN/$COMMAND" ]; then
+    replace_old_alias "$METHOD_BIN" "$PIPX_VENVS/$DIST/bin/$SNECK"
+    check_tool_launcher
+    if [ "$had_old" = 1 ] && { [ "$DRY_RUN" = 1 ] || pipx_holds "$DIST"; }; then
+        say "replacing the earlier install"
+        if run pipx uninstall "$OLD_DIST"; then :; else status=$?; fail_install "$status" "pipx uninstall"; fi
+        # Should the removal have taken the command with it, put it back.
+        if [ "$DRY_RUN" = 0 ] && [ ! -x "$LAUNCHER" ]; then
             if run "$@"; then :; else status=$?; fail_install "$status" "pipx install"; fi
+            check_tool_launcher
         fi
     fi
     if [ "$WITH_TIKTOKEN" = 1 ]; then
         if run pipx inject "$DIST" tiktoken; then :; else status=$?; fail_install "$status" "pipx inject"; fi
     fi
-    LAUNCHER="$METHOD_BIN/$COMMAND"
-    ensure_pipx_links "$METHOD_BIN" "$PIPX_VENVS"
-    if [ "$DRY_RUN" = 0 ]; then
-        if ! self_check "$LAUNCHER"; then
-            die "self-check failed after installing $SPEC with $METHOD"
-        fi
-    fi
+    remove_old_tool_commands "$METHOD_BIN" "$PIPX_VENVS"
 }
 
-ensure_venv_link() {
-    ev_name=$1
-    ev_target=$2
-    ev_kind=${3:-real}
-    ev_path="$BIN_DIR/$ev_name"
-    if [ "$ev_kind" = alias ]; then
-        if [ -L "$ev_path" ] && [ "$(readlink "$ev_path" 2>/dev/null || true)" = "$COMMAND" ]; then
-            [ "$ev_name" = "$SNECK" ] && SNECK_AVAILABLE=1
-            return 0
-        fi
-        if [ -e "$ev_path" ] || [ -L "$ev_path" ]; then
-            if owned_link_for "$ev_name"; then
-                run rm -f "$ev_path"
-            else
-                if [ "$ev_name" = "$SNECK" ]; then
-                    SNECK_AVAILABLE=0
-                    say "warning: $ev_path is another program, not Sneck; it will not be replaced. Run skills-mgr instead."
-                fi
-                return 0
-            fi
-        fi
-        run mkdir -p "$BIN_DIR"
-        run ln -s "$COMMAND" "$ev_path"
-        [ "$ev_name" = "$SNECK" ] && SNECK_AVAILABLE=1
-        return 0
-    fi
-    if [ -L "$ev_path" ] && [ "$(readlink "$ev_path" 2>/dev/null || true)" = "$ev_target" ]; then
-        [ "$ev_name" = "$SNECK" ] && SNECK_AVAILABLE=1
-        return 0
-    fi
-    if [ -e "$ev_path" ] || [ -L "$ev_path" ]; then
-        if owned_link_for "$ev_name"; then
-            run rm -f "$ev_path"
-        else
-            if [ "$ev_name" = "$SNECK" ]; then
-                SNECK_AVAILABLE=0
-                say "warning: $ev_path is another program, not Sneck; it will not be replaced. Run skills-mgr instead."
-            fi
-            return 0
-        fi
-    fi
-    run mkdir -p "$BIN_DIR"
-    run ln -s "$ev_target" "$ev_path"
-    [ "$ev_name" = "$SNECK" ] && SNECK_AVAILABLE=1
-    return 0
-}
-
-ensure_venv_links() {
-    bin=$(venv_bin)
-    if [ "$DRY_RUN" = 1 ]; then
-        if ! owned_link_for "$COMMAND"; then
-            run mkdir -p "$BIN_DIR"
-            run ln -s "$bin/$COMMAND" "$BIN_DIR/$COMMAND"
-        fi
-        run ln -s "$COMMAND" "$BIN_DIR/$SNECK"
-        return 0
-    fi
-    [ -f "$bin/$COMMAND" ] && [ -x "$bin/$COMMAND" ] || die "the package did not install a $COMMAND launcher"
-    if ! owned_link_for "$COMMAND"; then
-        if [ -e "$BIN_DIR/$COMMAND" ] || [ -L "$BIN_DIR/$COMMAND" ]; then
-            die "$BIN_DIR/$COMMAND exists and is not Sneck's; remove it or pass --bin-dir"
-        fi
-        run mkdir -p "$BIN_DIR"
-        run ln -s "$bin/$COMMAND" "$BIN_DIR/$COMMAND"
-    fi
-    if [ -f "$bin/$SNECK" ] && [ -x "$bin/$SNECK" ]; then
-        ensure_venv_link "$SNECK" "$bin/$SNECK"
-    else
-        ensure_venv_link "$SNECK" "$COMMAND" alias
-    fi
-    if [ -f "$bin/$LEGACY_COMMAND" ] && [ -x "$bin/$LEGACY_COMMAND" ]; then
-        ensure_venv_link "$LEGACY_COMMAND" "$bin/$LEGACY_COMMAND"
-    elif owned_link_for "$LEGACY_COMMAND"; then
-        run rm -f "$BIN_DIR/$LEGACY_COMMAND"
-    fi
-}
-
+# Does environment $2 (default: the chosen one) hold the package $1?
 venv_has_dist() {
-    case "$1" in
-        "$OLD_DIST") vh_name=skill_control_plane ;;
-        *) vh_name=$1 ;;
-    esac
-    for vh_info in "$PREFIX"/lib*/python*/site-packages/"$vh_name"-*.dist-info \
-        "$PREFIX"/Lib/site-packages/"$vh_name"-*.dist-info; do
+    vh_root=${2:-$PREFIX}
+    for vh_info in "$vh_root"/lib*/python*/site-packages/"$1"-*.dist-info \
+        "$vh_root"/Lib/site-packages/"$1"-*.dist-info; do
         [ -d "$vh_info" ] && return 0
     done
     return 1
 }
 
-# Both package names ship the same commands. Keep only the one just installed.
-# pip removes commands and files by name, so reinstall after removing the other
-# one, and also when an earlier run stopped between those two steps.
-replace_other_dist() {
-    ro_python="$(venv_bin)/python"
-    ro_reinstall=0
-    if venv_has_dist "$OTHER_DIST" && { [ "$DRY_RUN" = 1 ] || venv_has_dist "$DIST"; }; then
-        say "replacing the earlier $OTHER_DIST install"
-        if run "$ro_python" -m pip uninstall -y --disable-pip-version-check "$OTHER_DIST"; then
-            ro_reinstall=1
-        else
-            status=$?; fail_install "$status" "removing $OTHER_DIST with pip"
-        fi
+create_venv() {
+    if run "$PYTHON" -m venv "$PREFIX"; then :; else status=$?; fail_install "$status" "creating the virtual environment"; fi
+}
+
+venv_launcher_works() {
+    [ "$DRY_RUN" = 0 ] || return 0
+    vl_path="$(venv_bin)/$SNECK"
+    [ -f "$vl_path" ] && [ -x "$vl_path" ] && self_check "$vl_path"
+}
+
+# Extra pip options may be passed.
+pip_install() {
+    set -- "$(venv_bin)/python" -m pip install --upgrade --disable-pip-version-check "$@" "$SPEC"
+    if [ "$WITH_TIKTOKEN" = 1 ]; then
+        set -- "$@" tiktoken
     fi
-    if [ "$DRY_RUN" = 0 ] && venv_has_dist "$DIST" && [ ! -x "$(venv_bin)/$COMMAND" ]; then
-        ro_reinstall=1
+    if run "$@"; then :; else status=$?; fail_install "$status" "installing $SPEC with pip"; fi
+}
+
+# Keep one package in the environment. pip removes files by name, so check the
+# new command again afterwards.
+replace_old_dist() {
+    venv_has_dist "$OLD_DIST_INFO" || return 0
+    [ "$DRY_RUN" = 1 ] || venv_has_dist "$DIST" || return 0
+    say "replacing the earlier install"
+    if run "$(venv_bin)/python" -m pip uninstall -y --disable-pip-version-check "$OLD_DIST"; then :; else
+        status=$?; fail_install "$status" "removing the earlier package with pip"
     fi
-    [ "$ro_reinstall" = 1 ] || return 0
-    if run "$ro_python" -m pip install --force-reinstall --no-deps --disable-pip-version-check "$SPEC"; then :; else
-        status=$?; fail_install "$status" "reinstalling $SPEC with pip"
+    if [ "$DRY_RUN" = 0 ] && ! venv_launcher_works; then
+        pip_install --force-reinstall --no-deps
+        venv_launcher_works || die "self-check failed after reinstalling $SPEC with $METHOD"
     fi
 }
 
-create_venv() {
-    if run "$PYTHON" -m venv "$PREFIX"; then :; else status=$?; fail_install "$status" "creating the virtual environment"; fi
+link_venv_command() {
+    lc_target="$(venv_bin)/$SNECK"
+    lc_path="$BIN_DIR/$SNECK"
+    if [ -L "$lc_path" ] && [ "$(readlink "$lc_path" 2>/dev/null || true)" = "$lc_target" ]; then
+        return 0
+    fi
+    if [ -e "$lc_path" ] || [ -L "$lc_path" ]; then
+        venv_sneck_ours || die "$lc_path exists and is not Sneck's; remove it or pass --bin-dir"
+        run rm -f "$lc_path"
+    fi
+    run mkdir -p "$BIN_DIR"
+    run ln -s "$lc_target" "$lc_path"
+}
+
+remove_old_venv_commands() {
+    for ro_name in "$OLD_COMMAND" "$OLDER_COMMAND"; do
+        if ours_venv_link "$BIN_DIR/$ro_name" "$ro_name"; then
+            run rm -f "$BIN_DIR/$ro_name"
+        fi
+    done
+}
+
+# Prints a link in another folder on PATH that still uses environment $1.
+other_link_into() {
+    rest=${PATH:-}
+    while [ -n "$rest" ]; do
+        case "$rest" in
+            *:*) entry=${rest%%:*}; rest=${rest#*:} ;;
+            *) entry=$rest; rest="" ;;
+        esac
+        [ -n "$entry" ] || continue
+        if same_path "$entry/$SNECK" "$BIN_DIR/$SNECK"; then continue; fi
+        for ol_name in "$SNECK" "$OLD_COMMAND" "$OLDER_COMMAND"; do
+            if link_into "$entry/$ol_name" "$1" "$ol_name"; then
+                printf '%s' "$entry/$ol_name"
+                return 0
+            fi
+        done
+    done
+    return 1
+}
+
+# The new install works: remove what an earlier release left in its own app
+# folder. Nothing without an ownership record (or its launcher) is removed, and
+# a failure here only warns.
+retire_old_app() {
+    [ "$PREFIX" = "$DEFAULT_PREFIX" ] || return 0
+    if [ -e "$OLD_PREFIX" ] || [ -L "$OLD_PREFIX" ]; then
+        [ "$OLD_OWNED" = 1 ] && [ ! "$OLD_PREFIX" -ef "$PREFIX" ] || return 0
+        if other=$(other_link_into "$OLD_PREFIX"); then
+            say "keeping the earlier install in $OLD_PREFIX: $other still uses it. To move that command, run again with --bin-dir $(quote_sh "$(dirname "$other")")"
+            return 0
+        fi
+        say "removing the earlier install in $OLD_PREFIX"
+        if [ "$DRY_RUN" = 0 ]; then write_record "$OLD_PREFIX" "$VENV_OWNER"; fi
+        if ! { clear_venv "$OLD_PREFIX" && run rm -rf "$OLD_PREFIX"; }; then
+            say "warning: could not remove all of $OLD_PREFIX; remove it by hand"
+            return 0
+        fi
+    fi
+    old_python="$OLD_APP_DIR/python"
+    if [ -d "$old_python" ] && [ ! -L "$old_python" ] && [ ! "$old_python" -ef "$PYTHON_DIR" ] &&
+        python_marked "$old_python"; then
+        # An environment built from that Python still needs it.
+        if ! grep -qF "$OLD_APP_DIR/" "$PREFIX/pyvenv.cfg" 2>/dev/null; then
+            run rm -rf "$old_python" || say "warning: could not remove $old_python; remove it by hand"
+        fi
+    fi
+    if [ "$DRY_RUN" = 0 ] && [ -d "$OLD_APP_DIR" ]; then
+        cleanup_python_leftovers "$OLD_APP_DIR"
+        rmdir "$OLD_APP_DIR" 2>/dev/null || true
+    fi
 }
 
 install_venv() {
@@ -960,28 +937,27 @@ install_venv() {
     [ ! -L "$PREFIX" ] || die "$PREFIX is a link; choose a virtual environment directory"
     check_venv_links
     run mkdir -p "$(dirname "$PREFIX")"
-    lock_venv
+    lock_venv "$PREFIX"
+    if [ "$OLD_OWNED" = 1 ]; then
+        check_old_lock "$OLD_PREFIX"
+        # Moving to the new folder keeps the optional package the old one had.
+        if venv_has_dist tiktoken "$OLD_PREFIX"; then WITH_TIKTOKEN=1; fi
+    fi
     ensure_python
     if [ -L "$PREFIX" ]; then
         die "$PREFIX is a link; choose a virtual environment directory"
     elif [ -e "$PREFIX" ]; then
-        if marked_venv; then
-            if [ "$DRY_RUN" = 0 ] && ! venv_healthy; then
-                say "rebuilding the virtual environment in $PREFIX"
-                clear_venv
-                create_venv
-            fi
-        else
+        if ! marked_venv "$PREFIX"; then
             if [ ! -d "$PREFIX" ] || ! venv_config; then
                 die "$PREFIX exists and is not a virtual environment; refusing to touch it"
             fi
-            legacy_venv || die "$PREFIX does not belong to Sneck; choose a different --prefix"
+            legacy_venv "$PREFIX" || die "$PREFIX does not belong to Sneck; choose a different --prefix"
             mark_venv
-            if [ "$DRY_RUN" = 0 ] && ! venv_healthy; then
-                say "rebuilding the virtual environment in $PREFIX"
-                clear_venv
-                create_venv
-            fi
+        fi
+        if [ "$DRY_RUN" = 0 ] && ! venv_healthy; then
+            say "rebuilding the virtual environment in $PREFIX"
+            clear_venv "$PREFIX" || die "could not clear $PREFIX"
+            create_venv
         fi
     else
         run mkdir "$PREFIX"
@@ -997,29 +973,19 @@ install_venv() {
         fi
         create_venv
     fi
-    bin=$(venv_bin)
-    set -- "$bin/python" -m pip install --upgrade --disable-pip-version-check "$SPEC"
-    if [ "$WITH_TIKTOKEN" = 1 ]; then
-        set -- "$@" tiktoken
+    pip_install
+    # The command is checked inside the environment before any link changes.
+    if ! venv_launcher_works; then
+        say "self-check failed; reinstalling once with --force-reinstall"
+        pip_install --force-reinstall
+        venv_launcher_works || die "self-check failed after reinstalling $SPEC with $METHOD"
     fi
-    if run "$@"; then :; else status=$?; fail_install "$status" "installing $SPEC with pip"; fi
-    replace_other_dist
-    ensure_venv_links
-    LAUNCHER="$BIN_DIR/$COMMAND"
-    if [ "$DRY_RUN" = 0 ]; then
-        if ! self_check "$LAUNCHER"; then
-            say "self-check failed; reinstalling once with --force-reinstall"
-            set -- "$bin/python" -m pip install --upgrade --force-reinstall --disable-pip-version-check "$SPEC"
-            if [ "$WITH_TIKTOKEN" = 1 ]; then
-                set -- "$@" tiktoken
-            fi
-            if run "$@"; then :; else status=$?; fail_install "$status" "reinstalling $SPEC with pip"; fi
-            ensure_venv_links
-            if ! self_check "$LAUNCHER"; then
-                die "self-check failed after reinstalling $SPEC with $METHOD"
-            fi
-        fi
-    fi
+    replace_old_dist
+    link_venv_command
+    remove_old_venv_commands
+    rename_record "$PREFIX" "$VENV_OWNER" "$OLD_VENV_OWNER"
+    rename_record "$PYTHON_DIR" "$PYTHON_OWNER" "$OLD_PYTHON_OWNER"
+    retire_old_app
 }
 
 self_check() {
@@ -1056,107 +1022,91 @@ self_check() {
     return 0
 }
 
-remove_owned_alias() {
-    dir=$1
-    alias="$dir/$SNECK"
-    if [ -L "$alias" ] && [ "$(readlink "$alias" 2>/dev/null || true)" = "$COMMAND" ]; then
-        run rm -f "$alias"
+# Removes an earlier installer's `sneck` link once nothing else answers to it.
+remove_old_alias() {
+    if is_old_alias "$1/$SNECK" && [ ! -e "$1/$OLD_COMMAND" ]; then
+        run rm -f "$1/$SNECK"
         removed=1
     fi
-    return 0
-}
-
-remove_owned_links_under() {
-    bin=$1
-    root=$2
-    for name in "$SNECK" "$COMMAND" "$LEGACY_COMMAND"; do
-        path="$bin/$name"
-        if [ -L "$path" ]; then
-            target=$(readlink "$path" 2>/dev/null || true)
-            if [ -n "$target" ] && path_under "$target" "$root"; then
-                run rm -f "$path"
-                removed=1
-            fi
-        fi
-    done
     return 0
 }
 
 uninstall_uv() {
     uv_bin=$(uv_bin_dir 2>/dev/null || true)
     uv_tools=$(uv tool dir 2>/dev/null || true)
-    for dist in "$NEW_DIST" "$OLD_DIST"; do
+    for dist in "$DIST" "$OLD_DIST"; do
         if have uv && uv_holds "$dist"; then
             if run uv tool uninstall "$dist"; then :; else status=$?; fail_install "$status" "uv tool uninstall"; fi
             removed=1
         fi
     done
     if [ -n "$uv_bin" ]; then
-        remove_owned_alias "$uv_bin"
         if [ -n "$uv_tools" ]; then
-            remove_owned_links_under "$uv_bin" "$uv_tools/$NEW_DIST"
-            remove_owned_links_under "$uv_bin" "$uv_tools/$OLD_DIST"
+            remove_links_under "$uv_bin" "$uv_tools/$DIST" "$SNECK" "$OLD_COMMAND" "$OLDER_COMMAND"
+            remove_links_under "$uv_bin" "$uv_tools/$OLD_DIST" "$SNECK" "$OLD_COMMAND" "$OLDER_COMMAND"
         fi
+        remove_old_alias "$uv_bin"
     fi
 }
 
 uninstall_pipx() {
     pipx_bin=$(pipx_bin_dir 2>/dev/null || true)
     pipx_venvs=$(pipx_local_venvs 2>/dev/null || true)
-    for dist in "$NEW_DIST" "$OLD_DIST"; do
+    for dist in "$DIST" "$OLD_DIST"; do
         if have pipx && pipx_holds "$dist"; then
             if run pipx uninstall "$dist"; then :; else status=$?; fail_install "$status" "pipx uninstall"; fi
             removed=1
         fi
     done
     if [ -n "$pipx_bin" ]; then
-        remove_owned_alias "$pipx_bin"
         if [ -n "$pipx_venvs" ]; then
-            remove_owned_links_under "$pipx_bin" "$pipx_venvs/$NEW_DIST"
-            remove_owned_links_under "$pipx_bin" "$pipx_venvs/$OLD_DIST"
+            remove_links_under "$pipx_bin" "$pipx_venvs/$DIST" "$SNECK" "$OLD_COMMAND" "$OLDER_COMMAND"
+            remove_links_under "$pipx_bin" "$pipx_venvs/$OLD_DIST" "$SNECK" "$OLD_COMMAND" "$OLDER_COMMAND"
         fi
+        remove_old_alias "$pipx_bin"
     fi
 }
 
+remove_links_to_venv() {
+    for rv_name in "$SNECK" "$OLD_COMMAND" "$OLDER_COMMAND"; do
+        if link_into "$BIN_DIR/$rv_name" "$1" "$rv_name"; then
+            run rm -f "$BIN_DIR/$rv_name"
+            removed=1
+        fi
+    done
+}
+
+# $1 is the environment, $2 the private Python beside it.
 uninstall_venv() {
-    if [ -e "$PREFIX" ] || [ -L "$PREFIX" ]; then
-        if [ -d "$(dirname "$PREFIX")" ]; then
-            lock_venv
+    un_prefix=$1
+    un_python=$2
+    if [ -e "$un_prefix" ] || [ -L "$un_prefix" ]; then
+        if [ -d "$(dirname "$un_prefix")" ]; then
+            lock_venv "$un_prefix"
         fi
     fi
-    if [ ! -L "$PREFIX" ] && { marked_venv || legacy_venv; }; then
-        if owned_launcher; then
-            run rm -f "$link"
-        fi
-        remove_owned_links_under "$BIN_DIR" "$PREFIX"
-        remove_owned_alias "$BIN_DIR"
-        run rm -rf "$PREFIX"
+    if [ ! -L "$un_prefix" ] && { marked_venv "$un_prefix" || legacy_venv "$un_prefix"; }; then
+        remove_links_to_venv "$un_prefix"
+        run rm -rf "$un_prefix"
         removed=1
-    elif [ -e "$PREFIX" ] || [ -L "$PREFIX" ]; then
-        say "leaving $PREFIX alone: ownership could not be verified"
-        remove_owned_alias "$BIN_DIR"
-    elif owned_launcher; then
-        run rm -f "$link"
-        remove_owned_alias "$BIN_DIR"
-        removed=1
+    elif [ -e "$un_prefix" ] || [ -L "$un_prefix" ]; then
+        say "leaving $un_prefix alone: ownership could not be verified"
     else
-        remove_owned_alias "$BIN_DIR"
-        if [ -L "$link" ]; then
-            say "leaving $link alone: it points to a different installation"
-        fi
+        remove_links_to_venv "$un_prefix"
     fi
-    if [ -L "$PYTHON_DIR" ]; then
-        say "leaving $PYTHON_DIR alone: ownership could not be verified"
-    elif [ -d "$PYTHON_DIR" ]; then
-        if python_marked; then
-            run rm -rf "$PYTHON_DIR"
+    remove_old_alias "$BIN_DIR"
+    if [ -L "$un_python" ]; then
+        say "leaving $un_python alone: ownership could not be verified"
+    elif [ -d "$un_python" ]; then
+        if python_marked "$un_python"; then
+            run rm -rf "$un_python"
             removed=1
         else
-            say "leaving $PYTHON_DIR alone: ownership could not be verified"
+            say "leaving $un_python alone: ownership could not be verified"
         fi
     fi
     if [ "$DRY_RUN" = 0 ]; then
-        parent=$(dirname "$PYTHON_DIR")
+        parent=$(dirname "$un_python")
         cleanup_python_leftovers "$parent"
         cleanup_lock
         # Only the installer's own folder, never one chosen with --prefix.
@@ -1173,15 +1123,14 @@ uninstall() {
         uninstall_pipx
     fi
     if [ "$METHOD" = "" ] || [ "$METHOD" = venv ]; then
-        uninstall_venv
-        # The other default folder, if an install of each name is present.
-        other_app=$NEW_APP_DIR
-        [ "$APP_DIR" != "$NEW_APP_DIR" ] || other_app=$OLD_APP_DIR
-        if [ "$PREFIX" = "$DEFAULT_PREFIX" ] && { [ -e "$other_app" ] || [ -L "$other_app" ]; }; then
-            PREFIX="$other_app/venv"
-            PYTHON_DIR="$other_app/python"
-            marker="$PREFIX/.skills-manager-install"
-            uninstall_venv
+        # The earlier app folder first, when the default location was asked for.
+        if [ "$PREFIX" = "$DEFAULT_PREFIX" ] && { [ -e "$OLD_APP_DIR" ] || [ -L "$OLD_APP_DIR" ]; } &&
+            [ ! "$OLD_APP_DIR" -ef "$APP_DIR" ]; then
+            uninstall_venv "$OLD_PREFIX" "$OLD_APP_DIR/python"
+        fi
+        uninstall_venv "$PREFIX" "$PYTHON_DIR"
+        if [ "$DRY_RUN" = 0 ] && [ -L "$BIN_DIR/$SNECK" ]; then
+            say "leaving $BIN_DIR/$SNECK alone: it points to a different installation"
         fi
     fi
     if [ "$removed" = 0 ]; then
@@ -1201,14 +1150,10 @@ command_is_ours() {
 }
 
 next_step_command() {
-    if [ "$SNECK_AVAILABLE" = 1 ] && command_is_ours "$SNECK" "$SNECK_PATH"; then
+    if command_is_ours "$SNECK" "$LAUNCHER"; then
         printf '%s webui' "$SNECK"
-    elif command_is_ours "$COMMAND" "$LAUNCHER"; then
-        printf '%s webui' "$COMMAND"
     else
-        next_launcher=$LAUNCHER
-        [ "$SNECK_AVAILABLE" != 1 ] || next_launcher=$SNECK_PATH
-        printf '%s webui' "$(quote_sh "$next_launcher")"
+        printf '%s webui' "$(quote_sh "$LAUNCHER")"
     fi
 }
 
@@ -1222,12 +1167,10 @@ verify() {
     fi
     say "installed: $version_text"
     found_sneck=$(command -v "$SNECK" 2>/dev/null || true)
-    if [ -n "$found_sneck" ]; then
-        if [ "$SNECK_AVAILABLE" != 1 ] || ! same_path "$found_sneck" "$SNECK_PATH"; then
-            say "warning: sneck on your PATH is $found_sneck, another program; the terminal will run $found_sneck"
-        fi
+    if [ -n "$found_sneck" ] && ! same_path "$found_sneck" "$LAUNCHER"; then
+        say "warning: sneck on your PATH is $found_sneck, another program; the terminal will run $found_sneck"
     fi
-    folder=$(dirname "$SNECK_PATH")
+    folder=$(dirname "$LAUNCHER")
     if ! path_has_dir "$folder"; then
         case "$METHOD" in
             uv) path_command="uv tool update-shell" ;;
@@ -1266,23 +1209,21 @@ check_root() {
 }
 
 main() {
-    METHOD="${SKILLS_MGR_INSTALL_METHOD:-}"
+    METHOD="${SNECK_INSTALL_METHOD:-}"
     EXPLICIT_METHOD=0
     if [ -n "$METHOD" ]; then
         EXPLICIT_METHOD=1
     fi
     data_home="${XDG_DATA_HOME:-${HOME:?HOME is not set}/.local/share}"
     # Not "$data_home/sneck": that folder holds the manager's data.
-    NEW_APP_DIR="$data_home/sneck-app"
-    OLD_APP_DIR="$data_home/skill-control-plane"
-    APP_DIR=$NEW_APP_DIR
-    if [ ! -e "$NEW_APP_DIR" ] && [ -d "$OLD_APP_DIR" ]; then
-        APP_DIR=$OLD_APP_DIR
-    fi
+    APP_DIR="$data_home/sneck-app"
+    OLD_APP_DIR="$data_home/$OLD_DIST"
     DEFAULT_PREFIX="$APP_DIR/venv"
-    PREFIX="${SKILLS_MGR_INSTALL_PREFIX:-$DEFAULT_PREFIX}"
-    BIN_DIR="${SKILLS_MGR_INSTALL_BIN_DIR:-${HOME:?HOME is not set}/.local/bin}"
+    OLD_PREFIX="$OLD_APP_DIR/venv"
+    PREFIX="${SNECK_INSTALL_PREFIX:-$DEFAULT_PREFIX}"
+    BIN_DIR="${SNECK_INSTALL_BIN_DIR:-${HOME:?HOME is not set}/.local/bin}"
     PYTHON_DIR="$APP_DIR/python"
+    OLD_OWNED=0
     VERSION=""
     SPEC=""
     WITH_TIKTOKEN=0
@@ -1291,8 +1232,6 @@ main() {
     PYTHON=""
     LAUNCHER=""
     METHOD_BIN=""
-    SNECK_PATH=""
-    SNECK_AVAILABLE=1
     UV_TOOLS=""
     PIPX_VENVS=""
 
@@ -1327,13 +1266,18 @@ main() {
             *[!0-9A-Za-z.+!-]*|-*) die "invalid --version '$VERSION'" ;;
         esac
         case "$VERSION" in
-            0.*|1.0|1.0.*) DIST=$OLD_DIST; OTHER_DIST=$NEW_DIST ;;
+            0|0[!0-9]*|1|1.0|1.0[!0-9]*) die "versions before 1.1.0 cannot be installed with this script" ;;
         esac
         SPEC="$DIST==$VERSION"
     fi
-    case "${SPEC##*/}" in
-        skill_control_plane-*|skill-control-plane*) DIST=$OLD_DIST; OTHER_DIST=$NEW_DIST ;;
-    esac
+    # A folder says its own package name; anything else is judged by its name.
+    if [ -n "$SPEC" ] && [ ! -d "$SPEC" ]; then
+        for spec_name in "$SPEC" "${SPEC##*/}"; do
+            case "$spec_name" in
+                "$OLD_DIST"*|"$OLD_DIST_INFO"*) die "versions before 1.1.0 cannot be installed with this script" ;;
+            esac
+        done
+    fi
     [ -n "$SPEC" ] || SPEC="$DIST"
     case "$SPEC" in
         -*) die "a package spec cannot start with '-'" ;;
@@ -1342,8 +1286,6 @@ main() {
     case "$BIN_DIR" in /*) ;; *) BIN_DIR="$(pwd)/$BIN_DIR" ;; esac
     while [ "$PREFIX" != "${PREFIX%/}" ]; do PREFIX=${PREFIX%/}; done
     case "$PREFIX" in ''|*/.|*/..) die "--prefix needs a virtual environment directory" ;; esac
-    marker="$PREFIX/.skills-manager-install"
-    link="$BIN_DIR/$COMMAND"
 
     check_root
 
@@ -1352,43 +1294,40 @@ main() {
         return 0
     fi
 
+    if [ "$PREFIX" = "$DEFAULT_PREFIX" ] && [ ! -L "$OLD_PREFIX" ] &&
+        { marked_venv "$OLD_PREFIX" || legacy_venv "$OLD_PREFIX"; }; then
+        OLD_OWNED=1
+    fi
     pick_method
     case "$METHOD" in
         uv)
             have uv || die "uv is not on PATH"
             METHOD_BIN=$(uv_bin_dir) || die "could not find uv's bin folder"
             UV_TOOLS=$(uv tool dir 2>/dev/null || true)
-            SNECK_PATH="$METHOD_BIN/$SNECK"
-            if conflict=$(uv_conflict "$METHOD_BIN" "$UV_TOOLS"); then
+            if conflict=$(tool_conflict "$METHOD_BIN" "$UV_TOOLS" uv_holds); then
                 if [ "$EXPLICIT_METHOD" = 1 ]; then
                     die "$conflict is another program, not Sneck's; uv --force would overwrite it. Remove it or choose --method venv."
                 fi
                 say "warning: $conflict is another program, not Sneck's; using the private virtual environment method so it is not replaced"
                 METHOD=venv
-                METHOD_BIN=""
-                SNECK_PATH=""
-                SNECK_AVAILABLE=1
             fi ;;
         pipx)
             have pipx || die "pipx is not on PATH"
             METHOD_BIN=$(pipx_bin_dir) || die "could not find pipx's bin folder"
             PIPX_VENVS=$(pipx_local_venvs 2>/dev/null || true)
-            SNECK_PATH="$METHOD_BIN/$SNECK"
-            if conflict=$(pipx_conflict "$METHOD_BIN" "$PIPX_VENVS"); then
+            if conflict=$(tool_conflict "$METHOD_BIN" "$PIPX_VENVS" pipx_holds); then
                 if [ "$EXPLICIT_METHOD" = 1 ]; then
                     die "$conflict is another program, not Sneck's; pipx --force would overwrite it. Remove it or choose --method venv."
                 fi
                 say "warning: $conflict is another program, not Sneck's; using the private virtual environment method so it is not replaced"
                 METHOD=venv
-                METHOD_BIN=""
-                SNECK_PATH=""
-                SNECK_AVAILABLE=1
             fi ;;
-        venv)
-            SNECK_PATH="$BIN_DIR/$SNECK" ;;
     esac
     if [ "$METHOD" = venv ]; then
-        SNECK_PATH="$BIN_DIR/$SNECK"
+        METHOD_BIN=""
+        LAUNCHER="$BIN_DIR/$SNECK"
+    else
+        LAUNCHER="$METHOD_BIN/$SNECK"
     fi
     say "installing $SPEC with $METHOD"
     "install_$METHOD"

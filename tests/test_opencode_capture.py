@@ -1,4 +1,5 @@
 """Capture admission is exercised with a fake transport, never a network."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor

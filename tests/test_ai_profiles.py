@@ -1,4 +1,5 @@
 """Metadata-only project profile suggestions using a local fake provider."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import http.server
 import json
 import os

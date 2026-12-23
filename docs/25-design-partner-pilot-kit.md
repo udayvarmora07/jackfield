@@ -41,7 +41,7 @@ for familiarity.
 
 **[SPEC]** Disposable, synthetic or participant-owned skills only.
 
-- A scratch `SKILLS_MANAGER_DATA` directory the participant can inspect and
+- A scratch `SNECK_DATA` directory the participant can inspect and
   delete afterwards. **The participant is told where it is and told to delete
   it**, rather than discovering a temporary directory later.
 - Seeded to exercise the pilot workflow: an active skill, a disabled skill, a

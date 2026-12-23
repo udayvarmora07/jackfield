@@ -6,6 +6,7 @@ double.
 """
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import shlex
@@ -69,7 +70,7 @@ class RealPickerEndToEnd(unittest.TestCase):
             "SNECK_PICK_BIN": str(self.binary),
             "SHELL": "/bin/sh",
         }
-        for key in ("SNECK_PICK_OFF", "JACKFIELD_DATA", "SKILLS_MANAGER_DATA"):
+        for key in ("SNECK_PICK_OFF", "SNECK_DATA"):
             self.env.pop(key, None)
         self.data = self.data_base / "sneck"
 

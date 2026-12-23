@@ -207,7 +207,7 @@ keeps working and both paths name the same class (R15).
 
 ## `store.py`
 
-`Store` class (FS + SQLite index); the exception classes it uses are re-exported from `errors.py`. Public API and schema: @docs/04-store-api.md. **Return-type traps**: `export()`/`backup()` return a `Path`; `db_rebuild()` returns `{"added", "updated", "removed"}`. Filesystem paths derived from names go through the shared canonical-name and resolved-root guards. Live skill directories are always recorded `status='active'` (stale `'trashed'` rows are reactivated via `_upsert_entry`/`resync`, including a post-sync resync when sync commits into the global scope). Text mutations use atomic sibling-temp writes, fsync, replacement, and the same-process per-skill lock shared by `create`/`edit`/`remove`/`disable`/`enable`/`restore` (`documents.skill_lock`); every mutation also takes the library-wide index lock at `<data>/skills/.skillsmgr-index-lock` (`index_lock_path`) so a whole-tree scan cannot interleave, and `restore`/`purge_trash` additionally serialize on `<data>/trash/.trash-lock`; `doctor()` reports transaction artifacts, temporary files, stale snapshots, and FS/index drift. Archive imports preflight tar or ZIP members into a private temporary directory, enforce compressed/expanded/member/path/nesting/ratio budgets, reject duplicate/path/special members, validate the strict versioned manifest and extracted frontmatter names, fail malformed streams as clean `StoreError`, preserve the original destination when commit staging fails, verify optional content hashes, and use `tarfile.data_filter` when available with a guarded fallback otherwise. ZIP extraction uses explicit contained paths and rejects symlink-bit entries because ZIP has no equivalent safe extraction filter, and the compression-ratio budget is enforced per member as well as per archive. Per-skill commits run under the shared index and destination locks. They stage a complete replacement beside its target, verify content hashes when present and report failures in `skipped`. Full-archive trash, templates and catalog metadata use the same sibling staging and roll back as a group if installation or trash index reconciliation fails. A blocked rollback reports the private backup directory, which `resync` preserves. `purge_trash` wraps filesystem failures as `StoreError`. Internals: `_connect()` (sqlite3.Row, foreign_keys=ON), `_init_db()`, `loader.load_skill()`, `_upsert_entry()`, `_scan_dir()`.
+`Store` class (FS + SQLite index); the exception classes it uses are re-exported from `errors.py`. Public API and schema: @docs/04-store-api.md. **Return-type traps**: `export()`/`backup()` return a `Path`; `db_rebuild()` returns `{"added", "updated", "removed"}`. Filesystem paths derived from names go through the shared canonical-name and resolved-root guards. Live skill directories are always recorded `status='active'` (stale `'trashed'` rows are reactivated via `_upsert_entry`/`resync`, including a post-sync resync when sync commits into the global scope). Text mutations use atomic sibling-temp writes, fsync, replacement, and the same-process per-skill lock shared by `create`/`edit`/`remove`/`disable`/`enable`/`restore` (`documents.skill_lock`); every mutation also takes the library-wide index lock at `<data>/skills/.sneck-index-lock` (`index_lock_path`) so a whole-tree scan cannot interleave, and `restore`/`purge_trash` additionally serialize on `<data>/trash/.trash-lock`; `doctor()` reports transaction artifacts, temporary files, stale snapshots, and FS/index drift. Archive imports preflight tar or ZIP members into a private temporary directory, enforce compressed/expanded/member/path/nesting/ratio budgets, reject duplicate/path/special members, validate the strict versioned manifest and extracted frontmatter names, fail malformed streams as clean `StoreError`, preserve the original destination when commit staging fails, verify optional content hashes, and use `tarfile.data_filter` when available with a guarded fallback otherwise. ZIP extraction uses explicit contained paths and rejects symlink-bit entries because ZIP has no equivalent safe extraction filter, and the compression-ratio budget is enforced per member as well as per archive. Per-skill commits run under the shared index and destination locks. They stage a complete replacement beside its target, verify content hashes when present and report failures in `skipped`. Full-archive trash, templates and catalog metadata use the same sibling staging and roll back as a group if installation or trash index reconciliation fails. A blocked rollback reports the private backup directory, which `resync` preserves. `purge_trash` wraps filesystem failures as `StoreError`. Internals: `_connect()` (sqlite3.Row, foreign_keys=ON), `_init_db()`, `loader.load_skill()`, `_upsert_entry()`, `_scan_dir()`.
 
 ## `catalog.py`
 
@@ -608,7 +608,7 @@ entries, explicit stale-cache fallback, and clean response/redirect errors.
 upstream-compatible registry hash, and the manager's framed local
 `snapshot_hash()`. `materialize_snapshot()` performs symlink-safe atomic
 staging. `registry_provenance.py` maintains and reconciles the credential-free
-`.skillsmgr-provenance.json` sidecar; loader observations expose valid
+`.sneck-provenance.json` sidecar; loader observations expose valid
 provenance or a fail-closed error. No network request occurs at import time,
 SQLite is not used, and no `Store` method is added. Full decisions:
 @docs/ADR-005-registry-network-and-provenance.md.
@@ -624,7 +624,7 @@ candidate, and attaches advisory `risk_scan()` findings. `review_local_update()`
 creates a stale-detecting review id; `commit_local_update()` requires explicit
 approval and a snapshot root before atomically replacing the target; and
 `restore_source_snapshot()` provides an explicit rollback seam. The
-`.skillsmgr-source-lock.json` sidecar is bounded, atomic, owner-only, and
+`.sneck-source-lock.json` sidecar is bounded, atomic, owner-only, and
 excluded from content hashes. `MAX_TOTAL_DIFF_LINES` adds a deterministic
 whole-preview budget while preserving per-file bounds and binary-safe evidence.
 `risk_file_listing()` gives `risk_scan()` a bounded `{path, contents?}` listing of a staged candidate (symlinks skipped, `SKILL.md` and sidecars left out, at most 50 script files of 256 KiB read as UTF-8, everything else listed by path only); the registry fetch/commit and source-update reviews pass it together with the description, so the bundled-script, bytecode, `ast` and description checks run on real reviews. The caller-facing review/apply workflow lives in `source_update.py`; it adds no
@@ -1211,6 +1211,16 @@ already return; no new CLI/Store surfaces, no schema change.
 
 Token/context estimation. `window_name()` validates a requested context, and
 `aggregate(records, window)` owns totals and context percentages. `WINDOWS` dict (claude 1M, claude-haiku 200k, gpt-5.6 1.05M, gpt-5 400k, gpt-4o 128k, gemini 1M, gemini-2m 2M), `DEFAULT_WINDOW = "claude"`. Uses tiktoken when installed, else chars/4 heuristic. `estimate(text)`, `aggregate(records)`.
+
+## `earlier_names.py`
+
+**[SPEC]** The one place in the package that spells the names used up to release
+1.0.2 (README, *Upgrading from 1.0.2*). `adopt_library()` renames an earlier data
+folder to `sneck` once, leaving a link at the old path; `adopt_database()` renames
+an earlier index file to `sneck.db`. `sidecar()` and `has_sidecar()` also find the
+earlier sidecar spellings, and `drop_earlier_sidecar()` removes one after the
+current file is written. It also holds the older override variable, leftover
+markers, backup `app` value and pre-move paths (`earlier_paths()`).
 
 ## `paths.py`
 

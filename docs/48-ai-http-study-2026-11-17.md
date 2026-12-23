@@ -55,7 +55,7 @@ reasoning. A tiny Muse Ember canary likewise reported 174 reasoning tokens
 within 188 completion tokens for an 11-character JSON answer. The retained
 metadata contains lengths and counts, not reasoning text.
 
-`skillsmgr.ai` now gives these two exact model IDs, when configured through
+`sneck.ai` now gives these two exact model IDs, when configured through
 the `openai` provider, an additional 4,096-token allowance. No undocumented
 effort setting is sent for them. One shared calculation supplies both the
 wire limit and preflight/run/day-reservation estimates, also correcting the
@@ -102,8 +102,8 @@ There were three stub requests in total, including an initial request without
 tools or a skill listing. The probe used `--standalone --format json`, a
 private project and home, and a Linux network namespace with only loopback.
 The script and sanitized summary are in
-`/tmp/skillsmgr-remaining-20261118/opencode-probe.py` and
-`/tmp/skillsmgr-remaining-20261118/opencode.vq650vre/summary.json`.
+`<tmp>/remaining-20261118/opencode-probe.py` and
+`<tmp>/remaining-20261118/opencode.vq650vre/summary.json`.
 
 **[SPEC]** The tagged source shows that `run --format json` emits terminal
 tool status for ordinary tool calls. The separate `session.skill.activated`

@@ -1,4 +1,5 @@
 """Lock syntax and local name collisions do not resolve upstream source paths."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 from pathlib import Path

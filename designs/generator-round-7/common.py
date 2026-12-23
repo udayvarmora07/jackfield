@@ -1,4 +1,4 @@
-"""Shared shell for the Jackfield Advanced tool pages (Round 7).
+"""Shared shell for the Sneck Advanced tool pages (Round 7).
 
 Every page is built from the approved S10 tool page (ATA-09) styles and header,
 plus a grouped tool sidebar (the build's tool shell) and a few new tp-* blocks.
@@ -54,10 +54,10 @@ GROUPS = [
             ('ai-explain', 'Explain risk findings', 'Risky patterns in a skill, with a second opinion.', 'TA-22-Explain-risk.dc.html'),
         ]),
     ]),
-    ('Settings', 'How Jackfield looks and what it shows.', [
+    ('Settings', 'How Sneck looks and what it shows.', [
         ('', [
             ('settings', 'Settings', 'Theme, text size, number format, index maintenance and the AI service.', 'TA-39-Settings-AI.dc.html'),
-            ('tracking', 'What to track', 'Which agents, project folders and tool groups Jackfield shows.', 'ATA-05-What-to-track.dc.html'),
+            ('tracking', 'What to track', 'Which agents, project folders and tool groups Sneck shows.', 'ATA-05-What-to-track.dc.html'),
         ]),
     ]),
 ]
@@ -323,7 +323,7 @@ def past_runs(rows):
     return f'''<details style="border-top: 1px solid var(--line-subtle); padding-top: 8px">
   <summary>Past runs on this computer</summary>
   <div class="tp-runs"><ul>{lis}</ul></div>
-  <p class="sm-hint" style="margin: 6px 0 0">Saved in ~/.local/share/jackfield/ai/runs. A run cut off part-way says so.</p>
+  <p class="sm-hint" style="margin: 6px 0 0">Saved in ~/.local/share/sneck/ai/runs. A run cut off part-way says so.</p>
 </details>'''
 
 

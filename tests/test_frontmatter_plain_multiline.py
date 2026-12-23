@@ -7,6 +7,7 @@ changing nested maps and lists, and edits must preserve the folded value.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import tempfile
 import unittest
@@ -501,8 +502,8 @@ class PlainMultilineStoreEditTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        previous = os.environ.get("SKILLS_MANAGER_DATA")
-        os.environ["SKILLS_MANAGER_DATA"] = self.tmp.name
+        previous = os.environ.get("SNECK_DATA")
+        os.environ["SNECK_DATA"] = self.tmp.name
         self.addCleanup(self._restore_env, previous)
         self.store = Store()
         self.store.init_db()
@@ -510,9 +511,9 @@ class PlainMultilineStoreEditTests(unittest.TestCase):
     @staticmethod
     def _restore_env(previous):
         if previous is None:
-            os.environ.pop("SKILLS_MANAGER_DATA", None)
+            os.environ.pop("SNECK_DATA", None)
         else:
-            os.environ["SKILLS_MANAGER_DATA"] = previous
+            os.environ["SNECK_DATA"] = previous
 
     def add_source(self) -> Path:
         source = Path(self.tmp.name) / "incoming" / "folded"

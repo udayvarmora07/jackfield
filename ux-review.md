@@ -1,7 +1,7 @@
-# Jackfield — UX review (round 3)
+# Sneck — UX review (round 3)
 
 **Date:** 2026-12-09 · **Reviewed:** `main` at `368c46e` (all fixes from rounds 1–2 and the 9 Dec decisions are in),
-served by `python3 -m skillsmgr webui` on a throwaway home with fixture skills: Claude Code, Codex, shared folder and
+served by `python3 -m sneck webui` on a throwaway home with fixture skills: Claude Code, Codex, shared folder and
 one project folder; one split skill (`tdd`), one unreadable skill (`broken-one`), one very long description
 (`long-one`). A **local mock AI service** (an OpenAI-compatible endpoint on 127.0.0.1 that always answers
 `{"ok": true}`) was connected in Settings, so the AI flows that round 2 could not exercise were walked with a service
@@ -75,7 +75,7 @@ finding 11, the five-task walkthrough and the physical-phone check.
 
 ## Test with real people
 
-Run with 3–5 developers who use at least two coding agents (not people who know Jackfield). About 15 minutes each on
+Run with 3–5 developers who use at least two coding agents (not people who know Sneck). About 15 minutes each on
 their own laptop; you watch and do not help.
 
 - **Before:** (1) Which coding agents do you use? (2) How do you keep their skills or instructions in step today?

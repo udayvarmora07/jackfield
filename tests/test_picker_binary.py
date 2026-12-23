@@ -12,6 +12,7 @@ builds its own index from them, exactly as in production.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import re

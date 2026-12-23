@@ -9,7 +9,9 @@ cross-platform CI job (`.github/workflows/ci.yml`, job `xplat`).
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -30,15 +32,23 @@ HOST_TOOLS = (
 # Needed by the fakes below, not by install.sh.
 FAKE_TOOLS = ("cp", "touch")
 
-FAKE_LAUNCHER = """#!/bin/sh
-case "$*" in
-    --version) echo "skills-mgr 9.9.9" ;;
-    *) exit 0 ;;
-esac
-"""
+# What earlier releases used. The script can no longer create such installs, so
+# the tests lay them down by hand.
+OLD_DIST = "skill-control-plane"
+OLD_COMMANDS = ("jackfield", "skills-mgr")
+OLD_RECORD = ".skills-manager-install"
+OLD_VENV_OWNER = "skill-control-plane venv 1\n"
+OLD_PYTHON_OWNER = "skill-control-plane python 1\n"
+RECORD = ".sneck-install"
+ALIAS_COMMENT = "@rem Created by the Sneck installer."
 
-# Both fakes keep one tool per package, as the real programs do. Releases up to
-# 1.0.2 are called skill-control-plane and ship only `skills-mgr`.
+
+def _launcher_text(version: str) -> str:
+    return f'#!/bin/sh\ncase "$*" in --version) echo "{version}" ;; *) exit 0 ;; esac\n'
+
+
+# Both fakes keep one tool per package, as the real programs do, and leave the
+# links of a command a new version no longer ships: the worst case.
 FAKE_UV = """#!/bin/sh
 printf '%s\\n' "$*" >> "$FAKE_LOG"
 case "$1 $2" in
@@ -54,19 +64,18 @@ case "$1 $2" in
         spec=""
         for arg in "$@"; do spec=$arg; done
         case "$spec" in *failed-install*) exit 23 ;; esac
-        case "$spec" in
-            *skill-control-plane*|*skill_control_plane*) dist=skill-control-plane; names=skills-mgr ;;
-            *) dist=sneck; names="jackfield skills-mgr sneck" ;;
-        esac
-        tool="$FAKE_STATE/uv-tools-dir/$dist/bin"
+        names=sneck
+        case "$spec" in *no-sneck*) names=other ;; esac
+        tool="$FAKE_STATE/uv-tools-dir/sneck/bin"
+        rm -rf "$tool"
         mkdir -p "$FAKE_STATE/uv-bin" "$tool"
-        printf '%s v1.0.0\\n' "$dist" > "$FAKE_STATE/uv-tool.$dist"
+        printf 'sneck v1.1.0\\n' > "$FAKE_STATE/uv-tool.sneck"
         for name in $names; do
-            printf '#!/bin/sh\\ncase "$*" in --version) echo "skills-mgr 9.9.9" ;; *) exit 0 ;; esac\\n' > "$tool/$name"
+            printf '#!/bin/sh\\ncase "$*" in --version) echo "sneck 9.9.9" ;; *) exit 0 ;; esac\\n' > "$tool/$name"
             chmod +x "$tool/$name"
             rm -f "$FAKE_STATE/uv-bin/$name"
             ln -s "$tool/$name" "$FAKE_STATE/uv-bin/$name"
-            printf -- '- %s\\n' "$name" >> "$FAKE_STATE/uv-tool.$dist"
+            printf -- '- %s\\n' "$name" >> "$FAKE_STATE/uv-tool.sneck"
         done
         ;;
     "tool uninstall")
@@ -77,6 +86,7 @@ case "$1 $2" in
         done < "$FAKE_STATE/uv-tool.$3"
         rm -rf "$FAKE_STATE/uv-tools-dir/$3"
         rm -f "$FAKE_STATE/uv-tool.$3"
+        [ -z "${FAKE_SHARED_COMMAND:-}" ] || rm -f "$FAKE_STATE/uv-bin/sneck"
         ;;
 esac
 exit 0
@@ -96,27 +106,25 @@ case "$1 $2" in
         spec=""
         for arg in "$@"; do spec=$arg; done
         case "$spec" in *failed-install*) exit 23 ;; esac
-        case "$spec" in
-            *skill-control-plane*|*skill_control_plane*) dist=skill-control-plane; names=skills-mgr ;;
-            *) dist=sneck; names="jackfield skills-mgr sneck" ;;
-        esac
-        tool="$FAKE_STATE/pipx-venvs/$dist/bin"
+        names=sneck
+        case "$spec" in *no-sneck*) names=other ;; esac
+        tool="$FAKE_STATE/pipx-venvs/sneck/bin"
+        rm -rf "$tool"
         mkdir -p "$FAKE_STATE/pipx-bin" "$tool"
-        printf '%s 1.0.0\\n' "$dist" > "$FAKE_STATE/pipx-tool.$dist"
+        printf 'sneck 1.1.0\\n' > "$FAKE_STATE/pipx-tool.sneck"
         for name in $names; do
-            printf '#!/bin/sh\\ncase "$*" in --version) echo "skills-mgr 9.9.9" ;; *) exit 0 ;; esac\\n' > "$tool/$name"
+            printf '#!/bin/sh\\ncase "$*" in --version) echo "sneck 9.9.9" ;; *) exit 0 ;; esac\\n' > "$tool/$name"
             chmod +x "$tool/$name"
             rm -f "$FAKE_STATE/pipx-bin/$name"
             ln -s "$tool/$name" "$FAKE_STATE/pipx-bin/$name"
+            :
         done
         ;;
     "inject "*) : ;;
     "uninstall "*)
         # The real pipx removes only links that still point into that package.
         # Where it copies launchers instead, it removes them by name.
-        if [ -n "$FAKE_PIPX_BY_NAME" ]; then
-            rm -f "$FAKE_STATE/pipx-bin/skills-mgr"
-        fi
+        [ -z "${FAKE_SHARED_COMMAND:-}" ] || rm -f "$FAKE_STATE/pipx-bin/sneck"
         for path in "$FAKE_STATE"/pipx-bin/*; do
             [ -L "$path" ] || continue
             case "$(readlink "$path")" in
@@ -131,12 +139,11 @@ exit 0
 """
 
 # The part of a fake environment's `python` that stands in for pip. `$dir`
-# holds the commands and `$site` the installed package records. A spec that
-# names skill-control-plane ships only `skills-mgr`, like the published 1.0.2.
+# holds the commands and `$site` the installed package records.
 FAKE_PIP = r"""printf 'pip %s\n' "$*" >> "$FAKE_LOG"
 case "$*" in *failed-install*) exit 23 ;; esac
 make_launcher() {
-    printf '#!/bin/sh\ncase "$*" in --version) echo "skills-mgr 9.9.9" ;; *) exit 0 ;; esac\n' > "$1"
+    printf '#!/bin/sh\ncase "$*" in --version) echo "sneck 9.9.9" ;; *) exit 0 ;; esac\n' > "$1"
     chmod +x "$1"
 }
 make_broken() {
@@ -146,28 +153,22 @@ make_broken() {
 spec=""
 for arg in "$@"; do [ "$arg" = tiktoken ] || spec=$arg; done
 if [ "$3" = uninstall ]; then
-    # Like pip, removing either package removes the commands it shares.
-    case "$spec" in
-        sneck) rm -rf "$site"/sneck-*.dist-info; rm -f "$dir/sneck" "$dir/jackfield" ;;
-        *) rm -rf "$site"/skill_control_plane-*.dist-info ;;
-    esac
+    rm -rf "$site"/skill_control_plane-*.dist-info
     rm -f "$dir/skills-mgr"
+    # As pip does when two packages installed a file of the same name.
+    [ -z "${FAKE_SHARED_COMMAND:-}" ] || rm -f "$dir/sneck"
     exit 0
 fi
-case "$spec" in
-    *skill-control-plane*|*skill_control_plane*) dist=skill-control-plane; record=skill_control_plane-1.0.2 ;;
-    *) dist=sneck; record=sneck-1.1.0 ;;
-esac
+record=sneck-1.1.0
 # Like pip, a package asked for by name that is already installed is left alone.
 case "$*" in
     *--force-reinstall*) : ;;
     *) case "$spec" in
-           sneck|sneck==*|skill-control-plane|skill-control-plane==*)
-               [ ! -d "$site/$record.dist-info" ] || exit 0 ;;
+           sneck|sneck==*) [ ! -d "$site/$record.dist-info" ] || exit 0 ;;
        esac ;;
 esac
 mkdir -p "$site/$record.dist-info"
-printf 'Metadata-Version: 2.1\nName: %s\n' "$dist" > "$site/$record.dist-info/METADATA"
+printf 'Metadata-Version: 2.1\nName: sneck\n' > "$site/$record.dist-info/METADATA"
 """
 
 # A python3 that is "3.12": answers the version probe, creates a fake venv
@@ -175,12 +176,11 @@ printf 'Metadata-Version: 2.1\nName: %s\n' "$dist" > "$site/$record.dist-info/ME
 FAKE_PYTHON = r"""#!/bin/sh
 case "$1" in
     -c) exit 0 ;;
-    -I) ln -s "$4" "$5"; exit $? ;;
     -m)
         if [ "$2" = venv ]; then
-            [ -f "$3.skills-manager-lock/pid" ] || { echo "lock pid missing" >&2; exit 9; }
+            [ -n "${FAKE_SEED:-}" ] || [ -f "$3.sneck-lock/pid" ] || { echo "lock pid missing" >&2; exit 9; }
             mkdir -p "$3/bin"
-            printf 'home = fake\n' > "$3/pyvenv.cfg"
+            printf 'home = %s\n' "${FAKE_VENV_HOME:-fake}" > "$3/pyvenv.cfg"
             cat > "$3/bin/python" <<'PY'
 #!/bin/sh
 case "$1" in
@@ -188,26 +188,20 @@ case "$1" in
 esac
 dir=$(dirname "$0")
 site=$(dirname "$dir")/lib/python3.12/site-packages
-""" + FAKE_PIP + r"""make_legacy_doctor() {
-    printf '#!/bin/sh\ncase "$*" in\n  --version) echo "skills-mgr 1.0.2" ;;\n  *doctor*) printf "issues found:\\n  repair: the skill index /tmp/x/skills-manager.db is missing or unusable; rebuild it\\n"; exit 1 ;;\n  *) exit 0 ;;\nesac\n' > "$1"
+""" + FAKE_PIP + r"""make_old_doctor() {
+    printf '#!/bin/sh\ncase "$*" in\n  --version) echo "sneck 1.1.0" ;;\n  *doctor*) printf "issues found:\\n  repair: the skill index is missing or unusable; rebuild it\\n"; exit 1 ;;\n  *) exit 0 ;;\nesac\n' > "$1"
     chmod +x "$1"
 }
 case "$*" in
-    *always-broken*) make_broken "$dir/skills-mgr" ;;
-    *legacy-doctor*) make_legacy_doctor "$dir/skills-mgr" ;;
+    *no-sneck*) : ;;
+    *always-broken*) make_broken "$dir/sneck" ;;
+    *old-doctor*) make_old_doctor "$dir/sneck" ;;
     *bad-first*)
         case "$*" in
-            *--force-reinstall*) make_launcher "$dir/skills-mgr" ;;
-            *) make_broken "$dir/skills-mgr" ;;
+            *--force-reinstall*) make_launcher "$dir/sneck" ;;
+            *) make_broken "$dir/sneck" ;;
         esac ;;
-    *)
-        make_launcher "$dir/skills-mgr"
-        case "$spec" in
-            sneck|sneck==*|*real-sneck*)
-                make_launcher "$dir/sneck"
-                make_launcher "$dir/jackfield"
-                ;;
-        esac ;;
+    *) make_launcher "$dir/sneck" ;;
 esac
 PY
             chmod +x "$3/bin/python"
@@ -235,20 +229,13 @@ esac
 dir=$(dirname "$0")
 site=$(dirname "$dir")/Lib/site-packages
 """ + FAKE_PIP + r"""case "$*" in
-    *always-broken*) make_broken "$dir/skills-mgr" ;;
+    *always-broken*) make_broken "$dir/sneck" ;;
     *bad-first*)
         case "$*" in
-            *--force-reinstall*) make_launcher "$dir/skills-mgr" ;;
-            *) make_broken "$dir/skills-mgr" ;;
+            *--force-reinstall*) make_launcher "$dir/sneck" ;;
+            *) make_broken "$dir/sneck" ;;
         esac ;;
-    *)
-        make_launcher "$dir/skills-mgr"
-        case "$spec" in
-            sneck|sneck==*|*real-sneck*)
-                make_launcher "$dir/sneck"
-                make_launcher "$dir/jackfield"
-                ;;
-        esac ;;
+    *) make_launcher "$dir/sneck" ;;
 esac
 PY
             chmod +x "$3/Scripts/python"
@@ -258,6 +245,53 @@ PY
 esac
 exit 1
 """
+
+
+# install.ps1 runs native commands, which on Windows are copies rather than
+# links, so these fakes write files into the bin folder.
+_FAKE_PS_TOOL = '''#!/bin/sh
+printf '%s\\n' "$*" >> "$FAKE_LOG"
+bin="$FAKE_STATE/@TOOL@-bin"
+venvs="$FAKE_STATE/@TOOL@-venvs"
+held="$FAKE_STATE/@TOOL@-tool"
+spec=""
+for arg in "$@"; do spec=$arg; done
+install_sneck() {
+    case "$spec" in *failed-install*) exit 23 ;; esac
+    mkdir -p "$bin" "$venvs/sneck/bin"
+    rm -f "$venvs/sneck/bin/"*
+    printf 'sneck v1.1.0\\n%s' "$1" > "$held.sneck"
+    : > "$venvs/sneck/bin/sneck"
+    printf '#!/bin/sh\\ncase "$*" in --version) echo "sneck 9.9.9" ;; *) exit 0 ;; esac\\n' > "$bin/sneck.exe"
+    chmod +x "$bin/sneck.exe"
+}
+remove_tool() {
+    rm -f "$held.$1"
+    rm -rf "$venvs/$1"
+}
+@CASES@
+exit 0
+'''
+FAKE_PS_UV = _FAKE_PS_TOOL.replace("@TOOL@", "uv").replace("@CASES@", '''case "$1 $2" in
+    "tool list") cat "$held".* 2>/dev/null ;;
+    "tool dir") if [ "${3:-}" = --bin ]; then echo "$bin"; else echo "$venvs"; fi ;;
+    "tool install") install_sneck "- sneck
+" ;;
+    "tool uninstall")
+        # The real uv removes the tool's command names.
+        while IFS= read -r line; do
+            case "$line" in "- "*) [ "${line#- }" = sneck ] || rm -f "$bin/${line#- }.exe" ;; esac
+        done < "$held.$3"
+        remove_tool "$3" ;;
+esac''')
+FAKE_PS_PIPX = _FAKE_PS_TOOL.replace("@TOOL@", "pipx").replace("@CASES@", '''case "$1" in
+    list) cat "$held".* 2>/dev/null ;;
+    environment) case "$3" in PIPX_BIN_DIR) echo "$bin" ;; PIPX_LOCAL_VENVS) echo "$venvs" ;; esac ;;
+    install) install_sneck "" ;;
+    uninstall)
+        [ "$2" = sneck ] || rm -f "$bin/skills-mgr.exe"
+        remove_tool "$2" ;;
+esac''')
 
 
 def _write_exe(path: Path, body: str) -> None:
@@ -345,6 +379,82 @@ class InstallShTests(unittest.TestCase):
             timeout=60,
         )
 
+    # --- earlier installs ---------------------------------------------------
+
+    def share(self, app: str = "sneck-app") -> Path:
+        return self.home / ".local/share" / app
+
+    def bindir(self) -> Path:
+        return self.home / ".local/bin"
+
+    def seed_alias(self, folder: Path) -> None:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "sneck").symlink_to("skills-mgr")
+
+    def seed_venv(self, app: str = OLD_DIST, *, dist: str = "skill_control_plane",
+                  commands: tuple = ("skills-mgr",), record: bool = True,
+                  prefix: Path | None = None, bindir: Path | None = None,
+                  python: bool = False, extra: tuple = ()) -> Path:
+        """What an earlier installer left behind: environment, links, records."""
+        self.add_fake("python3", FAKE_PYTHON)
+        prefix = prefix or self.share(app) / "venv"
+        bindir = bindir or self.bindir()
+        prefix.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run([str(self.bin / "python3"), "-m", "venv", str(prefix)], check=True,
+                       env={"PATH": str(self.bin), "FAKE_SEED": "1", "FAKE_LOG": str(self.tmp / "seed.log")})
+        for name in (dist, *extra):
+            info = prefix / f"lib/python3.12/site-packages/{name}-1.0.2.dist-info"
+            info.mkdir(parents=True)
+            (info / "METADATA").write_text(
+                f"Metadata-Version: 2.1\nName: {name.replace('_', '-')}\n", encoding="utf-8")
+        bindir.mkdir(parents=True, exist_ok=True)
+        for name in commands:
+            _write_exe(prefix / "bin" / name, _launcher_text("skills-mgr 1.0.2"))
+            (bindir / name).symlink_to(prefix / "bin" / name)
+        if "sneck" not in commands:
+            self.seed_alias(bindir)
+        if record:
+            (prefix / OLD_RECORD).write_text(OLD_VENV_OWNER, encoding="utf-8")
+        if python:
+            pydir = prefix.parent / "python"
+            (pydir / "bin").mkdir(parents=True)
+            _write_exe(pydir / "bin/python3", FAKE_PYTHON)
+            (pydir / OLD_RECORD).write_text(OLD_PYTHON_OWNER, encoding="utf-8")
+        return prefix
+
+    def seed_tool(self, method: str, dist: str = OLD_DIST, commands: tuple = ("skills-mgr",)) -> Path:
+        """What `uv tool install` or `pipx install` of an earlier release left."""
+        tools = self.state / ("uv-tools-dir" if method == "uv" else "pipx-venvs")
+        bindir = self.state / f"{method}-bin"
+        bindir.mkdir(parents=True, exist_ok=True)
+        (tools / dist / "bin").mkdir(parents=True)
+        for name in commands:
+            _write_exe(tools / dist / "bin" / name, _launcher_text("skills-mgr 1.0.2"))
+            (bindir / name).symlink_to(tools / dist / "bin" / name)
+        if "sneck" not in commands:
+            self.seed_alias(bindir)
+        listed = "".join(f"- {name}\n" for name in commands) if method == "uv" else ""
+        (self.state / f"{method}-tool.{dist}").write_text(f"{dist} v1.0.2\n{listed}", encoding="utf-8")
+        return bindir
+
+    def seed_library(self) -> Path:
+        skill = self.home / ".local/share/skills-manager/skills/demo/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("---\nname: demo\n---\n", encoding="utf-8")
+        return skill
+
+    def bin_targets(self, folder: Path) -> dict[str, str]:
+        return {p.name: os.readlink(p) for p in sorted(folder.iterdir()) if p.is_symlink()}
+
+    def installed_records(self, prefix: Path) -> list[str]:
+        return sorted(p.name for p in prefix.glob("lib/python*/site-packages/*.dist-info"))
+
+    def assert_only_new_venv(self, prefix: Path, bindir: Path | None = None) -> None:
+        self.assertEqual(self.bin_targets(bindir or self.bindir()), {"sneck": str(prefix / "bin/sneck")})
+        self.assertEqual(self.installed_records(prefix), ["sneck-1.1.0.dist-info"])
+        self.assertEqual((prefix / RECORD).read_text(encoding="utf-8"), "sneck venv 1\n")
+        self.assertFalse((prefix / OLD_RECORD).exists())
+
     # --- folder permissions -------------------------------------------------
 
     def modes(self, *folders: Path) -> list[str]:
@@ -380,9 +490,9 @@ class InstallShTests(unittest.TestCase):
     def test_uv_is_preferred_and_gets_python_and_extras(self):
         self.add_fake("uv", FAKE_UV)
         self.add_fake("pipx", FAKE_PIPX)
-        self.run_sh("--version", "1.0.2", "--with-tiktoken")
+        self.run_sh("--version", "1.1.0", "--with-tiktoken")
         self.assertIn(
-            "tool install --force --python >=3.11 --with tiktoken skill-control-plane==1.0.2",
+            "tool install --force --python >=3.11 --with tiktoken sneck==1.1.0",
             self.calls(),
         )
         self.assertFalse(any(c.startswith("install") for c in self.calls()), "pipx must not run")
@@ -404,15 +514,15 @@ class InstallShTests(unittest.TestCase):
             (self.home / name).write_text("# mine\n", encoding="utf-8")
         out = self.run_sh("--source").stdout
         prefix = self.home / ".local/share/sneck-app/venv"
-        link = self.home / ".local/bin/skills-mgr"
+        link = self.home / ".local/bin/sneck"
         self.assertIn(f"venv {prefix}", self.calls())
         self.assertTrue(
             any(c.startswith("pip -m pip install") and c.endswith("main.tar.gz") for c in self.calls()),
             self.calls(),
         )
         self.assertTrue(link.is_symlink())
-        self.assertEqual(Path(os.readlink(link)), prefix / "bin/skills-mgr")
-        self.assertIn("installed: skills-mgr 9.9.9", out)
+        self.assertEqual(Path(os.readlink(link)), prefix / "bin/sneck")
+        self.assertIn("installed: sneck 9.9.9", out)
         # PATH does not contain ~/.local/bin here, and the rc files stay untouched.
         self.assertIn('export PATH="', out)
         self.assertEqual(sorted(p.name for p in self.home.iterdir()), sorted((".local", *startup_files)))
@@ -425,7 +535,7 @@ class InstallShTests(unittest.TestCase):
         bindir = self.tmp / "custom/bin"
         self.run_sh("--method", "venv", "--prefix", str(prefix), "--bin-dir", str(bindir))
         self.assertTrue((prefix / "pyvenv.cfg").exists())
-        self.assertTrue((bindir / "skills-mgr").is_symlink())
+        self.assertTrue((bindir / "sneck").is_symlink())
         self.assertFalse((self.home / ".local").exists())
 
     def test_dry_run_changes_nothing(self):
@@ -468,27 +578,6 @@ class InstallShTests(unittest.TestCase):
         self.assertIn("is not a virtual environment", proc.stderr)
         self.assertEqual([p.name for p in prefix.iterdir()], ["keep.txt"])
 
-    def test_existing_regular_file_at_link_path_is_not_replaced(self):
-        self.add_fake("python3", FAKE_PYTHON)
-        bindir = self.home / ".local/bin"
-        bindir.mkdir(parents=True)
-        (bindir / "skills-mgr").write_text("someone else's", encoding="utf-8")
-        proc = self.run_sh(expect=1)
-        self.assertIn("is not a link", proc.stderr)
-        self.assertEqual((bindir / "skills-mgr").read_text(encoding="utf-8"), "someone else's")
-        self.assertEqual(self.calls(), [])
-
-    def test_install_preserves_a_foreign_symlink_even_when_dangling(self):
-        self.add_fake("python3", FAKE_PYTHON)
-        bindir = self.home / ".local/bin"
-        bindir.mkdir(parents=True)
-        link = bindir / "skills-mgr"
-        link.symlink_to(self.tmp / "another-tool")
-        proc = self.run_sh(expect=1)
-        self.assertIn("points to a different installation", proc.stderr)
-        self.assertEqual(os.readlink(link), str(self.tmp / "another-tool"))
-        self.assertEqual(self.calls(), [])
-
     def test_install_and_uninstall_leave_an_unowned_virtualenv_alone(self):
         self.add_fake("python3", FAKE_PYTHON)
         prefix = self.tmp / "unrelated"
@@ -513,21 +602,8 @@ class InstallShTests(unittest.TestCase):
         self.assertIn("removed", out)
         self.assertFalse((self.home / ".local/share/sneck-app/venv").exists())
         self.assertFalse((self.home / ".local/share/sneck-app").exists())
-        self.assertFalse(os.path.lexists(self.home / ".local/bin/skills-mgr"))
+        self.assertFalse(os.path.lexists(self.home / ".local/bin/sneck"))
         self.assertTrue((data / "SKILL.md").exists())
-
-    def test_legacy_virtualenv_with_its_launcher_can_still_be_upgraded_and_removed(self):
-        self.add_fake("python3", FAKE_PYTHON)
-        prefix = self.home / ".local/share/sneck-app/venv"
-        link = self.home / ".local/bin/skills-mgr"
-        self.run_sh()
-        (prefix / ".skills-manager-install").unlink(missing_ok=True)
-        self.run_sh()
-        self.assertTrue((prefix / ".skills-manager-install").is_file())
-        (prefix / ".skills-manager-install").unlink()
-        self.run_sh("--uninstall")
-        self.assertFalse(prefix.exists())
-        self.assertFalse(os.path.lexists(link))
 
     def unmarked_custom_env(self, *distributions: str) -> Path:
         """An environment outside the default folder, without an ownership record."""
@@ -542,7 +618,7 @@ class InstallShTests(unittest.TestCase):
             info.mkdir(parents=True)
             (info / "METADATA").write_text(
                 f"Metadata-Version: 2.1\nName: {name.replace('_', '-')}\n", encoding="utf-8")
-        link = self.home / ".local/bin/skills-mgr"
+        link = self.bindir() / "skills-mgr"
         link.parent.mkdir(parents=True)
         link.symlink_to(launcher)
         return prefix
@@ -574,18 +650,18 @@ class InstallShTests(unittest.TestCase):
         self.add_fake("python3", FAKE_PYTHON)
         self.run_sh()
         prefix = self.home / ".local/share/sneck-app/venv"
-        (self.home / ".local/bin/skills-mgr").unlink()
+        (self.home / ".local/bin/sneck").unlink()
         self.run_sh("--uninstall")
         self.assertFalse(prefix.exists())
 
     def test_failed_dependency_install_can_be_retried_in_the_owned_prefix(self):
         self.add_fake("python3", FAKE_PYTHON)
         prefix = self.home / ".local/share/sneck-app/venv"
-        launcher = self.home / ".local/bin/skills-mgr"
+        launcher = self.home / ".local/bin/sneck"
         self.run_sh("--from", "failed-install", expect=23)
-        self.assertTrue((prefix / ".skills-manager-install").is_file())
+        self.assertTrue((prefix / RECORD).is_file())
         self.assertFalse(os.path.lexists(launcher))
-        self.assertFalse(prefix.with_name("venv.skills-manager-lock").exists())
+        self.assertFalse(prefix.with_name("venv.sneck-lock").exists())
         self.run_sh()
         self.assertTrue(launcher.is_symlink())
 
@@ -593,12 +669,12 @@ class InstallShTests(unittest.TestCase):
         self.add_fake("python3", FAKE_PYTHON)
         self.run_sh()
         prefix = self.home / ".local/share/sneck-app/venv"
-        prefix.with_name("venv.skills-manager-lock").mkdir()
+        prefix.with_name("venv.sneck-lock").mkdir()
         previous = self.calls()
         for args in ((), ("--uninstall",)):
             with self.subTest(args=args):
                 self.assertIn("could not lock", self.run_sh(*args, expect=1).stderr)
-        self.assertTrue((prefix / ".skills-manager-install").is_file())
+        self.assertTrue((prefix / RECORD).is_file())
         self.assertEqual(self.calls(), previous)
 
     def test_linked_prefix_is_also_refused_with_a_trailing_slash(self):
@@ -616,239 +692,346 @@ class InstallShTests(unittest.TestCase):
     def test_uninstall_leaves_a_foreign_link_alone(self):
         bindir = self.home / ".local/bin"
         bindir.mkdir(parents=True)
-        (bindir / "skills-mgr").symlink_to("/opt/elsewhere/skills-mgr")
+        (bindir / "sneck").symlink_to("/opt/elsewhere/skills-mgr")
         out = self.run_sh("--uninstall").stdout
         self.assertIn("leaving", out)
-        self.assertTrue((bindir / "skills-mgr").is_symlink())
+        self.assertTrue((bindir / "sneck").is_symlink())
 
-    def test_uninstall_uses_uv_and_pipx_only_when_they_hold_the_tool(self):
+    # --- versions that can no longer be installed ----------------------------
+
+    def test_releases_before_1_1_0_are_refused_before_anything_runs(self):
+        self.add_fake("uv", FAKE_UV)
+        wheel = self.tmp / "skill_control_plane-1.0.2-py3-none-any.whl"
+        wheel.write_bytes(b"")
+        for args in (
+            ("--version", "1.0.2"), ("--version=1.0.0",), ("--version", "1.0"), ("--version", "0.9"),
+            ("--version", "1.0rc1"), ("--from", "skill-control-plane"), ("--from", "skill_control_plane"),
+            ("--from", "skill-control-plane==1.0.2"), ("--from", str(wheel)),
+            ("--from", "skill-control-plane @ https://example.invalid/a.whl"),
+        ):
+            with self.subTest(args=args):
+                proc = self.run_sh(*args, expect=1)
+                self.assertIn("versions before 1.1.0 cannot be installed with this script", proc.stderr)
+        self.assertEqual(self.calls(), [])
+        self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_later_versions_and_a_checkout_folder_of_any_name_are_installed(self):
+        self.add_fake("uv", FAKE_UV)
+        checkout = self.tmp / "skill-control-plane"
+        checkout.mkdir()
+        for args, spec in (
+            (("--version", "1.1.0"), "sneck==1.1.0"),
+            (("--version", "1.10.0"), "sneck==1.10.0"),
+            (("--from", str(checkout)), str(checkout)),
+        ):
+            with self.subTest(args=args):
+                self.log.unlink(missing_ok=True)
+                self.run_sh(*args)
+                self.assertIn(f"tool install --force --python >=3.11 {spec}", self.calls())
+
+    # --- upgrading a virtual environment -------------------------------------
+
+    def test_venv_in_the_old_app_folder_moves_to_the_new_one(self):
+        old = self.seed_venv(python=True)
+        library = self.seed_library()
+        out = self.run_sh().stdout
+        new = self.share() / "venv"
+        self.assert_only_new_venv(new)
+        self.assertFalse(old.parent.exists(), "the old environment, Python and app folder go")
+        self.assertIn("removing the earlier install", out)
+        self.assertTrue(library.is_file())
+        self.log.unlink()
+        self.run_sh()
+        self.assertEqual(len([c for c in self.calls() if c.startswith("pip ")]), 1)
+
+    def test_venv_of_the_old_release_in_the_new_folder_is_upgraded_in_place(self):
+        prefix = self.seed_venv("sneck-app")
+        out = self.run_sh().stdout
+        self.assertIn("replacing the earlier install", out)
+        self.assertEqual([c for c in self.calls() if c.startswith("pip ")], [
+            "pip -m pip install --upgrade --disable-pip-version-check sneck",
+            "pip -m pip uninstall -y --disable-pip-version-check skill-control-plane",
+        ])
+        self.assert_only_new_venv(prefix)
+
+    def test_source_install_with_extra_command_links_keeps_only_sneck(self):
+        prefix = self.seed_venv("sneck-app", dist="sneck", commands=(*OLD_COMMANDS, "sneck"))
+        checkout = self.tmp / "checkout"
+        checkout.mkdir()
+        self.run_sh("--from", str(checkout))
+        self.assertEqual(self.bin_targets(self.bindir()), {"sneck": str(prefix / "bin/sneck")})
+        self.assertFalse((prefix / OLD_RECORD).exists())
+
+    def test_reinstall_after_removing_the_old_package_repairs_a_shared_command(self):
+        prefix = self.seed_venv("sneck-app")
+        self.run_sh(extra_env={"FAKE_SHARED_COMMAND": "1"})
+        self.assertIn("pip -m pip install --upgrade --disable-pip-version-check --force-reinstall --no-deps sneck",
+                      self.calls())
+        self.assert_only_new_venv(prefix)
+
+    def test_venv_upgrade_stopped_between_steps_is_repaired_by_running_again(self):
+        self.seed_venv()
+        self.run_sh()
+        prefix = self.share() / "venv"
+        (prefix / "bin/sneck").unlink()
+        self.run_sh()
+        self.assert_only_new_venv(prefix)
+        self.assertTrue((prefix / "bin/sneck").is_file())
+
+    def test_failed_move_leaves_the_earlier_install_working(self):
+        for spec, status in (("failed-install", 23), ("always-broken", 1), ("no-sneck", 1)):
+            with self.subTest(spec=spec):
+                shutil.rmtree(self.home / ".local", ignore_errors=True)
+                old = self.seed_venv(python=True)
+                before = self.bin_targets(self.bindir())
+                proc = self.run_sh("--from", spec, expect=status)
+                self.assertIn("fail", proc.stderr)
+                self.assertEqual(self.bin_targets(self.bindir()), before)
+                self.assertTrue((old / "bin/skills-mgr").is_file())
+                self.assertTrue((old.parent / "python/bin/python3").is_file())
+                self.run_sh()
+                self.assert_only_new_venv(self.share() / "venv")
+                self.assertFalse(old.parent.exists())
+
+    def test_failed_download_reports_that_the_earlier_install_is_still_there(self):
+        self.seed_venv()
+        proc = self.run_sh("--from", "failed-install", expect=23)
+        self.assertIn("the previous version is still installed", proc.stderr)
+
+    def test_tiktoken_is_kept_when_the_environment_moves(self):
+        self.seed_venv(extra=("tiktoken",))
+        self.run_sh()
+        self.assertTrue(any(c.startswith("pip -m pip install") and c.endswith("sneck tiktoken") for c in self.calls()))
+
+    def test_unrecorded_old_environment_is_recognised_by_its_launcher(self):
+        old = self.seed_venv(record=False)
+        self.run_sh()
+        self.assert_only_new_venv(self.share() / "venv")
+        self.assertFalse(old.exists())
+
+    def test_unproven_old_environment_and_other_peoples_links_are_left_alone(self):
+        self.add_fake("python3", FAKE_PYTHON)
+        old = self.share(OLD_DIST) / "venv"
+        old.mkdir(parents=True)
+        (old / "pyvenv.cfg").write_text("home = mine\n", encoding="utf-8")
+        python = old.parent / "python"
+        python.mkdir()
+        (python / OLD_RECORD).write_text(OLD_PYTHON_OWNER, encoding="utf-8")
+        self.bindir().mkdir(parents=True)
+        (self.bindir() / "skills-mgr").symlink_to("/opt/elsewhere/skills-mgr")
+        (self.bindir() / "jackfield").write_text("mine\n", encoding="utf-8")
+        self.run_sh()
+        self.assertEqual(os.readlink(self.bindir() / "skills-mgr"), "/opt/elsewhere/skills-mgr")
+        self.assertEqual((self.bindir() / "jackfield").read_text(encoding="utf-8"), "mine\n")
+        self.assertTrue((old / "pyvenv.cfg").is_file())
+        self.assertTrue(python.is_dir(), "an environment that stays may be built from it")
+
+    def test_python_that_the_new_environment_is_built_from_is_kept(self):
+        old = self.seed_venv(python=True)
+        python = old.parent / "python"
+        self.run_sh(extra_env={"FAKE_VENV_HOME": str(python / "bin")})
+        self.assertTrue((python / "bin/python3").is_file())
+        self.assertFalse(old.exists())
+
+    def test_old_environment_still_used_from_another_folder_on_path_is_kept(self):
+        custom = self.tmp / "tools"
+        old = self.seed_venv(bindir=custom)
+        path = f"{self.bin}:{custom}"
+        out = self.run_sh(extra_env={"PATH": path}).stdout
+        self.assertIn("keeping the earlier install", out)
+        self.assertTrue((old / "bin/skills-mgr").is_file())
+        self.run_sh("--bin-dir", str(custom), extra_env={"PATH": path})
+        self.assert_only_new_venv(self.share() / "venv", custom)
+        self.assertFalse(old.exists())
+
+    def test_custom_prefix_is_upgraded_in_place(self):
+        prefix = self.home / "my envs/venv"
+        self.seed_venv(prefix=prefix, record=False)
+        self.run_sh("--prefix", str(prefix))
+        self.assert_only_new_venv(prefix)
+        self.assertFalse(self.share().joinpath("venv").exists())
+
+    def test_linked_app_folder_is_not_removed_as_the_old_one(self):
+        self.seed_venv()
+        self.share().symlink_to(self.share(OLD_DIST), target_is_directory=True)
+        self.run_sh()
+        prefix = self.share() / "venv"
+        self.assertTrue((prefix / "bin/sneck").is_file())
+        self.assertEqual(self.bin_targets(self.bindir()), {"sneck": str(prefix / "bin/sneck")})
+
+    def test_an_earlier_installer_still_running_blocks_the_move(self):
+        old = self.seed_venv()
+        lock = old.with_name("venv.skills-manager-lock")
+        lock.mkdir()
+        (lock / "pid").write_text(f"{os.getpid()}\n", encoding="utf-8")
+        self.assertIn("could not lock", self.run_sh(expect=1).stderr)
+        self.assertEqual(self.calls(), [])
+        dead = subprocess.Popen(["/bin/sh", "-c", "exit 0"])
+        dead.wait()
+        (lock / "pid").write_text(f"{dead.pid}\n", encoding="utf-8")
+        self.run_sh()
+        self.assertFalse(old.parent.exists())
+
+    def test_dry_run_over_an_earlier_install_changes_nothing(self):
+        old = self.seed_venv(python=True)
+        before = sorted(str(p) for p in self.home.rglob("*"))
+        out = self.run_sh("--dry-run").stdout
+        self.assertIn("removing the earlier install", out)
+        self.assertEqual(sorted(str(p) for p in self.home.rglob("*")), before)
+        self.assertEqual(self.calls(), [])
+        self.assertTrue(old.exists())
+
+    # --- upgrading uv and pipx -----------------------------------------------
+
+    def assert_only_sneck_tool(self, method: str) -> None:
+        tools = self.state / ("uv-tools-dir" if method == "uv" else "pipx-venvs")
+        self.assertEqual(self.bin_targets(self.state / f"{method}-bin"),
+                         {"sneck": str(tools / "sneck/bin/sneck")})
+        self.assertFalse((tools / OLD_DIST).exists())
+        self.assertFalse((self.state / f"{method}-tool.{OLD_DIST}").exists())
+
+    def test_uv_upgrade_leaves_only_sneck(self):
+        self.add_fake("uv", FAKE_UV)
+        self.seed_tool("uv")
+        self.run_sh()
+        calls = [c for c in self.calls() if c.startswith(("tool install", "tool uninstall"))]
+        self.assertEqual(calls, ["tool install --force --python >=3.11 sneck",
+                                 "tool uninstall skill-control-plane"])
+        self.assert_only_sneck_tool("uv")
+
+    def test_pipx_upgrade_leaves_only_sneck(self):
+        self.add_fake("pipx", FAKE_PIPX)
+        self.seed_tool("pipx")
+        self.run_sh()
+        self.assertIn("uninstall skill-control-plane", self.calls())
+        self.assertEqual(sum(c.startswith("install ") for c in self.calls()), 1)
+        self.assert_only_sneck_tool("pipx")
+
+    def test_upgrade_puts_back_a_command_the_uninstall_removed(self):
+        for method, body, prefix in (("uv", FAKE_UV, "tool install"), ("pipx", FAKE_PIPX, "install ")):
+            with self.subTest(method=method):
+                self.add_fake(method, body)
+                self.seed_tool(method)
+                self.log.unlink(missing_ok=True)
+                self.run_sh("--method", method, extra_env={"FAKE_SHARED_COMMAND": "1"})
+                self.assertEqual(sum(c.startswith(prefix) for c in self.calls()), 2)
+                self.assert_only_sneck_tool(method)
+
+    def test_source_tool_install_drops_the_links_it_no_longer_ships(self):
+        for method, body in (("uv", FAKE_UV), ("pipx", FAKE_PIPX)):
+            with self.subTest(method=method):
+                self.add_fake(method, body)
+                self.seed_tool(method, "sneck", (*OLD_COMMANDS, "sneck"))
+                self.run_sh("--method", method)
+                self.assert_only_sneck_tool(method)
+
+    def test_old_tool_is_kept_when_the_new_one_cannot_be_installed(self):
+        for method, body in (("uv", FAKE_UV), ("pipx", FAKE_PIPX)):
+            for spec, status in (("failed-install", 23), ("no-sneck", 1)):
+                with self.subTest(method=method, spec=spec):
+                    shutil.rmtree(self.state, ignore_errors=True)
+                    self.log.unlink(missing_ok=True)
+                    self.add_fake(method, body)
+                    bindir = self.seed_tool(method)
+                    self.run_sh("--method", method, "--from", spec, expect=status)
+                    self.assertFalse(any("uninstall" in c for c in self.calls()))
+                    self.assertTrue((bindir / "skills-mgr").is_file())
+                    self.assertEqual(os.readlink(bindir / "sneck"), "skills-mgr")
+
+    def test_method_reuse_picks_uv_or_pipx_when_they_hold_the_tool(self):
+        self.add_fake("uv", FAKE_UV)
+        self.add_fake("pipx", FAKE_PIPX)
+        self.seed_tool("pipx")
+        self.run_sh()
+        self.assertTrue(any(c.startswith("install --force") for c in self.calls()))
+        self.assertFalse(any(c.startswith("tool install") for c in self.calls()))
+
+    # --- uninstalling earlier installs ---------------------------------------
+
+    def test_uninstall_removes_earlier_and_current_venv_installs(self):
+        current = self.seed_venv("sneck-app", dist="sneck", commands=("sneck",))
+        self.bindir().joinpath("sneck").unlink()
+        old = self.seed_venv(python=True)
+        library = self.seed_library()
+        self.assertIn("removed", self.run_sh("--uninstall").stdout)
+        self.assertFalse(old.parent.exists())
+        self.assertFalse(current.parent.exists())
+        self.assertEqual(self.bin_targets(self.bindir()), {})
+        self.assertTrue(library.is_file())
+
+    def test_uninstall_removes_an_earlier_tool_install(self):
+        for method, body, call in (("uv", FAKE_UV, "tool uninstall skill-control-plane"),
+                                   ("pipx", FAKE_PIPX, "uninstall skill-control-plane")):
+            with self.subTest(method=method):
+                self.add_fake(method, body)
+                bindir = self.seed_tool(method)
+                self.run_sh("--uninstall")
+                self.assertIn(call, self.calls())
+                self.assertEqual(self.bin_targets(bindir), {})
+
+    def test_uninstall_removes_the_old_link_when_the_tool_is_already_gone(self):
+        self.add_fake("uv", FAKE_UV)
+        bindir = self.seed_tool("uv")
+        (bindir / "skills-mgr").unlink()
+        (self.state / f"uv-tool.{OLD_DIST}").unlink()
+        self.assertIn("removed", self.run_sh("--uninstall").stdout)
+        self.assertFalse(os.path.lexists(bindir / "sneck"))
+        self.assertNotIn("tool uninstall", " ".join(self.calls()))
+
+    def test_uninstall_with_nothing_of_ours_says_so(self):
         self.add_fake("uv", FAKE_UV)
         self.add_fake("pipx", FAKE_PIPX)
         out = self.run_sh("--uninstall").stdout
         self.assertIn("nothing installed by this script was found", out)
-        self.assertNotIn("tool uninstall skill-control-plane", self.calls())
-        (self.state / "uv-tool.skill-control-plane").write_text("skill-control-plane v1.0.2\n- skills-mgr\n", encoding="utf-8")
-        (self.state / "pipx-tool.skill-control-plane").write_text("skill-control-plane 1.0.2\n", encoding="utf-8")
-        self.run_sh("--uninstall")
-        self.assertIn("tool uninstall skill-control-plane", self.calls())
-        self.assertIn("uninstall skill-control-plane", self.calls())
+        self.assertNotIn("uninstall skill-control-plane", " ".join(self.calls()))
 
-    # --- replacing skill-control-plane with sneck -------------------------
+    # --- names ----------------------------------------------------------------
 
-    def bin_targets(self, folder: Path) -> dict[str, str]:
-        return {p.name: os.readlink(p) for p in sorted(folder.iterdir()) if p.is_symlink()}
-
-    def test_uv_upgrade_removes_the_old_tool_and_restores_every_command(self):
+    def test_environment_variables_set_the_defaults(self):
+        self.add_fake("python3", FAKE_PYTHON)
         self.add_fake("uv", FAKE_UV)
-        self.run_sh("--version", "1.0.2")
-        self.log.unlink()
-        self.run_sh()
-        calls = [c for c in self.calls() if c.startswith(("tool install", "tool uninstall"))]
-        self.assertEqual(calls, [
-            "tool install --force --python >=3.11 sneck",
-            "tool uninstall skill-control-plane",
-            "tool install --force --python >=3.11 sneck",
-        ])
-        tool = self.state / "uv-tools-dir/sneck/bin"
-        self.assertEqual(self.bin_targets(self.state / "uv-bin"),
-                         {name: str(tool / name) for name in ("jackfield", "skills-mgr", "sneck")})
-        self.assertFalse((self.state / "uv-tools-dir/skill-control-plane").exists())
-        self.assertFalse((self.state / "uv-tool.skill-control-plane").exists())
-
-    def test_uv_keeps_the_old_tool_when_the_new_one_cannot_be_installed(self):
-        self.add_fake("uv", FAKE_UV)
-        self.run_sh("--version", "1.0.2")
-        before = self.bin_targets(self.state / "uv-bin")
-        self.run_sh("--from", "failed-install", expect=23)
-        self.assertNotIn("tool uninstall skill-control-plane", self.calls())
-        self.assertEqual(self.bin_targets(self.state / "uv-bin"), before)
-
-    def test_pipx_upgrade_leaves_only_the_new_package(self):
-        self.add_fake("pipx", FAKE_PIPX)
-        self.run_sh("--version", "1.0.2")
-        self.log.unlink()
-        self.run_sh()
-        self.assertIn("uninstall skill-control-plane", self.calls())
-        # The commands survive the uninstall, so nothing is installed twice.
-        self.assertEqual(sum(c.startswith("install ") for c in self.calls()), 1)
-        self.assertFalse((self.state / "pipx-tool.skill-control-plane").exists())
-        venv = self.state / "pipx-venvs/sneck/bin"
-        self.assertEqual(self.bin_targets(self.state / "pipx-bin"),
-                         {name: str(venv / name) for name in ("jackfield", "skills-mgr", "sneck")})
-
-    def test_pipx_upgrade_puts_back_a_command_the_uninstall_removed(self):
-        self.add_fake("pipx", FAKE_PIPX)
-        self.run_sh("--version", "1.0.2")
-        self.log.unlink()
-        self.run_sh(extra_env={"FAKE_PIPX_BY_NAME": "1"})
-        self.assertEqual(sum(c.startswith("install ") for c in self.calls()), 2)
-        venv = self.state / "pipx-venvs/sneck/bin"
-        self.assertEqual(self.bin_targets(self.state / "pipx-bin"),
-                         {name: str(venv / name) for name in ("jackfield", "skills-mgr", "sneck")})
-
-    def installed_records(self, prefix: Path) -> list[str]:
-        return sorted(p.name for p in prefix.glob("lib/python*/site-packages/*.dist-info"))
-
-    def old_venv_install(self) -> Path:
-        """What the earlier installer left: skill-control-plane in its own folder."""
-        app = self.home / ".local/share/skill-control-plane"
-        self.add_fake("python3", FAKE_PYTHON)
-        app.mkdir(parents=True)
-        self.run_sh("--version", "1.0.2")
-        prefix = app / "venv"
-        self.assertEqual(self.installed_records(prefix), ["skill_control_plane-1.0.2.dist-info"])
-        self.log.unlink()
-        return prefix
-
-    def test_venv_upgrade_stays_in_the_old_folder_with_one_package(self):
-        prefix = self.old_venv_install()
-        out = self.run_sh().stdout
-        self.assertIn("replacing the earlier skill-control-plane install", out)
-        self.assertEqual(self.installed_records(prefix), ["sneck-1.1.0.dist-info"])
-        pip = [c for c in self.calls() if c.startswith("pip ")]
-        self.assertEqual(pip, [
-            "pip -m pip install --upgrade --disable-pip-version-check sneck",
-            "pip -m pip uninstall -y --disable-pip-version-check skill-control-plane",
-            "pip -m pip install --force-reinstall --no-deps --disable-pip-version-check sneck",
-        ])
-        links = self.bin_targets(self.home / ".local/bin")
-        self.assertEqual(links, {name: str(prefix / "bin" / name)
-                                 for name in ("jackfield", "skills-mgr", "sneck")})
-        # A second run has nothing left to replace.
-        self.log.unlink()
-        self.run_sh()
-        self.assertEqual(len([c for c in self.calls() if c.startswith("pip ")]), 1)
-        self.assertFalse((self.home / ".local/share/sneck-app").exists())
-        self.assertFalse((self.home / ".local/share/sneck").exists())
-
-    def test_venv_upgrade_stopped_between_steps_is_repaired_by_running_again(self):
-        prefix = self.old_venv_install()
-        self.run_sh()
-        # As if the run had stopped after removing the old package's commands.
-        for name in ("jackfield", "skills-mgr", "sneck"):
-            (prefix / "bin" / name).unlink()
-        self.log.unlink()
-        self.run_sh()
-        self.assertIn("pip -m pip install --force-reinstall --no-deps --disable-pip-version-check sneck",
-                      self.calls())
-        for name in ("jackfield", "skills-mgr", "sneck"):
-            self.assertTrue((prefix / "bin" / name).is_file(), name)
-
-    def test_older_release_can_be_installed_again_after_sneck(self):
-        self.add_fake("python3", FAKE_PYTHON)
-        self.run_sh()
-        prefix = self.home / ".local/share/sneck-app/venv"
-        self.run_sh("--version", "1.0.2")
-        self.assertEqual(self.installed_records(prefix), ["skill_control_plane-1.0.2.dist-info"])
-        bindir = self.home / ".local/bin"
-        self.assertEqual(os.readlink(bindir / "sneck"), "skills-mgr")
-        self.assertFalse(os.path.lexists(bindir / "jackfield"))
-
-    def test_uninstall_removes_installs_of_both_names(self):
-        prefix = self.old_venv_install()
-        new = self.home / ".local/share/sneck-app/venv"
-        new.mkdir(parents=True)
-        (new / "pyvenv.cfg").write_text("home = fake\n", encoding="utf-8")
-        (new / ".skills-manager-install").write_text("skill-control-plane venv 1\n", encoding="utf-8")
-        self.run_sh("--uninstall")
-        self.assertFalse(prefix.exists())
-        self.assertFalse(new.exists())
-        self.assertFalse(os.path.lexists(self.home / ".local/bin/skills-mgr"))
-
-    # --- sneck alias and command names ------------------------------------
-
-    def test_venv_creates_relative_sneck_alias_and_removes_it(self):
-        self.add_fake("python3", FAKE_PYTHON)
-        self.run_sh("--version", "1.0.2")
-        bindir = self.home / ".local/bin"
-        alias = bindir / "sneck"
-        self.assertTrue(alias.is_symlink())
-        self.assertEqual(os.readlink(alias), "skills-mgr")
-        self.assertIn("skills-mgr 9.9.9", subprocess.run(
-            [str(alias), "--version"], capture_output=True, text=True, timeout=30
-        ).stdout)
-        out = self.run_sh("--uninstall").stdout
-        self.assertIn("removed", out)
-        self.assertFalse(os.path.lexists(alias))
-        self.assertFalse(os.path.lexists(bindir / "skills-mgr"))
-
-    def test_venv_upgrade_swaps_alias_for_real_links(self):
-        self.add_fake("python3", FAKE_PYTHON)
-        self.run_sh("--version", "1.0.2")
-        bindir = self.home / ".local/bin"
-        prefix = self.home / ".local/share/sneck-app/venv"
-        self.assertEqual(os.readlink(bindir / "sneck"), "skills-mgr")
-        self.run_sh("--from", "real-sneck")
-        self.assertTrue((prefix / "bin/sneck").is_file())
-        self.assertEqual(os.readlink(bindir / "sneck"), str(prefix / "bin/sneck"))
-        self.assertEqual(os.readlink(bindir / "jackfield"), str(prefix / "bin/jackfield"))
-        self.run_sh("--uninstall")
-        for name in ("sneck", "skills-mgr", "jackfield"):
-            self.assertFalse(os.path.lexists(bindir / name))
-
-    def test_running_twice_keeps_the_alias_and_the_venv(self):
-        self.add_fake("python3", FAKE_PYTHON)
-        self.run_sh("--version", "1.0.2")
-        out = self.run_sh("--version", "1.0.2").stdout
-        alias = self.home / ".local/bin/sneck"
-        self.assertTrue(alias.is_symlink())
-        self.assertEqual(os.readlink(alias), "skills-mgr")
-        self.assertIn("installed:", out)
-        self.assertEqual(sum(1 for c in self.calls() if c.startswith("venv ")), 1)
+        prefix, bindir = self.tmp / "env/venv", self.tmp / "env/bin"
+        self.run_sh(extra_env={"SNECK_INSTALL_METHOD": "venv", "SNECK_INSTALL_PREFIX": str(prefix),
+                               "SNECK_INSTALL_BIN_DIR": str(bindir),
+                               "SKILLS_MGR_INSTALL_METHOD": "brew"})
+        self.assert_only_new_venv(prefix, bindir)
 
     def test_next_step_uses_sneck_when_its_bin_dir_is_on_path(self):
         self.add_fake("python3", FAKE_PYTHON)
-        bindir = self.home / ".local/bin"
-        out = self.run_sh(extra_env={"PATH": f"{self.bin}:{bindir}"}).stdout
+        out = self.run_sh(extra_env={"PATH": f"{self.bin}:{self.bindir()}"}).stdout
         self.assertEqual(self.next_step_command(out), "sneck webui")
         self.assertNotIn('export PATH="', out)
-
-    def test_next_step_uses_skills_mgr_when_sneck_is_foreign_on_path(self):
-        self.add_fake("python3", FAKE_PYTHON)
-        bindir = self.home / ".local/bin"
-        bindir.mkdir(parents=True)
-        foreign = bindir / "sneck"
-        foreign.write_text("#!/bin/sh\necho other\n", encoding="utf-8")
-        foreign.chmod(0o755)
-        out = self.run_sh(extra_env={"PATH": f"{self.bin}:{bindir}"}).stdout
-        self.assertEqual(self.next_step_command(out), "skills-mgr webui")
-        self.assertIn(str(foreign), out)
-        self.assertIn("terminal will run", out)
-        self.assertEqual(foreign.read_text(encoding="utf-8"), "#!/bin/sh\necho other\n")
 
     def test_spaces_quotes_and_brackets_in_home_work_everywhere(self):
         self.home = self.tmp / "home with space [b] 'q'"
         self.home.mkdir()
         self.add_fake("python3", FAKE_PYTHON)
         out = self.run_sh().stdout
-        launcher = self.home / ".local/bin/skills-mgr"
+        launcher = self.home / ".local/bin/sneck"
         self.assertTrue(launcher.is_symlink())
-        self.assertTrue((self.home / ".local/bin/sneck").is_symlink())
         path_line = next(line for line in out.splitlines() if 'export PATH="' in line)
-        exported = self.run_printed_command(path_line + '\ncommand -v skills-mgr')
+        exported = self.run_printed_command(path_line + '\ncommand -v sneck')
         self.assertEqual(exported.returncode, 0, exported.stderr)
         self.assertEqual(exported.stdout.strip(), str(launcher))
         command = self.next_step_command(out)
         checked = self.run_printed_command(command.replace(" webui", " --version"))
         self.assertEqual(checked.returncode, 0, checked.stderr)
-        self.assertIn("skills-mgr 9.9.9", checked.stdout)
+        self.assertIn("sneck 9.9.9", checked.stdout)
         self.run_sh("--uninstall")
         self.assertFalse(os.path.lexists(launcher))
-        self.assertFalse(os.path.lexists(launcher.with_name("sneck")))
 
-    def test_foreign_sneck_in_venv_bin_is_warned_and_skipped(self):
+    def test_foreign_sneck_in_venv_bin_is_refused_and_kept(self):
         self.add_fake("python3", FAKE_PYTHON)
-        bindir = self.home / ".local/bin"
-        bindir.mkdir(parents=True)
-        foreign = bindir / "sneck"
-        foreign.write_text("foreign\n", encoding="utf-8")
-        out = self.run_sh(extra_env={"PATH": f"{self.bin}:{bindir}"}).stdout
-        self.assertIn(str(foreign), out)
-        self.assertIn("another program", out)
-        self.assertIn("run skills-mgr", out)
-        self.assertEqual(foreign.read_text(encoding="utf-8"), "foreign\n")
-        self.assertTrue((bindir / "skills-mgr").is_symlink())
-        self.assertEqual(self.next_step_command(out), "skills-mgr webui")
+        self.bindir().mkdir(parents=True)
+        foreign = self.bindir() / "sneck"
+        for make, message in ((lambda: foreign.write_text("foreign\n", encoding="utf-8"), "is not a link"),
+                              (lambda: foreign.symlink_to(self.tmp / "another-tool"), "different installation")):
+            with self.subTest(message=message):
+                foreign.unlink(missing_ok=True)
+                make()
+                self.assertIn(message, self.run_sh(expect=1).stderr)
+                self.assertTrue(os.path.lexists(foreign))
+        self.assertEqual(self.calls(), [])
 
     def test_unrelated_sneck_elsewhere_on_path_is_untouched(self):
         self.add_fake("python3", FAKE_PYTHON)
@@ -865,39 +1048,9 @@ class InstallShTests(unittest.TestCase):
         self.assertTrue(command.endswith("/sneck' webui"), command)
         checked = self.run_printed_command(command.replace(" webui", " --version"))
         self.assertEqual(checked.returncode, 0, checked.stderr)
-        self.assertIn("skills-mgr 9.9.9", checked.stdout)
+        self.assertIn("sneck 9.9.9", checked.stdout)
 
     # --- method conflicts and reuse ---------------------------------------
-
-    def test_uv_alias_made_and_uninstall_removes_it_when_tool_is_gone(self):
-        self.add_fake("uv", FAKE_UV)
-        self.run_sh("--version", "1.0.2")
-        uvbin = self.state / "uv-bin"
-        alias = uvbin / "sneck"
-        self.assertTrue(alias.is_symlink())
-        self.assertEqual(os.readlink(alias), "skills-mgr")
-        (uvbin / "skills-mgr").unlink()
-        (self.state / "uv-tool.skill-control-plane").unlink()
-        self.log.unlink(missing_ok=True)
-        out = self.run_sh("--uninstall").stdout
-        self.assertIn("removed", out)
-        self.assertFalse(os.path.lexists(alias))
-        self.assertNotIn("tool uninstall", " ".join(self.calls()))
-
-    def test_pipx_alias_made_and_uninstall_removes_it_when_tool_is_gone(self):
-        self.add_fake("pipx", FAKE_PIPX)
-        self.run_sh("--version", "1.0.2")
-        pipxbin = self.state / "pipx-bin"
-        alias = pipxbin / "sneck"
-        self.assertTrue(alias.is_symlink())
-        self.assertEqual(os.readlink(alias), "skills-mgr")
-        (pipxbin / "skills-mgr").unlink()
-        (self.state / "pipx-tool.skill-control-plane").unlink()
-        self.log.unlink(missing_ok=True)
-        out = self.run_sh("--uninstall").stdout
-        self.assertIn("removed", out)
-        self.assertFalse(os.path.lexists(alias))
-        self.assertNotIn("uninstall skill-control-plane", " ".join(self.calls()))
 
     def test_foreign_sneck_in_uv_bin_switches_to_venv_or_refuses(self):
         self.add_fake("uv", FAKE_UV)
@@ -940,21 +1093,19 @@ class InstallShTests(unittest.TestCase):
         self.assertFalse(any(c.startswith("install --force") for c in self.calls()))
         self.assertEqual(foreign.read_text(encoding="utf-8"), "other\n")
 
-    def test_each_foreign_command_name_blocks_explicit_uv(self):
+    def test_foreign_old_names_block_uv_only_while_it_holds_the_package(self):
         self.add_fake("uv", FAKE_UV)
-        for name in ("sneck", "skills-mgr", "jackfield"):
-            with self.subTest(name=name):
-                uvbin = self.state / "uv-bin"
-                if uvbin.exists():
-                    shutil.rmtree(uvbin)
-                uvbin.mkdir(parents=True)
-                foreign = uvbin / name
-                foreign.write_text("other\n", encoding="utf-8")
-                self.log.unlink(missing_ok=True)
-                proc = self.run_sh("--method", "uv", expect=1)
-                self.assertIn(str(foreign), proc.stderr)
-                self.assertFalse(any(c.startswith("tool install") for c in self.calls()))
-                self.assertEqual(foreign.read_text(encoding="utf-8"), "other\n")
+        uvbin = self.state / "uv-bin"
+        uvbin.mkdir(parents=True)
+        for name in OLD_COMMANDS:
+            (uvbin / name).write_text("other\n", encoding="utf-8")
+        self.run_sh("--method", "uv")
+        for name in OLD_COMMANDS:
+            self.assertEqual((uvbin / name).read_text(encoding="utf-8"), "other\n")
+        self.log.unlink()
+        proc = self.run_sh("--method", "uv", expect=1)
+        self.assertIn("another program", proc.stderr)
+        self.assertFalse(any(c.startswith("tool install") for c in self.calls()))
 
     def test_method_reuse_keeps_existing_venv_even_with_uv_present(self):
         self.add_fake("python3", FAKE_PYTHON)
@@ -963,23 +1114,6 @@ class InstallShTests(unittest.TestCase):
         self.log.unlink(missing_ok=True)
         self.run_sh()
         self.assertTrue(any(c.startswith("pip -m pip install") for c in self.calls()))
-        self.assertFalse(any(c.startswith("tool install") for c in self.calls()))
-
-    def test_method_reuse_picks_uv_or_pipx_when_they_hold_the_tool(self):
-        self.add_fake("uv", FAKE_UV)
-        self.add_fake("pipx", FAKE_PIPX)
-        self.add_fake("python3", FAKE_PYTHON)
-        (self.state / "uv-tool.skill-control-plane").write_text("skill-control-plane v1.0.2\n- skills-mgr\n", encoding="utf-8")
-        self.run_sh()
-        self.assertTrue(any(c.startswith("tool install") for c in self.calls()))
-        self.assertFalse(any(c.startswith("venv ") for c in self.calls()))
-        # pipx holds it, uv does not
-        self.log.unlink(missing_ok=True)
-        for held in self.state.glob("uv-tool.*"):
-            held.unlink()
-        (self.state / "pipx-tool.skill-control-plane").write_text("skill-control-plane 1.0.2\n", encoding="utf-8")
-        self.run_sh()
-        self.assertTrue(any(c.startswith("install --force") for c in self.calls()))
         self.assertFalse(any(c.startswith("tool install") for c in self.calls()))
 
     def test_explicit_method_wins_over_existing_venv(self):
@@ -997,7 +1131,7 @@ class InstallShTests(unittest.TestCase):
         self.add_fake("python3", FAKE_PYTHON)
         self.run_sh()
         prefix = self.home / ".local/share/sneck-app/venv"
-        marker = prefix / ".skills-manager-install"
+        marker = prefix / RECORD
         self.assertTrue(marker.is_file())
         (prefix / "bin/python").unlink()
         self.log.unlink(missing_ok=True)
@@ -1012,12 +1146,12 @@ class InstallShTests(unittest.TestCase):
         self.run_sh()
         self.assertTrue(marker.is_file())
         self.assertEqual(sum(1 for c in self.calls() if c.startswith("venv ")), 1)
-        self.assertTrue((self.home / ".local/bin/skills-mgr").is_symlink())
+        self.assertTrue((self.home / ".local/bin/sneck").is_symlink())
 
     def test_lock_empty_live_and_stale(self):
         self.add_fake("python3", FAKE_PYTHON)
-        prefix = self.home / ".local/share/skill-control-plane/venv"
-        lock = prefix.with_name("venv.skills-manager-lock")
+        prefix = self.home / ".local/share/sneck-app/venv"
+        lock = prefix.with_name("venv.sneck-lock")
         lock.mkdir(parents=True)
         proc = self.run_sh(expect=1)
         self.assertIn("could not lock", proc.stderr)
@@ -1033,7 +1167,7 @@ class InstallShTests(unittest.TestCase):
         out = self.run_sh().stdout
         self.assertIn("installed:", out)
         self.assertFalse(lock.exists())
-        self.assertTrue((self.home / ".local/bin/skills-mgr").is_symlink())
+        self.assertTrue((self.home / ".local/bin/sneck").is_symlink())
 
     def test_venv_environment_is_neutralised_but_index_is_kept(self):
         self.add_fake("python3", FAKE_PYTHON)
@@ -1068,10 +1202,10 @@ class InstallShTests(unittest.TestCase):
             sum(1 for c in self.calls() if c.startswith("pip -m pip install")), 2
         )
 
-    def test_self_check_accepts_old_doctor_on_an_empty_library(self):
+    def test_self_check_accepts_a_missing_index_report_on_an_empty_library(self):
         self.add_fake("python3", FAKE_PYTHON)
-        out = self.run_sh("--from", "legacy-doctor").stdout
-        self.assertIn("installed: skills-mgr 1.0.2", out)
+        out = self.run_sh("--from", "old-doctor").stdout
+        self.assertIn("installed: sneck 1.1.0", out)
         self.assertEqual(
             sum(1 for c in self.calls() if c.startswith("pip -m pip install")), 1
         )
@@ -1095,7 +1229,7 @@ class InstallShTests(unittest.TestCase):
         self.assertEqual(list(self.home.iterdir()), [])
         out = self.run_sh(extra_env={"SUDO_USER": ""}).stdout
         self.assertIn("running as root", out)
-        self.assertTrue((self.home / ".local/bin/skills-mgr").is_symlink())
+        self.assertTrue((self.home / ".local/bin/sneck").is_symlink())
 
     # --- Python download --------------------------------------------------
 
@@ -1113,7 +1247,7 @@ class InstallShTests(unittest.TestCase):
         )
         self.add_fake("sha256sum", "#!/bin/sh\necho '0000000000000000000000000000000000000000000000000000000000000000  -'\n")
         self.add_fake("tar", "#!/bin/sh\ntouch \"$FAKE_STATE/tar-ran\"\nexit 0\n")
-        data = self.home / ".local/share/skill-control-plane"
+        data = self.home / ".local/share/sneck-app"
         data.mkdir(parents=True)
         leftover = data / ".python.sneck-tmp.999"
         leftover.mkdir()
@@ -1126,13 +1260,13 @@ class InstallShTests(unittest.TestCase):
         self.assertFalse((data / "python").exists())
         self.assertFalse(leftover.exists())
         self.assertFalse((self.state / "tar-ran").exists())
-        self.assertFalse((self.home / ".local/bin/skills-mgr").exists())
+        self.assertFalse((self.home / ".local/bin/sneck").exists())
 
     def test_interrupted_python_download_cleans_up_and_keeps_status(self):
         self._add_platform_fakes()
         self.add_fake("curl", "#!/bin/sh\nexit 23\n")
         self.add_fake("sha256sum", "#!/bin/sh\necho 'x  -'\n")
-        data = self.home / ".local/share/skill-control-plane"
+        data = self.home / ".local/share/sneck-app"
         data.mkdir(parents=True)
         leftover = data / ".python.sneck-tmp.42"
         leftover.mkdir()
@@ -1162,7 +1296,7 @@ class InstallShTests(unittest.TestCase):
             "#!/bin/sh\ndir=\"\"; while [ $# -gt 0 ]; do case \"$1\" in -C) dir=$2; shift 2 ;; *) shift ;; esac; done; "
             "mkdir -p \"$dir/python/bin\"; cp \"$FAKE_STATE/python-source\" \"$dir/python/bin/python3\"; chmod +x \"$dir/python/bin/python3\"\n",
         )
-        data = self.home / ".local/share/skill-control-plane"
+        data = self.home / ".local/share/sneck-app"
         data.mkdir(parents=True)
         leftover = data / ".python.sneck-tmp.7"
         leftover.mkdir()
@@ -1171,17 +1305,17 @@ class InstallShTests(unittest.TestCase):
         self.assertIn("downloading Python 3.13.18", out)
         self.assertIn("about 20-32 MB", out)
         self.assertIn("python-build-standalone", out)
-        self.assertTrue((pydir / ".skills-manager-install").is_file())
+        self.assertTrue((pydir / RECORD).is_file())
         self.assertEqual(
-            (pydir / ".skills-manager-install").read_text(encoding="utf-8"),
-            "skill-control-plane python 1\n",
+            (pydir / RECORD).read_text(encoding="utf-8"),
+            "sneck python 1\n",
         )
         self.assertTrue((pydir / "bin/python3").is_file())
         self.assertFalse(leftover.exists())
-        self.assertTrue((self.home / ".local/bin/skills-mgr").is_symlink())
+        self.assertTrue((self.home / ".local/bin/sneck").is_symlink())
         self.run_sh("--uninstall")
         self.assertFalse(pydir.exists())
-        self.assertFalse((self.home / ".local/bin/skills-mgr").exists())
+        self.assertFalse((self.home / ".local/bin/sneck").exists())
 
     def test_python_download_dry_run_prints_step_and_changes_nothing(self):
         self._add_platform_fakes()
@@ -1199,12 +1333,12 @@ class InstallShTests(unittest.TestCase):
         self.assertEqual([path for path in self.home.rglob("*") if not path.is_dir()], [])
 
     def test_uninstall_clears_an_interrupted_download_but_keeps_a_chosen_parent(self):
-        app = self.home / ".local/share/skill-control-plane"
+        app = self.home / ".local/share/sneck-app"
         (app / ".python.sneck-tmp.123").mkdir(parents=True)
         (app / ".python.sneck-tmp.123" / "python.tar.gz").write_bytes(b"partial")
         chosen = self.home / "my envs"
         (chosen / "venv").mkdir(parents=True)
-        (chosen / "venv" / ".skills-manager-install").write_bytes(b"skill-control-plane venv 1\n")
+        (chosen / "venv" / OLD_RECORD).write_text(OLD_VENV_OWNER, encoding="utf-8")
         self.run_sh("--uninstall", "--method", "venv", "--prefix", str(chosen / "venv"))
         self.assertFalse(app.exists())
         self.assertFalse((chosen / "venv").exists())
@@ -1214,10 +1348,10 @@ class InstallShTests(unittest.TestCase):
         self._add_platform_fakes()
         self.add_fake("curl", "#!/bin/sh\nexit 23\n")
         self.add_fake("sha256sum", "#!/bin/sh\necho 'x  -'\n")
-        app = self.home / ".local/share/skill-control-plane"
+        app = self.home / ".local/share/sneck-app"
         old = app / ".python.sneck-old.99999999"
         old.mkdir(parents=True)
-        (old / ".skills-manager-install").write_text(self._python_owner(), encoding="utf-8")
+        (old / RECORD).write_text(self._python_owner(), encoding="utf-8")
         (old / "previous").write_text("only copy", encoding="utf-8")
         for name in (".python.sneck-old.88888888", ".python.sneck-tmp.user", f".python.sneck-tmp.{os.getpid()}"):
             (app / name).mkdir()
@@ -1234,7 +1368,7 @@ class InstallShTests(unittest.TestCase):
         return line.split("=", 1)[1].strip("\"'") + "\n"
 
     def test_uninstall_keeps_unmarked_python_directory(self):
-        pydir = self.home / ".local/share/skill-control-plane/python"
+        pydir = self.home / ".local/share/sneck-app/python"
         pydir.mkdir(parents=True)
         (pydir / "keep.txt").write_text("keep", encoding="utf-8")
         out = self.run_sh("--uninstall").stdout
@@ -1266,7 +1400,7 @@ class InstallShTests(unittest.TestCase):
         self.add_fake("xcode-select", "#!/bin/sh\nexit 0\n")
         out = self.run_sh().stdout
         self.assertIn("installed:", out)
-        self.assertTrue((self.home / ".local/bin/skills-mgr").is_symlink())
+        self.assertTrue((self.home / ".local/bin/sneck").is_symlink())
 
     # --- structure --------------------------------------------------------
 
@@ -1316,36 +1450,104 @@ class PowerShellInstallerRuntimeTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.local_app_data = self.root / "fixture [parent]"
-        self.prefix = self.local_app_data / "sneck-app" / "venv"
+        self.app = self.local_app_data / "sneck-app"
+        self.prefix = self.app / "venv"
+        self.old_app = self.local_app_data / OLD_DIST
         self.fake_bin = self.root / "fake-bin"
         self.fake_bin.mkdir()
+        self.state = self.root / "state"
+        self.state.mkdir()
         self.log = self.root / "calls.log"
 
     def add_fake_python(self, name: str = "python3") -> None:
         _write_exe(self.fake_bin / name, FAKE_PS_PYTHON)
 
-    def run_ps(self, *args, expect=0, extra_env=None):
+    def env(self, extra: dict | None = None) -> dict:
         env = dict(
             os.environ,
+            HOME=str(self.root),
             LOCALAPPDATA=str(self.local_app_data),
-            SKILLS_MGR_INSTALL_PREFIX="",
+            SNECK_INSTALL_PREFIX="",
+            SNECK_INSTALL_METHOD="",
             FAKE_LOG=str(self.log),
+            FAKE_STATE=str(self.state),
             PATH=str(self.fake_bin) + os.pathsep + os.environ.get("PATH", ""),
         )
-        if extra_env:
-            env.update(extra_env)
+        env.update(extra or {})
+        return env
+
+    def run_ps(self, *args, expect=0, extra_env=None):
+        chosen = any(str(a).startswith("-Method:") for a in args)
         proc = subprocess.run(
             [POWERSHELL, "-NoProfile", "-File", str(INSTALL_PS1),
-             *([] if "-Method:uv" in args else ["-Method", "venv"]), *map(str, args)],
-            env=env,
+             *([] if chosen else ["-Method", "venv"]), *map(str, args)],
+            env=self.env(extra_env),
             capture_output=True, text=True, timeout=120,
         )
         self.assertEqual(proc.returncode, expect, proc.stdout + proc.stderr)
         return proc
 
+    def calls(self) -> list[str]:
+        return self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
+
+    def pip_calls(self) -> list[str]:
+        return [line for line in self.calls() if line.startswith("pip ")]
+
+    @staticmethod
+    def launcher(target: Path) -> bytes:
+        return f'{ALIAS_COMMENT}\r\n@"{target}" %*\r\n'.encode()
+
+    def seed_venv(self, app: Path, *, dist: str = "skill_control_plane",
+                  commands: tuple = ("skills-mgr",), python: bool = False) -> Path:
+        """What an earlier install.ps1 left: environment, launchers, records."""
+        self.add_fake_python()
+        prefix = app / "venv"
+        app.mkdir(parents=True, exist_ok=True)
+        subprocess.run([str(self.fake_bin / "python3"), "-m", "venv", str(prefix)], check=True,
+                       env=self.env({"FAKE_LOG": str(self.root / "seed.log")}))
+        info = prefix / f"Lib/site-packages/{dist}-1.0.2.dist-info"
+        info.mkdir(parents=True)
+        (info / "METADATA").write_text(f"Name: {dist.replace('_', '-')}\n", encoding="utf-8")
+        for name in commands:
+            _write_exe(prefix / "Scripts" / name, _launcher_text("skills-mgr 1.0.2"))
+        if "sneck" not in commands:
+            (prefix / "Scripts/sneck.cmd").write_bytes(
+                f'{ALIAS_COMMENT}\r\n@"%~dp0skills-mgr.exe" %*\r\n'.encode())
+        (prefix / OLD_RECORD).write_bytes(OLD_VENV_OWNER.encode())
+        # Real environments on Linux link lib64 to their library folder.
+        (prefix / "lib64").symlink_to("Lib", target_is_directory=True)
+        (app / "bin").mkdir()
+        for name in ("sneck", "skills-mgr"):
+            (app / "bin" / f"{name}.cmd").write_bytes(self.launcher(prefix / "Scripts" / name))
+        if python:
+            (app / "python/bin").mkdir(parents=True)
+            _write_exe(app / "python/bin/python3", FAKE_PS_PYTHON)
+            (app / "python" / OLD_RECORD).write_bytes(OLD_PYTHON_OWNER.encode())
+        return prefix
+
+    def assert_only_new_venv(self) -> None:
+        self.assertEqual([p.name for p in (self.app / "bin").iterdir()], ["sneck.cmd"])
+        self.assertEqual((self.app / "bin/sneck.cmd").read_bytes(), self.launcher(self.prefix / "Scripts/sneck"))
+        self.assertEqual([p.name for p in (self.prefix / "Lib/site-packages").iterdir()],
+                         ["sneck-1.1.0.dist-info"])
+        self.assertFalse((self.prefix / "Scripts/sneck.cmd").exists())
+        self.assertFalse((self.prefix / OLD_RECORD).exists())
+        self.assertEqual((self.prefix / RECORD).read_bytes(), b"sneck venv 1\n")
+
     def test_powershell_dry_run(self):
         proc = self.run_ps("-DryRun")
         self.assertIn("dry run: nothing was changed", proc.stdout)
+        self.assertFalse(self.local_app_data.exists())
+
+    def test_powershell_releases_before_1_1_0_are_refused(self):
+        wheel = self.root / "skill_control_plane-1.0.2-py3-none-any.whl"
+        wheel.write_bytes(b"")
+        for args in (("-Version", "1.0.2"), ("-Version", "1.0"), ("-Version", "0.9"),
+                     ("-From", "skill-control-plane"), ("-From", wheel)):
+            with self.subTest(args=args):
+                proc = self.run_ps(*args, expect=1)
+                self.assertIn("versions before 1.1.0", proc.stdout + proc.stderr)
+        self.assertEqual(self.calls(), [])
         self.assertFalse(self.local_app_data.exists())
 
     def test_unrelated_environment_entirely_preserved_on_install_and_uninstall(self):
@@ -1357,37 +1559,40 @@ class PowerShellInstallerRuntimeTests(unittest.TestCase):
         self.assertEqual(sorted(path.name for path in self.prefix.iterdir()), ["keep.txt", "pyvenv.cfg"])
 
     def test_marked_partial_environment_can_be_removed_with_literal_paths(self):
-        prefix = self.root / "venv [test]"
-        prefix.mkdir()
-        (prefix / ".skills-manager-install").write_bytes(b"skill-control-plane venv 1\n")
-        (prefix / "partial-file").touch()
-        neighbor = self.root / "venv t"
-        neighbor.mkdir()
-        result = self.run_ps("-Prefix", prefix, "-Uninstall", "-DryRun")
-        self.assertIn("dry run: nothing was changed", result.stdout)
-        self.assertTrue(prefix.is_dir())
-        self.run_ps("-Prefix", prefix, "-Uninstall")
-        self.assertFalse(prefix.exists())
-        self.assertTrue(neighbor.is_dir())
+        for name, record, text in (("venv [test]", OLD_RECORD, OLD_VENV_OWNER),
+                                   ("venv [new]", RECORD, "sneck venv 1\n")):
+            with self.subTest(record=record):
+                prefix = self.root / name
+                prefix.mkdir()
+                (prefix / record).write_bytes(text.encode())
+                (prefix / "partial-file").touch()
+                neighbor = self.root / name.replace("[test]", "t").replace("[new]", "n")
+                neighbor.mkdir()
+                result = self.run_ps("-Prefix", prefix, "-Uninstall", "-DryRun")
+                self.assertIn("dry run: nothing was changed", result.stdout)
+                self.assertTrue(prefix.is_dir())
+                self.run_ps("-Prefix", prefix, "-Uninstall")
+                self.assertFalse(prefix.exists())
+                self.assertTrue(neighbor.is_dir())
 
     def test_shell_removes_old_dedicated_environment_with_product_metadata(self):
-        self.prefix = self.local_app_data / "skill-control-plane" / "venv"
-        scripts = self.prefix / "Scripts"
+        prefix = self.old_app / "venv"
+        scripts = prefix / "Scripts"
         scripts.mkdir(parents=True)
         (scripts / "skills-mgr.exe").touch()
-        (self.prefix / "pyvenv.cfg").write_text("home = legacy\n", encoding="utf-8")
-        dist = self.prefix / "Lib/site-packages/skill_control_plane-1.0.2.dist-info"
+        (prefix / "pyvenv.cfg").write_text("home = legacy\n", encoding="utf-8")
+        dist = prefix / "Lib/site-packages/skill_control_plane-1.0.2.dist-info"
         dist.mkdir(parents=True)
         metadata = dist / "METADATA"
         metadata.write_text("Name: different-project\n\nName: skill-control-plane\n", encoding="utf-8")
         self.assertIn("leaving", self.run_ps("-Uninstall").stdout)
-        self.assertTrue(self.prefix.exists())
+        self.assertTrue(prefix.exists())
         metadata.write_text("Name: skill-control-plane\n", encoding="utf-8")
         self.assertIn("removed", self.run_ps("-Uninstall").stdout)
-        self.assertFalse(self.prefix.exists())
+        self.assertFalse(prefix.exists())
 
     def test_old_custom_environment_with_product_metadata_is_preserved(self):
-        custom = self.local_app_data / "skill-control-plane" / "custom"
+        custom = self.old_app / "custom"
         scripts = custom / "Scripts"
         scripts.mkdir(parents=True)
         (scripts / "skills-mgr.exe").touch()
@@ -1402,7 +1607,7 @@ class PowerShellInstallerRuntimeTests(unittest.TestCase):
         self.prefix.parent.mkdir(parents=True)
         target = self.root / "other-env"
         target.mkdir()
-        (target / ".skills-manager-install").write_bytes(b"skill-control-plane venv 1\n")
+        (target / OLD_RECORD).write_bytes(OLD_VENV_OWNER.encode())
         try:
             self.prefix.symlink_to(target, target_is_directory=True)
         except (OSError, NotImplementedError):
@@ -1410,11 +1615,11 @@ class PowerShellInstallerRuntimeTests(unittest.TestCase):
         self.assertIn("leaving", self.run_ps("-Uninstall").stdout)
         self.assertIn("not an ordinary directory", self.run_ps(expect=1).stderr)
         self.assertTrue(self.prefix.is_symlink())
-        self.assertTrue((target / ".skills-manager-install").is_file())
+        self.assertTrue((target / OLD_RECORD).is_file())
 
     def test_removing_owned_environment_does_not_remove_link_targets(self):
         self.prefix.mkdir(parents=True)
-        (self.prefix / ".skills-manager-install").write_bytes(b"skill-control-plane venv 1\n")
+        (self.prefix / RECORD).write_bytes(b"sneck venv 1\n")
         target = self.root / "external"
         target.mkdir()
         (target / "keep.txt").write_bytes(b"keep")
@@ -1427,186 +1632,182 @@ class PowerShellInstallerRuntimeTests(unittest.TestCase):
         self.assertEqual((target / "keep.txt").read_bytes(), b"keep")
 
     @unittest.skipUnless(os.name == "posix", "uses a POSIX shell fake Python")
-    def test_powershell_venv_creates_alias_and_bin_launchers_then_removes_them(self):
+    def test_powershell_venv_creates_one_launcher_then_removes_it(self):
         self.add_fake_python()
-        proc = self.run_ps("-Version", "1.0.2")
-        self.assertIn("installed: skills-mgr 9.9.9", proc.stdout)
-        scripts = self.prefix / "Scripts"
-        alias = scripts / "sneck.cmd"
-        self.assertEqual(
-            alias.read_text(encoding="utf-8").splitlines(),
-            ["@rem Created by the Sneck installer.", '@"%~dp0skills-mgr.exe" %*'],
-        )
-        bindir = self.local_app_data / "sneck-app" / "bin"
-        skills_launcher = bindir / "skills-mgr.cmd"
-        sneck_launcher = bindir / "sneck.cmd"
-        self.assertTrue(skills_launcher.is_file())
-        self.assertTrue(sneck_launcher.is_file())
-        skills_lines = skills_launcher.read_text(encoding="utf-8").splitlines()
-        self.assertEqual(skills_lines[0], "@rem Created by the Sneck installer.")
-        self.assertIn("Scripts/skills-mgr", skills_lines[1])
+        proc = self.run_ps()
+        self.assertIn("installed: sneck 9.9.9", proc.stdout)
+        self.assert_only_new_venv()
         self.assertIn('$env:Path = "', proc.stdout)
-        self.assertIn(str(bindir), proc.stdout)
+        self.assertIn(str(self.app / "bin"), proc.stdout)
         self.assertIn("next step: run", proc.stdout)
-        self.assertIn("webui", proc.stdout)
-        self.run_ps("-Version", "1.0.2")
-        self.assertTrue(alias.is_file())
-        out = self.run_ps("-Uninstall").stdout
-        self.assertIn("removed", out)
-        self.assertFalse(self.prefix.exists())
-        self.assertFalse(alias.exists())
-        self.assertFalse(skills_launcher.exists())
-        self.assertFalse(sneck_launcher.exists())
+        self.run_ps()
+        self.assert_only_new_venv()
+        self.assertIn("removed", self.run_ps("-Uninstall").stdout)
+        self.assertFalse(self.app.exists())
 
     @unittest.skipUnless(os.name == "posix", "uses a POSIX shell fake Python")
-    def test_powershell_foreign_sneck_cmd_is_warned_and_kept(self):
-        bindir = self.local_app_data / "sneck-app" / "bin"
+    def test_powershell_foreign_sneck_cmd_is_refused_and_kept(self):
+        bindir = self.app / "bin"
         bindir.mkdir(parents=True)
         foreign = bindir / "sneck.cmd"
         foreign.write_text("foreign\n", encoding="utf-8")
         self.add_fake_python()
-        out = self.run_ps().stdout
-        self.assertIn(str(foreign), out)
-        self.assertIn("another program", out)
-        self.assertIn("skills-mgr", out)
+        proc = self.run_ps(expect=1)
+        self.assertIn("is not Sneck's", proc.stdout + proc.stderr)
+        self.assertEqual(self.calls(), [])
+        self.run_ps("-Uninstall")
         self.assertEqual(foreign.read_text(encoding="utf-8"), "foreign\n")
-        self.assertTrue((bindir / "skills-mgr.cmd").is_file())
-        self.run_ps("-Uninstall")
-        self.assertTrue(foreign.exists())
-        self.assertFalse((bindir / "skills-mgr.cmd").exists())
-
-    @unittest.skipUnless(os.name == "posix", "uses a POSIX shell fake Python")
-    def test_powershell_upgrade_swaps_scripts_alias_for_real_launcher(self):
-        self.add_fake_python()
-        self.run_ps("-Version", "1.0.2")
-        scripts = self.prefix / "Scripts"
-        alias = scripts / "sneck.cmd"
-        self.assertTrue(alias.is_file())
-        self.run_ps("-From", "real-sneck")
-        self.assertFalse(alias.exists())
-        self.assertTrue((scripts / "sneck").is_file())
-        self.assertTrue((scripts / "jackfield").is_file())
-        bindir = self.local_app_data / "sneck-app" / "bin"
-        self.assertTrue((bindir / "sneck.cmd").is_file())
-        self.run_ps("-Uninstall")
-        self.assertFalse((bindir / "sneck.cmd").exists())
 
     @unittest.skipUnless(os.name == "posix", "uses a POSIX shell fake Python")
     def test_powershell_self_check_retries_once_then_fails_clearly(self):
         self.add_fake_python()
         proc = self.run_ps("-From", "bad-first")
-        self.assertIn("installed: skills-mgr 9.9.9", proc.stdout)
-        pip_lines = [line for line in self.log.read_text(encoding="utf-8").splitlines() if line.startswith("pip ")]
-        self.assertEqual(len(pip_lines), 2, pip_lines)
-        self.assertIn("--force-reinstall", pip_lines[1])
-        self.log.unlink(missing_ok=True)
+        self.assertIn("installed: sneck 9.9.9", proc.stdout)
+        self.assertEqual(len(self.pip_calls()), 2, self.pip_calls())
+        self.assertIn("--force-reinstall", self.pip_calls()[1])
+        self.run_ps("-Uninstall")
+        self.log.unlink()
         proc = self.run_ps("-From", "always-broken", expect=1)
         self.assertIn("self-check", proc.stdout + proc.stderr)
-        pip_lines = [line for line in self.log.read_text(encoding="utf-8").splitlines() if line.startswith("pip ")]
-        self.assertEqual(len(pip_lines), 2)
+        self.assertEqual(len(self.pip_calls()), 2)
+        self.assertFalse((self.app / "bin/sneck.cmd").exists())
 
     @unittest.skipUnless(os.name == "posix", "uses a POSIX shell fake Python")
-    def test_powershell_uninstall_removes_bin_launchers_when_venv_is_gone(self):
+    def test_powershell_uninstall_removes_the_launcher_when_venv_is_gone(self):
         self.add_fake_python()
         self.run_ps()
         shutil.rmtree(self.prefix)
-        bindir = self.local_app_data / "sneck-app" / "bin"
-        self.assertTrue((bindir / "sneck.cmd").is_file())
-        out = self.run_ps("-Uninstall").stdout
-        self.assertIn("removed", out)
-        self.assertFalse((bindir / "sneck.cmd").exists())
-        self.assertFalse((bindir / "skills-mgr.cmd").exists())
+        self.assertTrue((self.app / "bin/sneck.cmd").is_file())
+        self.assertIn("removed", self.run_ps("-Uninstall").stdout)
+        self.assertFalse((self.app / "bin/sneck.cmd").exists())
 
     @unittest.skipUnless(os.name == "posix", "uses a POSIX shell fake Python")
     def test_powershell_options_work_when_run_as_a_script_block(self):
         # The documented way to pass options; functions there cannot use $script:.
-        bindir = self.local_app_data / "sneck-app" / "bin"
-        bindir.mkdir(parents=True)
-        foreign = bindir / "sneck.cmd"
-        foreign.write_text("foreign\n", encoding="utf-8")
         self.add_fake_python()
-        env = dict(os.environ, LOCALAPPDATA=str(self.local_app_data), SKILLS_MGR_INSTALL_PREFIX="",
-                   FAKE_LOG=str(self.log),
-                   PATH=str(self.fake_bin) + os.pathsep + os.environ.get("PATH", ""))
         command = f"& ([scriptblock]::Create((Get-Content -Raw '{INSTALL_PS1}'))) -Method venv"
-        proc = subprocess.run([POWERSHELL, "-NoProfile", "-Command", command], env=env,
+        proc = subprocess.run([POWERSHELL, "-NoProfile", "-Command", command], env=self.env(),
                               capture_output=True, text=True, timeout=120)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        self.assertRegex(proc.stdout, r"next step: run .*skills-mgr")
-        self.assertEqual(foreign.read_text(encoding="utf-8"), "foreign\n")
-
-    @unittest.skipUnless(os.name == "posix", "uses a POSIX shell fake uv")
-    def test_powershell_uv_alias_goes_to_uvs_folder_and_dry_run_keeps_it(self):
-        tool_bin = self.root / "uv bin"
-        tool_bin.mkdir()
-        _write_exe(self.fake_bin / "uv", f"""#!/bin/sh
-case "$*" in
-  "tool dir --bin") echo "{tool_bin}" ;;
-  "tool dir") echo "{self.root / 'uv tools'}" ;;
-  "tool list") [ ! -e "{tool_bin}/skills-mgr" ] || printf 'skill-control-plane v1.0.2\\n- skills-mgr\\n' ;;
-  "tool install"*) printf '#!/bin/sh\\necho skills-mgr 9.9.9\\n' > "{tool_bin}/skills-mgr"
-                   chmod +x "{tool_bin}/skills-mgr" ;;
-  "tool uninstall"*) rm -f "{tool_bin}/skills-mgr" ;;
-esac
-""")
-        self.run_ps("-Method:uv")
-        alias = tool_bin / "sneck.cmd"
-        self.assertTrue(alias.is_file())
-        self.run_ps("-Method:uv", "-Uninstall", "-DryRun")
-        self.assertTrue(alias.is_file())
-        self.assertTrue((tool_bin / "skills-mgr").is_file())
-        self.run_ps("-Method:uv", "-Uninstall")
-        self.assertFalse(alias.exists())
-
+        self.assertRegex(proc.stdout, r"next step: run .*sneck\.cmd")
+        self.assert_only_new_venv()
 
     @unittest.skipUnless(os.name == "posix", "uses a POSIX shell fake Python")
-    def test_powershell_upgrade_replaces_the_old_package_in_its_own_folder(self):
-        old = self.local_app_data / "skill-control-plane"
-        old.mkdir(parents=True)
+    def test_powershell_environment_variable_chooses_the_prefix(self):
         self.add_fake_python()
-        self.run_ps("-Version", "1.0.2")
-        site = old / "venv/Lib/site-packages"
-        self.assertEqual([p.name for p in site.iterdir()], ["skill_control_plane-1.0.2.dist-info"])
-        self.log.unlink()
-        out = self.run_ps().stdout
-        self.assertIn("replacing the earlier skill-control-plane install", out)
-        self.assertEqual([p.name for p in site.iterdir()], ["sneck-1.1.0.dist-info"])
-        for name in ("jackfield", "skills-mgr", "sneck"):
-            self.assertTrue((old / "venv/Scripts" / name).is_file(), name)
-        self.assertFalse((old / "venv/Scripts/sneck.cmd").exists())
-        self.assertTrue((old / "bin/sneck.cmd").is_file())
-        self.assertFalse((self.local_app_data / "sneck-app").exists())
-        self.run_ps("-Uninstall")
-        self.assertFalse((old / "venv").exists())
+        prefix = self.root / "chosen"
+        self.run_ps(extra_env={"SNECK_INSTALL_PREFIX": str(prefix)})
+        self.assertTrue((prefix / RECORD).is_file())
+        self.assertFalse(self.prefix.exists())
 
-    @unittest.skipUnless(os.name == "posix", "uses a POSIX shell fake uv")
-    def test_powershell_uv_upgrade_reinstalls_after_removing_the_old_tool(self):
-        tool_bin = self.root / "uv bin"
-        tool_bin.mkdir()
-        held = self.root / "held"
-        held.mkdir()
-        (held / "skill-control-plane").touch()
-        _write_exe(self.fake_bin / "uv", f"""#!/bin/sh
-printf '%s\\n' "$*" >> "$FAKE_LOG"
-case "$1 $2" in
-  "tool dir") if [ "${{3:-}}" = --bin ]; then echo "{tool_bin}"; else echo "{self.root / 'uv tools'}"; fi ;;
-  "tool list") for name in "{held}"/*; do [ -e "$name" ] && printf '%s v1\\n' "${{name##*/}}"; done ;;
-  "tool install") : > "{held}/sneck"
-                  printf '#!/bin/sh\\necho skills-mgr 9.9.9\\n' > "{tool_bin}/skills-mgr"
-                  chmod +x "{tool_bin}/skills-mgr" ;;
-  "tool uninstall") rm -f "{held}/$3" "{tool_bin}/skills-mgr" ;;
-esac
-exit 0
-""")
-        self.run_ps("-Method:uv")
-        calls = [c for c in self.log.read_text(encoding="utf-8").splitlines()
-                 if c.startswith(("tool install", "tool uninstall"))]
-        self.assertEqual(calls, [
-            "tool install --force --python >=3.11 sneck",
-            "tool uninstall skill-control-plane",
-            "tool install --force --python >=3.11 sneck",
-        ])
-        self.assertTrue((tool_bin / "skills-mgr").is_file())
+    # --- earlier installs ------------------------------------------------
+
+    @unittest.skipUnless(os.name == "posix", "uses a POSIX shell fake Python")
+    def test_powershell_moves_an_install_from_the_old_app_folder(self):
+        old = self.seed_venv(self.old_app, python=True)
+        out = self.run_ps().stdout
+        self.assertIn("removing the earlier install", out)
+        self.assert_only_new_venv()
+        self.assertFalse(self.old_app.exists(), old)
+
+    @unittest.skipUnless(os.name == "posix", "uses a POSIX shell fake Python")
+    def test_powershell_dry_run_over_an_earlier_install_changes_nothing(self):
+        self.seed_venv(self.old_app, python=True)
+        before = sorted(str(p) for p in self.local_app_data.rglob("*"))
+        out = self.run_ps("-DryRun").stdout
+        self.assertIn("removing the earlier install", out)
+        self.assertEqual(sorted(str(p) for p in self.local_app_data.rglob("*")), before)
+        self.assertEqual(self.calls(), [])
+
+    @unittest.skipUnless(os.name == "posix", "uses a POSIX shell fake Python")
+    def test_powershell_upgrades_an_old_release_in_the_new_folder(self):
+        self.seed_venv(self.app)
+        out = self.run_ps().stdout
+        self.assertIn("replacing the earlier install", out)
+        self.assert_only_new_venv()
+
+    @unittest.skipUnless(os.name == "posix", "uses a POSIX shell fake Python")
+    def test_powershell_failed_move_leaves_the_earlier_install(self):
+        for spec in ("failed-install", "always-broken"):
+            with self.subTest(spec=spec):
+                shutil.rmtree(self.local_app_data, ignore_errors=True)
+                old = self.seed_venv(self.old_app, python=True)
+                before = sorted(str(p) for p in self.old_app.rglob("*"))
+                self.run_ps("-From", spec, expect=1)
+                self.assertEqual(sorted(str(p) for p in self.old_app.rglob("*")), before, old)
+                self.run_ps()
+                self.assert_only_new_venv()
+                self.assertFalse(self.old_app.exists())
+
+    @unittest.skipUnless(os.name == "posix", "uses a POSIX shell fake Python")
+    def test_powershell_uninstall_removes_an_earlier_install(self):
+        self.seed_venv(self.old_app, python=True)
+        self.assertIn("removed", self.run_ps("-Uninstall").stdout)
+        self.assertFalse(self.old_app.exists())
+
+    # --- uv and pipx -----------------------------------------------------
+
+    def seed_tool(self, method: str, dist: str, commands: tuple) -> Path:
+        _write_exe(self.fake_bin / method, FAKE_PS_UV if method == "uv" else FAKE_PS_PIPX)
+        bindir = self.state / f"{method}-bin"
+        venv = self.state / f"{method}-venvs" / dist / "bin"
+        venv.mkdir(parents=True)
+        bindir.mkdir()
+        for name in commands:
+            _write_exe(bindir / f"{name}.exe", _launcher_text("skills-mgr 1.0.2"))
+            (venv / name).touch()
+        if "sneck" not in commands:
+            (bindir / "sneck.cmd").write_bytes(f'{ALIAS_COMMENT}\r\n@"%~dp0skills-mgr.exe" %*\r\n'.encode())
+        listed = "".join(f"- {name}\n" for name in commands) if method == "uv" else ""
+        (self.state / f"{method}-tool.{dist}").write_text(f"{dist} v1.0.2\n{listed}", encoding="utf-8")
+        return bindir
+
+    @unittest.skipUnless(os.name == "posix", "uses POSIX shell fakes")
+    def test_powershell_tool_upgrade_leaves_only_sneck(self):
+        for method in ("uv", "pipx"):
+            for dist, commands in ((OLD_DIST, ("skills-mgr",)), ("sneck", (*OLD_COMMANDS, "sneck"))):
+                with self.subTest(method=method, dist=dist):
+                    shutil.rmtree(self.state)
+                    self.state.mkdir()
+                    bindir = self.seed_tool(method, dist, commands)
+                    self.run_ps(f"-Method:{method}")
+                    self.assertEqual([p.name for p in bindir.iterdir()], ["sneck.exe"])
+                    self.assertEqual([p.name for p in self.state.glob("*-tool.*")], [f"{method}-tool.sneck"])
+
+    @unittest.skipUnless(os.name == "posix", "uses POSIX shell fakes")
+    def test_powershell_old_tool_is_kept_when_the_install_fails(self):
+        for method in ("uv", "pipx"):
+            with self.subTest(method=method):
+                shutil.rmtree(self.state)
+                self.state.mkdir()
+                bindir = self.seed_tool(method, OLD_DIST, ("skills-mgr",))
+                self.run_ps(f"-Method:{method}", "-From", "failed-install", expect=1)
+                self.assertEqual(sorted(p.name for p in bindir.iterdir()), ["skills-mgr.exe", "sneck.cmd"])
+
+    @unittest.skipUnless(os.name == "posix", "uses POSIX shell fakes")
+    def test_powershell_uninstall_removes_the_old_alias_and_dry_run_keeps_it(self):
+        for method in ("uv", "pipx"):
+            with self.subTest(method=method):
+                shutil.rmtree(self.state)
+                self.state.mkdir()
+                bindir = self.seed_tool(method, OLD_DIST, ("skills-mgr",))
+                self.run_ps(f"-Method:{method}", "-Uninstall", "-DryRun")
+                self.assertEqual(sorted(p.name for p in bindir.iterdir()), ["skills-mgr.exe", "sneck.cmd"])
+                self.run_ps(f"-Method:{method}", "-Uninstall")
+                self.assertFalse((bindir / "sneck.cmd").exists())
+
+
+class NameTests(unittest.TestCase):
+    def test_earlier_names_appear_only_in_the_labelled_block(self):
+        pattern = re.compile(r"jackfield|skills[-_. ]?mgr|skills[-_]?manager|skill[-_]control|SKILLS_MGR",
+                             re.IGNORECASE)
+        for script in (INSTALL_SH, INSTALL_PS1):
+            with self.subTest(script=script.name):
+                lines = script.read_text(encoding="utf-8").splitlines()
+                start = next(i for i, line in enumerate(lines) if line.startswith("# --- Names used by earlier"))
+                end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("# ------"))
+                outside = [line for i, line in enumerate(lines) if not start <= i <= end and pattern.search(line)]
+                self.assertEqual(outside, [])
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 """Contract tests for the stdlib frontmatter parser and dumper."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import unittest
 
 from sneck.frontmatter import (

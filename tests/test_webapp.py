@@ -1,5 +1,6 @@
 """REST API tests: serve the real WebAppServer on an ephemeral port."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import io
 import json
 import os
@@ -103,7 +104,7 @@ class SlimListShapeTests(unittest.TestCase):
             "added_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
             "observed_at": "2026-01-01T00:00:00Z",
             "provenance": {"path": "/data/skills/demo", "scope": "global",
-                           "consumer": "skills-manager"},
+                           "consumer": "sneck"},
             "metadata_hash": "m" * 64, "tokens_method": "heuristic", "tokens_pct": 0.0,
         }
         return [agent, global_row]
@@ -204,7 +205,7 @@ class WebAppTestCase(unittest.TestCase):
     def setUpClass(cls):
         cls._tmp = tempfile.TemporaryDirectory()
         cls._env = mock.patch.dict(os.environ, {
-            "SKILLS_MANAGER_DATA": cls._tmp.name, "HOME": str(Path(cls._tmp.name) / "home")})
+            "SNECK_DATA": cls._tmp.name, "HOME": str(Path(cls._tmp.name) / "home")})
         cls._env.start()
         store = Store()
         store.init_db()
@@ -639,7 +640,7 @@ class WebAppTestCase(unittest.TestCase):
 
     def test_zip_import_route_accepts_archive_content(self):
         payload = b"---\nname: web-zip\ndescription: Use this ZIP route test.\n---\nZIP body.\n"
-        manifest = json.dumps({"app": "skills-mgr", "version": "1.0.0", "created": "2026-09-08T00:00:00Z", "skills": [{"name": "web-zip"}]}).encode()
+        manifest = json.dumps({"app": "sneck", "version": "1.0.0", "created": "2026-09-08T00:00:00Z", "skills": [{"name": "web-zip"}]}).encode()
         archive = io.BytesIO()
         with zipfile.ZipFile(archive, "w") as zipped:
             zipped.writestr("manifest.json", manifest)
@@ -765,11 +766,11 @@ class DoctorScopeEnrichmentSeamTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         env = mock.patch.dict(os.environ, {
-            "HOME": self._tmp.name, "SKILLS_MANAGER_DATA": str(Path(self._tmp.name) / "data")})
+            "HOME": self._tmp.name, "SNECK_DATA": str(Path(self._tmp.name) / "data")})
         env.start()
         self.addCleanup(env.stop)
 
-        data_dir = Path(self._tmp.name) / "data" / "skills-manager"
+        data_dir = Path(self._tmp.name) / "data" / "sneck"
         (data_dir / "skills").mkdir(parents=True, mode=0o700)
         self.store = Store(data_dir)
         self.store.init_db()
@@ -840,7 +841,7 @@ class RawRouteErrorContractTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        data_dir = Path(self._tmp.name) / "data" / "skills-manager"
+        data_dir = Path(self._tmp.name) / "data" / "sneck"
         (data_dir / "skills").mkdir(parents=True, mode=0o700)
         self.store = Store(data_dir)
         self.store.init_db()

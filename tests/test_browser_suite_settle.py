@@ -5,6 +5,7 @@ for one of those used the whole fifteen-minute run (2026-12-16). Chrome does the
 same for reads the old page starts after the new page's response has arrived but
 before the browser switches documents (2026-12-22).
 """
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 from pathlib import Path
 import shutil

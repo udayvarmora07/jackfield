@@ -9,6 +9,7 @@ renames and deletions.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import datetime
 import hashlib
 import http.client
@@ -61,8 +62,6 @@ class WarmEndpointCharacterization(unittest.TestCase):
             "HOME": str(self.home),
             "USERPROFILE": str(self.home),
             "SNECK_DATA": str(self.data),
-            "JACKFIELD_DATA": "",
-            "SKILLS_MANAGER_DATA": "",
         })
         env.start()
         self.addCleanup(env.stop)

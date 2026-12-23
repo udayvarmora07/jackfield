@@ -1,5 +1,6 @@
 """Parent relay handling with a fake channel and no upstream transport."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import time
 import unittest

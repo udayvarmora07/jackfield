@@ -24,7 +24,7 @@ Columns: Cr-B create from brief, Cr-X create from example/transcript/demo, Cr-C 
 | uberSKILLS | Y | - | - | Y | - | Y (sandbox) | p (multi-model run + metrics) | - | - | - | - | p (deploy to 8 tools) | - | p | - |
 | SkillCat (Konata9) | - | - | - | - | p (read-only before/after) | - | Y (A-D scoring, pair judge) | p | Y (rules) | Y (skills.sh) | Y | - | - | Y (runtime firing log) | - |
 | Skiller (beautyfree) | - | - | - | - | - | - | - | - | - | Y | p | - | - | - | - |
-| Agent Skills Manager (umutbozdag) | - | - | - | - | - | - | - | - | - | p | - | - | - | - | - |
+| Agent Sneck (umutbozdag) | - | - | - | - | - | - | - | - | - | p | - | - | - | - | - |
 | Skill Dock, AgentSkillsManager (VS Code) | - | - | - | - | - | - | - | - | - | Y | - | - | - | - | - |
 | grimoire (kraitsura) | - | - | - | - | - | - | Y (prompt tests, A/B, cost estimate) | - | - | - | - | - | - | - | - |
 | vercel-labs/skills CLI + skills.sh | - | - | - | - | - | - | - | - | Y (3 audits shown pre-install) | Y (find, leaderboard) | Y (check, update, lock) | Y (many agents) | - | Y (telemetry) | - |
@@ -58,7 +58,7 @@ Columns: Cr-B create from brief, Cr-X create from example/transcript/demo, Cr-C 
 
 **Skiller** (https://github.com/beautyfree/skiller, 57 stars). Desktop manager for 49 agents. Install once and propagate, per-agent copy or wipe, project-scoped skills, edit, browse skills.sh and ClawHub. No AI features in the README.
 
-**Agent Skills Manager** (https://github.com/umutbozdag/agent-skills-manager, 44 stars). Dashboard across 11 tools (skills and rules): CodeMirror editor, enable/disable via `SKILL.md.disabled` (the same trick this manager uses), install from Git, a companion `manage-skills` skill. No AI features.
+**Agent Sneck** (https://github.com/umutbozdag/agent-skills-manager, 44 stars). Dashboard across 11 tools (skills and rules): CodeMirror editor, enable/disable via `SKILL.md.disabled` (the same trick this manager uses), install from Git, a companion `manage-skills` skill. No AI features.
 
 **Skill Dock** (https://github.com/yen0304/Skill-Dock, VS Code/Cursor). Library CRUD, marketplace from Anthropic/OpenAI/Copilot/HF/Vercel sources via the GitHub trees API (no clone), skills.sh search. No AI features.
 
@@ -130,7 +130,7 @@ Columns: Cr-B create from brief, Cr-X create from example/transcript/demo, Cr-C 
 - Concurrency and lockfile bugs in both vercel-labs/skills and APM.
 - Vendor risk (Humanloop) pushes people toward local, filesystem-first tools.
 - uberSKILLS author describes manual SKILL.md management as painful (https://hackernoon.com/lite/i-built-a-visual-workbench-because-managing-claude-code-skills-was-driving-me-crazy). This is a vendor/author blog, not an independent review.
-- No independent user reviews or app-store style ratings were found for any desktop skills manager.
+- No independent user reviews or app-store style ratings were found for any desktop skill manager.
 
 ## 4. Trust and safety patterns seen
 
@@ -173,4 +173,4 @@ Not worth copying for this product: hosted registries and accounts (Humanloop sh
 
 - Several facts come from search snippets or vendor-written comparisons: PromptLayer vs Braintrust claims, Snyk agent-scan data handling, skillsmp catalog size, Tessl pricing, Smithery scan coverage, Cline `.cline/skills`. All are marked [?].
 - GitHub star counts and issue counts are as of 2026-11-22 from `gh api`.
-- No user-review sites (G2, app stores) were found for the desktop skills managers. Praise and complaints come from issues and blog posts only.
+- No user-review sites (G2, app stores) were found for the desktop skill managers. Praise and complaints come from issues and blog posts only.

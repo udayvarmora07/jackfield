@@ -4,6 +4,7 @@
 binds the requested one for the command and restores the previous one after.
 """
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import json
@@ -24,7 +25,7 @@ class CliGlobalStoreBindingTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.stale = tempfile.TemporaryDirectory()
         self.addCleanup(self.stale.cleanup)
-        env = mock.patch.dict(os.environ, {"HOME": self.tmp.name, "SKILLS_MANAGER_DATA": self.tmp.name})
+        env = mock.patch.dict(os.environ, {"HOME": self.tmp.name, "SNECK_DATA": self.tmp.name})
         env.start()
         self.addCleanup(env.stop)
         self.addCleanup(context.set_active_store, None)

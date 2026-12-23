@@ -1,4 +1,5 @@
 """Lifecycle reporting stays conservative and pins remain reversible."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import base64
 import io
 import json

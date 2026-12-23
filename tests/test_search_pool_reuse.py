@@ -6,6 +6,7 @@ bound; without the root, a warm cache turned reuse off for search only.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import tempfile
 import unittest
@@ -24,7 +25,7 @@ class SearchPoolReuseTests(unittest.TestCase):
         (base / "home").mkdir()
         env = mock.patch.dict(os.environ, {
             "HOME": str(base / "home"), "USERPROFILE": str(base / "home"),
-            "SNECK_DATA": str(base / "data"), "JACKFIELD_DATA": "", "SKILLS_MANAGER_DATA": "",
+            "SNECK_DATA": str(base / "data"),
         })
         env.start()
         self.addCleanup(env.stop)

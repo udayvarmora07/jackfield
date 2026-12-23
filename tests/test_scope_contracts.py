@@ -7,6 +7,7 @@ an isolated temporary HOME/data directory.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import tempfile
 import unittest
@@ -24,9 +25,9 @@ class IsolatedScopeTestCase(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self._old_home = os.environ.get("HOME")
-        self._old_data = os.environ.get("SKILLS_MANAGER_DATA")
+        self._old_data = os.environ.get("SNECK_DATA")
         os.environ["HOME"] = self._tmp.name
-        os.environ["SKILLS_MANAGER_DATA"] = str(Path(self._tmp.name) / "data")
+        os.environ["SNECK_DATA"] = str(Path(self._tmp.name) / "data")
         self.store = scopes.Store()
         context.set_active_store(self.store)
         self.store.init_db()
@@ -39,9 +40,9 @@ class IsolatedScopeTestCase(unittest.TestCase):
         else:
             os.environ["HOME"] = self._old_home
         if self._old_data is None:
-            os.environ.pop("SKILLS_MANAGER_DATA", None)
+            os.environ.pop("SNECK_DATA", None)
         else:
-            os.environ["SKILLS_MANAGER_DATA"] = self._old_data
+            os.environ["SNECK_DATA"] = self._old_data
 
     def _root(self, scope_id: str) -> Path:
         if scope_id == "global":
@@ -323,7 +324,7 @@ class TestScopeDiscoveryContracts(IsolatedScopeTestCase):
         result = scopes.sync_skill("deploy", "agents", ["global"])
 
         self.assertEqual(result["synced"], ["global"])
-        env_root = Path(os.environ["SKILLS_MANAGER_DATA"]) / "skills-manager" / "skills"
+        env_root = Path(os.environ["SNECK_DATA"]) / "sneck" / "skills"
         self.assertFalse((env_root / "deploy").is_dir(), "wrote to the env root")
         self.assertTrue((other / "skills" / "deploy").is_dir())
         self.assertEqual([row["name"] for row in injected.list()], ["deploy"])
@@ -371,7 +372,7 @@ class TestScopeDiscoveryContracts(IsolatedScopeTestCase):
 
 class TestGetRawUsesTheBoundStore(IsolatedScopeTestCase):
     def test_global_fallback_never_reads_the_environment_data_root(self):
-        """An indexed row with no directory must not fall back to ``$SKILLS_MANAGER_DATA``."""
+        """An indexed row with no directory must not fall back to ``$SNECK_DATA``."""
         bound_data = Path(self._tmp.name) / "bound"
         bound = scopes.Store(data_dir=bound_data)
         bound.init_db()

@@ -1,14 +1,14 @@
-# Project Review and Recommendations — skills-manager
+# Project Review and Recommendations — Sneck
 
 **Version 1.0.0**
 
-**AI manifest**: Dated review of `skills-manager` on 2026-11-05/06, combining measured results from the lead reviewer, a security and maintainability read-through, and a competitive, open-source and specification sweep. It lists verified state, prioritised recommendations (with an approval flag for anything touching locked constraints), security findings, the competitive landscape, spec compliance, the status of the new `/v2/` interface, and what was not verified. Competitive figures are dated 2026-11-05 and decay quickly. It adds to, and supersedes nothing in, @docs/24-verified-findings-and-competitive-recommendations-2026-10-04.md.
+**AI manifest**: Dated review of `sneck` on 2026-11-05/06, combining measured results from the lead reviewer, a security and maintainability read-through, and a competitive, open-source and specification sweep. It lists verified state, prioritised recommendations (with an approval flag for anything touching locked constraints), security findings, the competitive landscape, spec compliance, the status of the new `/v2/` interface, and what was not verified. Competitive figures are dated 2026-11-05 and decay quickly. It adds to, and supersedes nothing in, @docs/24-verified-findings-and-competitive-recommendations-2026-10-04.md.
 
 ## Executive summary
 
 - **The tree is healthy.** At `781c1ed` on `design/2026-10-15`, 1,234 tests pass and the complexity, docs, design-token and both smoke gates pass.
 - **The largest user-facing cost is payload size.** `GET /api/skills?scope=all` returns 22.7 MB for 2,061 records on the maintainer's machine because bodies are included. Every UI load pays it.
-- **A known product defect is still open.** Native agent disable switches (Codex `[[skills.config]]`, Claude Code `skillOverrides`, OpenCode `permission.skill`) are read nowhere in `skillsmgr/`, so a skill an agent has disabled can be shown as Active.
+- **A known product defect is still open.** Native agent disable switches (Codex `[[skills.config]]`, Claude Code `skillOverrides`, OpenCode `permission.skill`) are read nowhere in `sneck/`, so a skill an agent has disabled can be shown as Active.
 - **Security: two MEDIUM and one LOW-MEDIUM finding.** Tar import can exhaust memory before its caps apply, provenance and source-lock sidecars are accepted unauthenticated from every intake path, and cross-process locks depend on `TMPDIR`. No live Host/Origin bypass was found.
 - **The competitive gap is lockfiles and breadth, not features.** Vercel's `skills-lock.json` and Microsoft APM's `apm.lock.yaml` are the de-facto lock formats; this tool reads neither. Its edge remains local inspection, review-first update, and recovery.
 - **The `/v2/` interface works on the real API** (read, edit, diff, sync, undo verified against an isolated fixture) but is not yet the default route.
@@ -22,7 +22,7 @@
 2. **List payload.** `GET /api/skills?scope=all` returns 22.7 MB (2,061 records, bodies included).
 3. **Hygiene on real data.** 2,061 observed records, 1,763 physical instances, 716 logical names. 289 errors, of which 249 are "'compatibility' must be a string" from about 40 third-party skills (one pack) that write `compatibility` as a mapping. Findings are capped and truncated at 2,000.
 4. **Categories.** All 2,061 records are `uncategorized`, so category grouping carries no information on this machine.
-5. **Native switches.** No code in `skillsmgr/` reads any agent's own enable/disable setting. The defect recorded in the 2026-10-30 user-research entry of @docs/06-progress-log.md is open.
+5. **Native switches.** No code in `sneck/` reads any agent's own enable/disable setting. The defect recorded in the 2026-10-30 user-research entry of @docs/06-progress-log.md is open.
 6. **Repository.** `.git` is 85 MB of loose objects (0 packs). About 18 MB of untracked `prototype-*` and `design-concepts` directories sit in the main checkout. The root holds large historical files: `TODO.md` (1,279 lines), `PLAN.md` (837), the deep audit (2,337) and `AGENTS-1.md` (522 lines, a SaaS template the repo's own log says does not apply). 11 worktrees/branches are outstanding. Five Dependabot PRs have been open since 2026-09-16. Issue #14 (a `localhost` Host alias returns 403) is open.
 
 ## Recommendations
@@ -32,7 +32,7 @@
 | ID | Priority | Area | Recommendation | Evidence | Effort | Approval |
 |---|---|---|---|---|---|---|
 | R1 | P0 | Security | Stream tar iteration in `archive.py` and enforce member and decompressed-byte caps while reading, not after `getmembers()` | S1 below: 13 KB bz2 gave 373 MB RSS | M | no |
-| R2 | P0 | Security | Strip `.skillsmgr-provenance.json` and `.skillsmgr-source-lock.json` at every external intake (`Store.add`, archive import, upload, registry snapshot) | S2 below | M | no |
+| R2 | P0 | Security | Strip `.sneck-provenance.json` and `.sneck-source-lock.json` at every external intake (`Store.add`, archive import, upload, registry snapshot) | S2 below | M | no |
 | R3 | P1 | Performance | Body-less list projection with lazy body fetch for `/api/skills`, keeping an opt-in for full bodies | 22.7 MB per UI load | M | yes if it changes the public list contract |
 | R4 | P1 | Correctness | Read native disable switches (Claude Code `skillOverrides`, OpenCode `permission.skill`, Codex `[[skills.config]]`) into observed state, read-only | Open defect; research sections 3 and 4 | M | yes for Codex TOML via `tomllib` (needs 3.11), unless a tiny read-only extractor is used |
 | R5 | P1 | Security | Move lock files under the validated data dir; add an acquire timeout | S3 below | S | no |
@@ -53,13 +53,13 @@
 
 ## Security findings
 
-**[SPEC]** Each finding was reproduced during the review under an isolated `HOME` and `SKILLS_MANAGER_DATA`. The repro scripts were not retained, so none are committed; treat each as reproduced, not as regression-tested. Severities and file references are from the review.
+**[SPEC]** Each finding was reproduced during the review under an isolated `HOME` and `SNECK_DATA`. The repro scripts were not retained, so none are committed; treat each as reproduced, not as regression-tested. Severities and file references are from the review.
 
 | ID | Severity | Location | Finding | Fix direction |
 |---|---|---|---|---|
 | S1 | MEDIUM | `archive.py:130` | `validate_members` calls `tar.getmembers()` before the 200-member and expanded-size caps apply. A 13 KB bz2 of repeated headers took 373 MB RSS and 49 s; an 800k-member gzip took 18 s and 369 MB. Growth is linear, so a 1–25 MB bz2 could exhaust memory. | Iterate as a stream, cap members and decompressed bytes while reading |
 | S2 | MEDIUM | `store.py` intake, archive import, upload; `registry.validate_snapshot` | The two sidecars are unauthenticated and copied verbatim. Forged provenance made `Store.get` report `registry_provenance` with `hash_verified: true` for a never-fetched skill; a forged lock showed known-verified with a fake git source. `target.physical_path` is never compared to the real path. `registry.validate_snapshot` blocks only the provenance sidecar, not the lock sidecar. | Strip both at external intake; bind to the install by per-install HMAC or path check |
-| S3 | LOW-MEDIUM | `atomic_io.py` | With different `TMPDIR` values the second process acquired the lock after 0.03 s instead of waiting. `/tmp/skillsmgr-locks` has no ownership check: a planted symlink created an empty file at an arbitrary path, and another user could hold a lock forever (no acquire timeout). | Locks under the validated data dir; add a timeout |
+| S3 | LOW-MEDIUM | `atomic_io.py` | With different `TMPDIR` values the second process acquired the lock after 0.03 s instead of waiting. `/tmp/sneck-locks` has no ownership check: a planted symlink created an empty file at an arbitrary path, and another user could hold a lock forever (no acquire timeout). | Locks under the validated data dir; add a timeout |
 | S4 | LOW | `webapp.py` routes | Bodyless POSTs skip the JSON content-type check; `POST /api/trash/purge`, `/api/rebuild` and `/disable` with `text/plain` returned 200 (purge deleted data). Origin and Sec-Fetch-Site still gave 403 cross-site; no live bypass was found. | Enforce content type on every POST |
 | S5 | LOW (latent) | `backup_sync._run_git` | A hostile repository's `core.sshCommand` ran during `git_fetch`. Nothing calls `backup_sync` today. | Disable config-driven execution before wiring |
 | S6 | LOW | JSON parsing; `adapters.project_observation` | Deeply nested JSON gives `RecursionError` (500); `?project=~nouser/x` gives `RuntimeError` because `expanduser` is outside the `try`. Both should be 400. | Bound depth; move `expanduser` inside the guard |
@@ -71,7 +71,7 @@
 
 **[NOTE]** Stars and last-push dates were read via `gh` on 2026-11-05. Items marked `[?]` come from secondary sources.
 
-| Project | Stars / last push | What it does that skills-manager does not |
+| Project | Stars / last push | What it does that Sneck does not |
 |---|---|---|
 | vercel-labs/skills | 38.2k / 11-05 | About 60 agent targets; check/update; `use` without install; private repos; experimental frozen lockfile with content hashes |
 | microsoft/apm | 4.2k / 11-04 | `apm.yml` plus `apm.lock.yaml` across many agents; hidden-Unicode scan; `apm audit` drift check; CycloneDX/SPDX export; policy governance |

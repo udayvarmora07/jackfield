@@ -1,6 +1,6 @@
 """Scope tests for Sneck. Stdlib unittest only (no third-party deps).
 
-Hermetic: HOME and $SKILLS_MANAGER_DATA are redirected to a tmp dir per
+Hermetic: HOME and $SNECK_DATA are redirected to a tmp dir per
 test, so agent-scope writes land in tmp (e.g. tmp/.agents/skills) and the
 global store uses an isolated data dir. The injected global store is reset
 after every test.
@@ -8,6 +8,7 @@ after every test.
 Run:  python3 -m unittest tests.test_web_scopes -v
 """
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import tempfile
 import unittest
@@ -20,15 +21,15 @@ from sneck.store import StoreError
 
 
 class ScopedHomeTestCase(unittest.TestCase):
-    """Base: fresh HOME + SKILLS_MANAGER_DATA per test."""
+    """Base: fresh HOME + SNECK_DATA per test."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self._old_home = os.environ.get("HOME")
-        self._old_data = os.environ.get("SKILLS_MANAGER_DATA")
+        self._old_data = os.environ.get("SNECK_DATA")
         os.environ["HOME"] = self._tmp.name
-        os.environ["SKILLS_MANAGER_DATA"] = str(
+        os.environ["SNECK_DATA"] = str(
             Path(self._tmp.name) / "data"
         )
         context.set_active_store(scopes.Store())
@@ -41,9 +42,9 @@ class ScopedHomeTestCase(unittest.TestCase):
         else:
             os.environ["HOME"] = self._old_home
         if self._old_data is None:
-            os.environ.pop("SKILLS_MANAGER_DATA", None)
+            os.environ.pop("SNECK_DATA", None)
         else:
-            os.environ["SKILLS_MANAGER_DATA"] = self._old_data
+            os.environ["SNECK_DATA"] = self._old_data
 
 
 class TestTwoServersDoNotCrossTalk(ScopedHomeTestCase):
@@ -268,7 +269,7 @@ class TestSymlinkPolicy(ScopedHomeTestCase):
         self.assertTrue(copied.is_symlink())
 
     def test_escaping_link_is_visible_as_drift_instead_of_hidden(self):
-        # `skills-mgr install` produces this shape.
+        # `sneck install` produces this shape.
         outside = Path(self._tmp.name) / "npm-cache"
         self._skill(outside, "myskill", "Installed elsewhere")
         root = Path(self._tmp.name) / ".claude" / "skills"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import itertools
 import json
@@ -95,7 +96,6 @@ def project_case(agents: list[str] | tuple[str, ...] = AGENTS):
         env = mock.patch.dict(os.environ, {
             'HOME': str(home),
             'SNECK_DATA': str(data),
-            'SKILLS_MANAGER_DATA': str(data),
             'XDG_DATA_HOME': str(home / '.local/share'),
             'XDG_CONFIG_HOME': str(home / '.config'),
             'CODEX_HOME': str(home / '.codex'),

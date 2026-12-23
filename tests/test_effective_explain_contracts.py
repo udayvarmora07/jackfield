@@ -17,6 +17,7 @@ All state lives in an isolated temporary HOME/data directory.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import hashlib
 import io
@@ -63,14 +64,14 @@ class ExplainCase(unittest.TestCase):
         self.home.mkdir()
         self.project.mkdir()
         self._old_home = os.environ.get("HOME")
-        self._old_data = os.environ.get("SKILLS_MANAGER_DATA")
+        self._old_data = os.environ.get("SNECK_DATA")
         os.environ["HOME"] = str(self.home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.data)
+        os.environ["SNECK_DATA"] = str(self.data)
         self.addCleanup(self._restore_env)
 
     def _restore_env(self):
         for key, old in (("HOME", self._old_home),
-                         ("SKILLS_MANAGER_DATA", self._old_data)):
+                         ("SNECK_DATA", self._old_data)):
             if old is None:
                 os.environ.pop(key, None)
             else:
@@ -594,9 +595,9 @@ class TestRestExplainSurface(unittest.TestCase):
         skill(cls.project / ".commandcode/skills", "deploy", "winner")
         skill(cls.project / ".agents/skills", "deploy", "loser")
         cls._old_home = os.environ.get("HOME")
-        cls._old_data = os.environ.get("SKILLS_MANAGER_DATA")
+        cls._old_data = os.environ.get("SNECK_DATA")
         os.environ["HOME"] = str(cls.home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(cls.base / "data")
+        os.environ["SNECK_DATA"] = str(cls.base / "data")
         store = Store()
         store.init_db()
         cls.server = WebAppServer(store, port=0)
@@ -610,7 +611,7 @@ class TestRestExplainSurface(unittest.TestCase):
         cls._thread.join(timeout=5)
         cls.server.httpd.server_close()
         cls.tmp.cleanup()
-        for key, old in (("HOME", cls._old_home), ("SKILLS_MANAGER_DATA", cls._old_data)):
+        for key, old in (("HOME", cls._old_home), ("SNECK_DATA", cls._old_data)):
             if old is None:
                 os.environ.pop(key, None)
             else:

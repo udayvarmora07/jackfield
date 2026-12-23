@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import json
@@ -516,7 +517,7 @@ class ScoreAndRecordTests(unittest.TestCase):
         ungraded = iteration / "eval-clean-csv" / "with_skill" / "grading.json"
         self.assertFalse(json.loads(ungraded.read_text())["graded"])
         self.assertEqual(
-            sorted(path.name for path in iteration.rglob("*.skillsmgr-tmp")), []
+            sorted(path.name for path in iteration.rglob("*.sneck-tmp")), []
         )
         self.assertEqual(
             json.loads((iteration / "benchmark.json").read_text())["delta"], 1.0
@@ -618,7 +619,7 @@ class ScoreAndRecordTests(unittest.TestCase):
                 evals.record_runs(workspace, 1, self.cases[:1], self.runs[:1])
 
         self.assertIn("previous iteration is staged at", str(caught.exception))
-        backups = list(workspace.glob("*.skillsmgr-backup"))
+        backups = list(workspace.glob("*.sneck-backup"))
         self.assertEqual(len(backups), 1)
         self.assertTrue((backups[0] / "iteration-1" / "benchmark.json").is_file())
 
@@ -681,14 +682,14 @@ class EvalCliTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        self._old_data = os.environ.get("SKILLS_MANAGER_DATA")
-        os.environ["SKILLS_MANAGER_DATA"] = self._tmp.name
+        self._old_data = os.environ.get("SNECK_DATA")
+        os.environ["SNECK_DATA"] = self._tmp.name
 
     def tearDown(self):
         if self._old_data is None:
-            os.environ.pop("SKILLS_MANAGER_DATA", None)
+            os.environ.pop("SNECK_DATA", None)
         else:
-            os.environ["SKILLS_MANAGER_DATA"] = self._old_data
+            os.environ["SNECK_DATA"] = self._old_data
 
     def invoke(self, argv):
         out, err = io.StringIO(), io.StringIO()
@@ -908,8 +909,8 @@ class EvalRestTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        self._old_data = os.environ.get("SKILLS_MANAGER_DATA")
-        os.environ["SKILLS_MANAGER_DATA"] = self._tmp.name
+        self._old_data = os.environ.get("SNECK_DATA")
+        os.environ["SNECK_DATA"] = self._tmp.name
         from sneck.store import Store
         from sneck.webapp import WebAppServer
 
@@ -929,9 +930,9 @@ class EvalRestTests(unittest.TestCase):
 
     def _restore_env(self):
         if self._old_data is None:
-            os.environ.pop("SKILLS_MANAGER_DATA", None)
+            os.environ.pop("SNECK_DATA", None)
         else:
-            os.environ["SKILLS_MANAGER_DATA"] = self._old_data
+            os.environ["SNECK_DATA"] = self._old_data
 
     def _stop_server(self):
         self.server.shutdown()

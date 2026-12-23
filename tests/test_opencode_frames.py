@@ -1,3 +1,4 @@
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import socket
 import struct
 import threading

@@ -128,7 +128,7 @@ a{color:var(--accent);text-underline-offset:3px}
 <div class="logo">{logo}</div>
 <h1>Sneck brand kit</h1>
 <p class="lead">A sneck is a door latch in the north of England and Scotland. The word also means a nose. The n is a door with a face, and the gap you would walk through is its nose. It is awake when something is on and asleep when it is off.</p>
-<p>The maintainer chose the name, the drawing (1A, the n is the face) and Cottage blue on 12 December 2026. The files are in <code>branding/sneck/kit</code> in the repository; this page shows them. It replaces the Jackfield brand kit.</p>
+<p>The maintainer chose the name, the drawing (1A, the n is the face) and Cottage blue on 12 December 2026. The files are in <code>branding/sneck/kit</code> in the repository; this page shows them. It replaces the earlier brand kit.</p>
 
 <section><h2>The logo on any ground</h2>
 <div class="grounds">
@@ -175,9 +175,6 @@ a{color:var(--accent);text-underline-offset:3px}
 
 <section><h2>Please don’t</h2>
 <ul class="plain">{dont}</ul></section>
-
-<section><h2>Names before this one</h2>
-<p>Skills Manager was the first name. Jackfield replaced it in November 2026, with the Field J logo; that work is kept on the Name and Logo page. Sneck replaced Jackfield on 12 December 2026.</p></section>
 
 <section><h2>Not done</h2>
 <p>The name and the drawing have had a basic search, not a legal trademark check.</p></section>

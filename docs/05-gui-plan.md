@@ -2,7 +2,7 @@
 
 **Version 0.2.0**
 
-**AI manifest**: **[NOTE] SUPERSEDED on 2026-08-14.** The GTK4 GUI plan is dead. The GUI is now a **local web UI** — see @docs/08-web-ui.md for the architecture, REST API, and frontend map. This file is kept only as a historical record of the abandoned approach (toolkit fights, `set_data` unsupported, Popover API differences — receipts in @docs/06-progress-log.md). `skillsmgr/gui.py` was deleted; the `gui` CLI command is now an alias of `webui`.
+**AI manifest**: **[NOTE] SUPERSEDED on 2026-08-14.** The GTK4 GUI plan is dead. The GUI is now a **local web UI** — see @docs/08-web-ui.md for the architecture, REST API, and frontend map. This file is kept only as a historical record of the abandoned approach (toolkit fights, `set_data` unsupported, Popover API differences — receipts in @docs/06-progress-log.md). `sneck/gui.py` was deleted; the `gui` CLI command is now an alias of `webui`.
 
 *Historical content below (from v0.1.0).*
 
@@ -14,7 +14,7 @@
 - Use only the `Store` public API (docs/04-store-api.md); no direct `Path`/`sqlite3` access.
 - Surface `StoreError`/`SkillNotFound` as clean dialogs — never raw tracebacks.
 - No new Store methods, CLI commands, or schema changes without approval.
-- `python3 -m skillsmgr gui` must not regress the CLI (`--help` unchanged).
+- `python3 -m sneck gui` must not regress the CLI (`--help` unchanged).
 
 ## Window / view mapping
 
@@ -55,8 +55,8 @@
 ## Milestone 3 iteration loop
 
 1. Run `python3 smoke_store.py` (must pass; store.py untouched unless a real bug is found).
-2. Run `python3 -m skillsmgr --help` — no CLI regression.
-3. Launch `python3 -m skillsmgr gui`; exercise every row of the mapping table above.
+2. Run `python3 -m sneck --help` — no CLI regression.
+3. Launch `python3 -m sneck gui`; exercise every row of the mapping table above.
 4. Fix every error found; log each iteration (date, what, result) in @docs/06-progress-log.md.
 5. Loop until zero errors/bugs remain.
 

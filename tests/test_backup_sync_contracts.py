@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import shutil
 import subprocess
@@ -170,7 +171,7 @@ class BackupSyncContracts(unittest.TestCase):
             )
             self.assertTrue(result["committed"])
             self.assertIn("Updated", (target / "SKILL.md").read_text(encoding="utf-8"))
-            self.assertTrue((target / ".skillsmgr-source-lock.json").is_file())
+            self.assertTrue((target / ".sneck-source-lock.json").is_file())
             self.assertTrue(Path(result["snapshot"]).is_dir())
             with self.assertRaisesRegex(BackupSyncError, "already been committed"):
                 read_sync_review(root, review["review_id"])

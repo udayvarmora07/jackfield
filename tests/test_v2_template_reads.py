@@ -1,5 +1,6 @@
 """Real HTTP regressions for the template read used by v2 creation."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 from pathlib import Path
 import tempfile

@@ -40,7 +40,7 @@ Three parallel reviews covered public user reports, comparable products, and
 integration feasibility. The product claims below come from vendor docs and
 published source. GitHub issues illustrate actual reported problems and requests.
 They cannot estimate prevalence or willingness to pay. The benchmarks measure
-their own configurations and datasets. No Skills Manager participants were
+their own configurations and datasets. No Sneck participants were
 interviewed, competitor accounts exercised, or paid model calls made for this
 study. The prior research and pilot plan are available in
 [the AI catalogue](39-ai-features-research-and-catalogue-2026-11-09.md) and
@@ -57,7 +57,7 @@ study. The prior research and pilot plan are available in
 
 ### What already exists elsewhere
 
-| Reference | Published capability | Pattern for Skills Manager |
+| Reference | Published capability | Pattern for Sneck |
 |---|---|---|
 | [Anthropic skill-creator](https://github.com/anthropics/skills/blob/main/skills/skill-creator/SKILL.md) and [Agent Skills authoring guide](https://agentskills.io/skill-creation/optimizing-descriptions) | Draft and edit, evaluate realistic prompts, compare variants, and tune triggering. Anthropic uses the old version as a baseline for edits and a no-skill condition for new skills. | Bring old versus proposed and with versus without comparisons into the editor. Give authors direct access to the outputs that explain a score. |
 | [ChatGPT Skills](https://help.openai.com/en/articles/20001066-skills-in-chatgpt), [Record & Replay](https://learn.chatgpt.com/docs/extend/record-and-replay), and [OpenAI skill eval guide](https://developers.openai.com/blog/eval-skills) | Skill creation and updating, capturing a demonstrated workflow, and guidance for inspecting traces and checking results. | Start with selected source material or examples. Make transcript import a deliberate, bounded workflow once the editor is working. |
@@ -65,7 +65,7 @@ study. The prior research and pilot plan are available in
 | [Promptfoo](https://www.promptfoo.dev/docs/usage/prompt-optimization/) and [LangSmith Prompt & Context Hub](https://docs.langchain.com/langsmith/prompt-context-hub) | Failure-driven candidate testing and validation splits, plus versioned prompts and promotion between environments. | Keep cases and evidence attached to revisions. Make cross-model comparison and team promotion follow a reliable local comparison flow. |
 | [Vercel Skills](https://github.com/vercel-labs/skills), [GitHub CLI](https://github.blog/changelog/2026-04-16-manage-agent-skills-with-github-cli/), [Microsoft APM](https://microsoft.github.io/apm/about/compared/) and [Cisco Skill Scanner](https://github.com/cisco-ai-defense/skill-scanner) | Discovery and installs, revision pinning, lockfile and integrity workflows, and layered defensive scanning, respectively. | Build on source and integrity facts. Use AI to explain relevance, incompatibilities, and concrete changes in behavior or capabilities. |
 
-## Current Skills Manager baseline
+## Current Sneck baseline
 
 | Existing behavior | Gap to close |
 |---|---|

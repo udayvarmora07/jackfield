@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlparse
 
+from . import earlier_names
 from . import sidecar_binding
 from .atomic_io import is_sha256_hex
 from .errors import StoreError
@@ -223,7 +224,7 @@ def _local_file_manifest(root: Path) -> tuple[list[dict], str]:
     except OSError as exc:
         raise RegistryError(f"could not inspect skill files: {exc}") from exc
     for path in paths:
-        if path.name == PROVENANCE_FILENAME:
+        if path.name in (PROVENANCE_FILENAME, earlier_names.PROVENANCE):
             continue
         relative = path.relative_to(root).as_posix()
         safe_join(root, relative)
@@ -299,6 +300,7 @@ def write_provenance(skill_dir: str | Path, provenance: dict) -> Path:
         Path(temporary).unlink(missing_ok=True)
         raise RegistryError(f"could not write registry provenance: {exc}") from exc
     sidecar_binding.bind_or_remove(root, PROVENANCE_FILENAME, destination, encoded, RegistryError)
+    earlier_names.drop_earlier_sidecar(root, PROVENANCE_FILENAME)
     return destination
 
 def _with_install_binding(value: dict, root: Path, raw: bytes) -> dict:
@@ -324,12 +326,10 @@ def locate_sidecar(skill_dir: str | Path) -> tuple[Path, Path] | None:
     the ``lstat``.
     """
     raw_dir = os.fspath(skill_dir)
-    if raw_dir and not raw_dir.startswith("~") and not os.path.lexists(
-        os.path.join(raw_dir, PROVENANCE_FILENAME)
-    ):
+    if raw_dir and not raw_dir.startswith("~") and not earlier_names.has_sidecar(raw_dir, PROVENANCE_FILENAME):
         return None
     root = Path(skill_dir).expanduser()
-    path = root / PROVENANCE_FILENAME
+    path = earlier_names.sidecar(root, PROVENANCE_FILENAME)
     return (root, path) if os.path.lexists(path) else None
 
 def read_provenance(skill_dir: str | Path) -> dict | None:

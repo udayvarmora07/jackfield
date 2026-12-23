@@ -9,6 +9,7 @@ Chromium-family browser exists, and no packaging change.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import ast
 import contextlib
 import io
@@ -202,10 +203,10 @@ class UnbundledBoundaryTests(unittest.TestCase):
         )
 
     def test_no_new_console_script_is_added(self):
-        # `sneck` and its earlier names `jackfield` and `skills-mgr` are one CLI entry point.
+        # `sneck` is the one CLI entry point.
         self.assertEqual(
             self.pyproject()["project"]["scripts"],
-            {"sneck": "sneck.cli:main", "jackfield": "sneck.cli:main", "skills-mgr": "sneck.cli:main"},
+            {"sneck": "sneck.cli:main"},
             "no new console entry point: `sneck webui` remains canonical",
         )
 

@@ -1,4 +1,4 @@
-# AI Across Every Skills Manager Feature
+# AI Across Every Sneck Feature
 
 **Version 0.1.1**
 
@@ -14,7 +14,7 @@ maintainer approval under `AGENTS.md` are listed in their own section.
 
 ## Recommendation
 
-Skills Manager already covers authoring well. It can draft, make reviewed edits
+Sneck already covers authoring well. It can draft, make reviewed edits
 to one exact copy, compare versions, diagnose why a skill did not run, and
 explain sync differences. The new evidence points at what happens **after** a
 skill exists. Libraries grow faster than anyone audits them. Skills quietly
@@ -56,7 +56,7 @@ logged into.
 | Pass | Model | Coverage | Limits |
 |---|---|---|---|
 | User demand | Sonnet 5.5 | GitHub issues (claude-code, skills, codex, opencode, gemini-cli, vercel-labs/skills), HN, Cursor forum, Product Hunt, dev blogs | Reddit threads could not be retrieved. Reaction counts on skill issues are low everywhere (highest +11). |
-| Competitors | Sonnet 5.5 | About 35 products: skill managers, registries, scanners, IDE rule generators, prompt-ops platforms | No independent user reviews of any desktop skills manager exist; praise and complaints come from issues and author blogs |
+| Competitors | Sonnet 5.5 | About 35 products: skill managers, registries, scanners, IDE rule generators, prompt-ops platforms | No independent user reviews of any desktop skill manager exist; praise and complaints come from issues and author blogs |
 | Literature | Sonnet 5.5 | arXiv 2025–2026, engineering blogs, eval practitioners | Abstracts only, no full texts. Numbers marked [abstract] were not checked against the full paper. |
 | UX patterns | Haiku 5.5 | Cursor, Zed, Linear, Copilot, Raycast, Apple Writing Tools, Shape of AI, Microsoft HAX | Several design-guideline pages did not load. Pattern names from them are secondhand. |
 

@@ -1,4 +1,5 @@
 """Browser baseline contracts, executed against the shipped pure JS model."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 from pathlib import Path
 import shutil
 import subprocess

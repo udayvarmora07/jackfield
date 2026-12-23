@@ -1,4 +1,4 @@
-# Jackfield Feature Audit
+# Sneck Feature Audit
 
 **Version 1.0.0**
 
@@ -128,9 +128,9 @@ save and stale Undo.
 ## Remaining acceptance
 
 **[NOTE]** No open GitHub issues or pull requests appeared during the audit.
-@task.md is the live backlog. `TODO.md` retains the earlier milestones.
-The public project lookups returned HTTP 404 for `jackfield` on PyPI and
-TestPyPI, and HTTP 200 for `skill-control-plane` on PyPI. A pending publisher
+@task.md is the live backlog.
+The public project lookups returned HTTP 404 for the planned name on PyPI and
+TestPyPI, and HTTP 200 for the published one. A pending publisher
 leaves the name available until the first publication.
 [PyPI trusted publisher documentation](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/).
 

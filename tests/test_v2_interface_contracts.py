@@ -6,6 +6,7 @@ Behavioural checks run the checked-in ``model.js`` under Node with the real
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import re
 import shutil
@@ -1243,12 +1244,12 @@ class ServedTests(unittest.TestCase):
 
         # Isolate HOME as well as the data root: scope-aware routes read the
         # real agent folders otherwise (see test_web_client_contracts).
-        cls._old = {k: os.environ.get(k) for k in ("HOME", "SKILLS_MANAGER_DATA")}
+        cls._old = {k: os.environ.get(k) for k in ("HOME", "SNECK_DATA")}
         cls.tmp = tempfile.TemporaryDirectory()
         os.environ["HOME"] = cls.tmp.name
         data = Path(cls.tmp.name) / "data"
         data.mkdir(mode=0o700)
-        os.environ["SKILLS_MANAGER_DATA"] = str(data)
+        os.environ["SNECK_DATA"] = str(data)
         cls.store = Store()
         cls.store.init_db()
         cls.server = WebAppServer(cls.store, port=0)

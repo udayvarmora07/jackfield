@@ -6,6 +6,7 @@ mechanism, so they hold however the walk is implemented.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import bz2
 import gzip
 import io

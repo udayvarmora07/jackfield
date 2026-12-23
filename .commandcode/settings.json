@@ -2,8 +2,8 @@
   "permissions": {
     "allow": [
       "Shell(python3 smoke_store.py 2 >& 1)",
-      "Shell(python3 -m skillsmgr --help 2 >& 1)",
-      "Shell(python3 -m py_compile skillsmgr/*.py tests/*.py check_docs.py)"
+      "Shell(python3 -m sneck --help 2 >& 1)",
+      "Shell(python3 -m py_compile sneck/*.py tests/*.py check_docs.py)"
     ],
     "deny": [],
     "defaultMode": "default"

@@ -1,5 +1,6 @@
 """HTTP contract for the Skill page's exact filesystem reader."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import threading
 import urllib.error

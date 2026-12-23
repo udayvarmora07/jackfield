@@ -24,13 +24,11 @@
   };
   var DEFAULTS = { theme: "system", textSize: "standard", locale: "system" };
 
-  // One-time move of values saved under the keys used before the Sneck name. An
+  // One-time move of values saved under the keys used by earlier releases. An
   // old key is removed only after its new key holds a value, so nothing is lost
   // when storage is full or blocked. aiTarget is a short-lived sessionStorage
   // handoff and is not carried over.
   var MOVED = {
-    "jackfield-first-table": KEYS.firstTable,
-    "jackfield-last-library-backup": KEYS.lastLibraryBackup,
     "skillsmgr-theme": KEYS.theme,
     "skillsmgr-text-size": KEYS.textSize,
     "skillsmgr-locale": KEYS.locale,

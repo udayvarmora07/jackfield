@@ -1,5 +1,6 @@
 """Reported CLI failures exercised with temporary HOME and data roots."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import json
@@ -20,7 +21,7 @@ class CliContinuationTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         env = patch.dict(os.environ, {"HOME": str(self.root / "home"),
-                                    "SKILLS_MANAGER_DATA": str(self.root / "data")})
+                                    "SNECK_DATA": str(self.root / "data")})
         env.start()
         self.addCleanup(env.stop)
         self.store = Store()
@@ -156,9 +157,9 @@ class CliContinuationTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(out, "")
         self.assertNotIn("Errno", err)
-        self.assertNotIn(".skillsmgr-export", err)
+        self.assertNotIn(".sneck-export", err)
         self.assertTrue(target.is_dir())
-        self.assertFalse(list(self.root.glob(".*.skillsmgr-export")))
+        self.assertFalse(list(self.root.glob(".*.sneck-export")))
 
 
 if __name__ == "__main__":

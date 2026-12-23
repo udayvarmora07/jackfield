@@ -6,6 +6,7 @@ description shares the most words with a request, so a better description
 measurably wins more prompts -- which is exactly what the verified rewrite
 must prove before it recommends anything.
 """
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import http.server
 import json
 import os
@@ -168,9 +169,9 @@ class AiFeatureTests(unittest.TestCase):
         self.home.mkdir(mode=0o700)
         self.data = base / "data"
         self.data.mkdir(mode=0o700)
-        self._old = {k: os.environ.get(k) for k in ("HOME", "SKILLS_MANAGER_DATA", "ANTHROPIC_API_KEY")}
+        self._old = {k: os.environ.get(k) for k in ("HOME", "SNECK_DATA", "ANTHROPIC_API_KEY")}
         os.environ["HOME"] = str(self.home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.data)
+        os.environ["SNECK_DATA"] = str(self.data)
         os.environ.pop("ANTHROPIC_API_KEY", None)
         context.set_active_store(None)
         self.addCleanup(self._restore)

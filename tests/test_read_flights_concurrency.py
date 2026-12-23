@@ -5,6 +5,7 @@ The last contract guards the memory behaviour: the owner publishes one shared
 snapshot and each waiter copies it after waking, instead of the owner building
 and holding every waiter's copy at once.
 """
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import threading
 import time
 import unittest

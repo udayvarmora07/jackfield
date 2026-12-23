@@ -1,4 +1,5 @@
 """Every AI panel sends only what it previewed, once, and only with its plan."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import shutil
 import subprocess
 import unittest

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import tempfile
 import unittest
@@ -55,8 +56,8 @@ class SourceUpdateContracts(unittest.TestCase):
 
     def test_prepare_stages_private_candidate_preserves_activation_and_apply_is_snapshot_backed(self):
         source = self._source(disabled=True)
-        (source / ".skillsmgr-provenance.json").write_text("untrusted", encoding="utf-8")
-        (source / ".skillsmgr-source-lock.json").write_text("untrusted", encoding="utf-8")
+        (source / ".sneck-provenance.json").write_text("untrusted", encoding="utf-8")
+        (source / ".sneck-source-lock.json").write_text("untrusted", encoding="utf-8")
         result = self._prepare(source)
 
         self.assertEqual(result["review_state"], "pending")
@@ -66,8 +67,8 @@ class SourceUpdateContracts(unittest.TestCase):
         review_dir = self.data / "source-update-reviews" / result["review_id"]
         self.assertTrue((review_dir / "candidate" / "SKILL.md").is_file())
         self.assertFalse((review_dir / "candidate" / "SKILL.md.disabled").exists())
-        self.assertFalse((review_dir / "candidate" / ".skillsmgr-provenance.json").exists())
-        self.assertFalse((review_dir / "candidate" / ".skillsmgr-source-lock.json").exists())
+        self.assertFalse((review_dir / "candidate" / ".sneck-provenance.json").exists())
+        self.assertFalse((review_dir / "candidate" / ".sneck-source-lock.json").exists())
         if os.name == "posix":
             self.assertEqual(review_dir.stat().st_mode & 0o777, 0o700)
             self.assertEqual((review_dir / "review.json").stat().st_mode & 0o777, 0o600)

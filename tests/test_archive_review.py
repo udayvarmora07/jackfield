@@ -1,4 +1,5 @@
 """Checked archive previews bind the payload and the observed destinations."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import errno
 import tempfile
 import json

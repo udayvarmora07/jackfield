@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import os
@@ -26,9 +27,9 @@ class BatchSixCase(unittest.TestCase):
         self.base = Path(self._tmp.name)
         self.home = self.base / "home"
         self.home.mkdir()
-        self._old = {key: os.environ.get(key) for key in ("HOME", "SKILLS_MANAGER_DATA")}
+        self._old = {key: os.environ.get(key) for key in ("HOME", "SNECK_DATA")}
         os.environ["HOME"] = str(self.home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.base / "data")
+        os.environ["SNECK_DATA"] = str(self.base / "data")
         context.set_active_store(None)
         self.addCleanup(self._restore_env)
 
@@ -114,7 +115,7 @@ class ConcurrentMutationResilienceTests(BatchSixCase):
         store.remove("residue")
         trash_dirs = sorted((store.data_dir / "trash").iterdir())
         self.assertTrue(trash_dirs, "the trash copy must exist for this regression")
-        stale = store.trash_dir / ".SKILL.md.abc123.skillsmgr-tmp"
+        stale = store.trash_dir / ".SKILL.md.abc123.sneck-tmp"
         stale.write_text("half-written", encoding="utf-8")
         recovered = trash_dirs[-1] / stale.name
         recovered.write_text("only copy of this file", encoding="utf-8")
@@ -131,7 +132,7 @@ class ConcurrentMutationResilienceTests(BatchSixCase):
         stderr = io.StringIO()
         with contextlib.redirect_stderr(stderr):
             store.resync()
-        self.assertIn("skillsmgr-tmp", stderr.getvalue(), "the sweep must be reported")
+        self.assertIn("sneck-tmp", stderr.getvalue(), "the sweep must be reported")
         self.assertFalse(stale.exists(), "resync must clear abandoned residue")
         self.assertEqual(recovered.read_text(encoding="utf-8"), "only copy of this file")
 
@@ -144,7 +145,7 @@ class ConcurrentMutationResilienceTests(BatchSixCase):
         # than the documented grace window are abandoned.
         store = self._store()
         store.create("live-artifact", "A skill with a live staging file.")
-        fresh = store.skills_dir / ".SKILL.md.live.skillsmgr-tmp"
+        fresh = store.skills_dir / ".SKILL.md.live.sneck-tmp"
         fresh.write_text("mid-write", encoding="utf-8")
 
         store.resync()
@@ -209,7 +210,7 @@ class SyncFailureHandlingTests(BatchSixCase):
         root = self.home / ".agents" / "skills"
         root.mkdir(parents=True)
         destination = root / "collision"
-        backup = root / ".collision.skillsmgr-backup"
+        backup = root / ".collision.sneck-backup"
         copy = scopes.copy_skill_tree
 
         def copy_then_create_destination(source, stage):
@@ -225,7 +226,7 @@ class SyncFailureHandlingTests(BatchSixCase):
 
         self.assertEqual((destination / "SKILL.md").read_text(encoding="utf-8"), "external document")
         self.assertEqual((backup / "keep.txt").read_text(encoding="utf-8"), "external backup")
-        self.assertFalse((root / ".collision.skillsmgr-stage").exists())
+        self.assertFalse((root / ".collision.sneck-stage").exists())
 
     def test_non_force_collision_at_rename_preserves_nonempty_destination(self):
         scopes.library_store().create("late", "A skill synced to an empty target.")
@@ -244,13 +245,13 @@ class SyncFailureHandlingTests(BatchSixCase):
                 scopes.sync_skill("late", "global", ["agents"])
 
         self.assertEqual((destination / "SKILL.md").read_text(encoding="utf-8"), "late document")
-        self.assertFalse((root / ".late.skillsmgr-stage").exists())
+        self.assertFalse((root / ".late.sneck-stage").exists())
 
     def test_non_force_success_does_not_retire_new_external_backup(self):
         scopes.library_store().create("backup-race", "A skill synced to an empty target.")
         root = self.home / ".agents" / "skills"
         root.mkdir(parents=True)
-        backup = root / ".backup-race.skillsmgr-backup"
+        backup = root / ".backup-race.sneck-backup"
         copy = scopes.copy_skill_tree
 
         def copy_then_create_backup(source, stage):
@@ -284,7 +285,7 @@ class SyncFailureHandlingTests(BatchSixCase):
                 scopes.sync_skill("linkrace", "global", ["agents"])
 
         self.assertTrue(destination.is_symlink())
-        self.assertFalse((root / ".linkrace.skillsmgr-stage").exists())
+        self.assertFalse((root / ".linkrace.sneck-stage").exists())
 
     def _read_only(self, scope_id: str) -> Path:
         """Create an existing scope root that cannot be written to."""

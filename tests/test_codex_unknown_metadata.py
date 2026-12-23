@@ -1,6 +1,7 @@
 """Conservative Codex listing estimates when invocation metadata is unread."""
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import tempfile
 import unittest

@@ -1,4 +1,5 @@
 """Local scans and the optional model preview reject stale UI responses."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import shutil
 import subprocess
 import unittest

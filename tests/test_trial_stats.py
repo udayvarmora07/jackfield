@@ -1,4 +1,5 @@
 """Paired trial statistics: verdicts, intervals and flags."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import random
 import unittest
 

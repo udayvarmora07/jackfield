@@ -1,4 +1,5 @@
 """Relay validation without launching a provider or opening a listener."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import io
 from email.message import Message
 from types import SimpleNamespace

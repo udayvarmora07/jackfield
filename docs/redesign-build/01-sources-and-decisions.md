@@ -14,23 +14,16 @@ questions that still need the maintainer are in
 
 | Record | Version | Notes |
 |---|---|---|
-| Design system artifact | v13, `lastChange` 2026-11-27 | Renamed to Sneck; adds statuses Version 1, Version 2, Unknown, Working; SidePanel states Evenly split, Unknown, Working, Failed; Sneck lockup in Navigation. Its `tokens.json` still says `"name": "Skills Manager"` (a label only; values are current) |
+| Design system artifact | v13, `lastChange` 2026-11-27 | Adds statuses Version 1, Version 2, Unknown, Working; SidePanel states Evenly split, Unknown, Working, Failed; Sneck lockup in Navigation. Its `tokens.json` `name` still has the earlier name (a label only; values are current) |
 | Canvas artifact | v58 | 50 approved boards: A01–A16 / D01–D16 and ATA-01…09 / ATD-01…09 |
 | `designs/final/` | Tracked v58 baseline in `4417012` | The board inventory records 50 sources, including four with normalized sample paths (ATA-07/08 and ATD-07/08). The 2026-11-27 comparison checked A01, A15, A16, ATA-01, ATA-05, D01 and ATD-09 by SHA-256. |
 | `ux-brief.md`, `design-brief.md`, `requirements.md` | 2026-11-24 + Agent tracking 2026-11-26 | Use the Sneck name. `design-brief.md` still cites DS v11 for tracking; v13 supersedes it |
-| `ui-progress.md` | Round 6 done | Title still says "Skills Manager" |
-| `branding/jackfield/kit/` | Committed (`8ba0bc8`) | Logo files and `GUIDELINES.md` |
+| `ui-progress.md` | Round 6 done | Current |
 
 ## Stale records
 
 **[SPEC]** Do not build from these where they disagree with the records above:
 
-- `handoff/` (packaged 2026-11-26): says DS v11, 14 screens, "Skills Manager",
-  "Agent tracking not designed", "no marks for Cursor, Gemini, Command Code".
-  All five are out of date. Its `4-design-system/tokens.json` matches v13
-  colour values but lacks the v12–v13 components (ListGrid, TablePreview, Sheet,
-  Placeholder, the new statuses). Its `decisions.md` (45 rows) is still the best
-  history of *why*.
 - `DESIGN.md` (repository root, tracked): the old look (cool bone ground, teal
   signal, `ok` green). It is the contract `check_design_tokens.py` enforces
   today. Phase 0 rewrites both (@docs/redesign-build/02-design-system.md).
@@ -39,7 +32,7 @@ questions that still need the maintainer are in
 
 ## Decisions already made (do not reopen)
 
-**[SPEC]** From the redesign record (`handoff/decisions.md` rows, `ui-progress.md`
+**[SPEC]** From the redesign record (`ui-progress.md`
 and the DS README):
 
 | Topic | Decision |
@@ -70,9 +63,9 @@ only by updating this table.
 | BD-1 | Migration strategy | **Strangler inside the one app**: new shell and tokens first, then screen by screen, each phase merged to `main` green | One interface at `/` is a locked behaviour (2026-11-23); a long-lived branch would collide with every other change |
 | BD-2 | Old look | Phase 0 aliases every old CSS custom property to a new token, so the whole app switches palette in one commit and old screens look "new-ish" until rebuilt | Meets "the old look must go in one change" (open question 4 of the handoff) without a big-bang rewrite |
 | BD-3 | Routing | Keep **hash routes**; new paths `#/skills`, `#/skills/<name>`, `#/skills/<name>/edit`, `#/skills/<name>/why`, `#/new`, `#/attention`, `#/trash`, `#/advanced[/<tool>]`, `#/settings[/tracking…]`; old hashes redirect | The server serves only `/`; history-API paths would need new server routes. The boards' `/skills/<name>` breadcrumb maps to `#/skills/<name>` |
-| BD-4 | Component files | Plain scripts, **flat in `skillsmgr/webui/`**, each registering Vue components with string templates (`ui-*.js` for components, `screen-*.js` for screens) | No build step; `pyproject.toml` ships `webui/*` one level deep and `check_package_data.py` fails on deeper files |
-| BD-5 | Token pipeline | Copy DS `tokens.json` to `design/tokens.json`; a stdlib script `tools/gen_tokens.py` writes `skillsmgr/webui/tokens.css`; both committed; a test fails if they drift | Generated-and-committed is not a build step (same model as the vendored Vue) |
-| BD-6 | Component CSS | Copy DS `components/bundle.css` to `skillsmgr/webui/system.css` and verify the agent-mark data URIs. Use `layout.css` for page layout. Phase 7 removes dead rules and aliases. Live rules stay in `styles.css` and `tools.css` on canonical tokens under Q14. | The bundle is the approved component implementation. Keeping live rules in place preserves the cascade. |
+| BD-4 | Component files | Plain scripts, **flat in `sneck/webui/`**, each registering Vue components with string templates (`ui-*.js` for components, `screen-*.js` for screens) | No build step; `pyproject.toml` ships `webui/*` one level deep and `check_package_data.py` fails on deeper files |
+| BD-5 | Token pipeline | Copy DS `tokens.json` to `design/tokens.json`; a stdlib script `tools/gen_tokens.py` writes `sneck/webui/tokens.css`; both committed; a test fails if they drift | Generated-and-committed is not a build step (same model as the vendored Vue) |
+| BD-6 | Component CSS | Copy DS `components/bundle.css` to `sneck/webui/system.css` and verify the agent-mark data URIs. Use `layout.css` for page layout. Phase 7 removes dead rules and aliases. Live rules stay in `styles.css` and `tools.css` on canonical tokens under Q14. | The bundle is the approved component implementation. Keeping live rules in place preserves the cascade. |
 | BD-7 | Undo | Reuse today's client Undo (toast with an inverse action, `app.js` `toast()`), restyled as the UndoBar | Already correct, tested and backend-neutral |
 | BD-8 | Status truth | One pure function `squareStatus(copy, row, agent)` in `model.js` derives every square word from API data, unit-tested in isolation | Status correctness is the product promise; one place to test it |
 | BD-9 | Sync map and Inbox | Their jobs move into S1 (Different, Make match) and S7; routes redirect | IA decision 19 |

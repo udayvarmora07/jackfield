@@ -3,6 +3,7 @@
 Each case reached the web UI as HTTP 500: from a request, from a hand-damaged
 settings file, or from a model's answer.
 """
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import ast
 import json
 import tempfile

@@ -23,12 +23,12 @@ differences are listed in `designs/SYNC-2026-12-13.md` §2, and
 |---|---|---|
 | `design/tokens.json` | Token source of truth in the repo (not shipped) | DS artifact `project/tokens.json`, `name` changed to `"Sneck"` |
 | `tools/gen_tokens.py` | Stdlib script: `tokens.json` → `tokens.css` | New |
-| `skillsmgr/webui/tokens.css` | Generated custom properties, light on `:root`, dark on `[data-theme="dark"]`, and the `@font-face` rules | Generated, committed, line 1 `/* Sneck — generated from design/tokens.json; do not edit */` |
-| `skillsmgr/webui/system.css` | The `sm-*` component classes | DS artifact `project/components/bundle.css` (30,447 bytes, sha256 `7d5905e5…`) |
-| `skillsmgr/webui/layout.css` | Page grid, header, title rows, page widths, breakpoints | New, reads tokens only |
-| `skillsmgr/webui/styles.css`, `skillsmgr/webui/tools.css` | Live screen and tool rules using canonical tokens | Phase 7 removes unused rules and migration aliases |
-| `skillsmgr/webui/static/fonts/OFL-IBM-Plex.txt` | SIL OFL 1.1 licence | `handoff/3-ui/prototype/fonts/OFL-IBM-Plex.txt` |
-| `skillsmgr/webui/favicon.svg` | Favicon | Linked from `index.html` |
+| `sneck/webui/tokens.css` | Generated custom properties, light on `:root`, dark on `[data-theme="dark"]`, and the `@font-face` rules | Generated, committed, line 1 `/* Sneck — generated from design/tokens.json; do not edit */` |
+| `sneck/webui/system.css` | The `sm-*` component classes | DS artifact `project/components/bundle.css` (30,447 bytes, sha256 `7d5905e5…`) |
+| `sneck/webui/layout.css` | Page grid, header, title rows, page widths, breakpoints | New, reads tokens only |
+| `sneck/webui/styles.css`, `sneck/webui/tools.css` | Live screen and tool rules using canonical tokens | Phase 7 removes unused rules and migration aliases |
+| `sneck/webui/static/fonts/OFL-IBM-Plex.txt` | SIL OFL 1.1 licence | The approved prototype (in git history) |
+| `sneck/webui/favicon.svg` | Favicon | Linked from `index.html` |
 | `DESIGN.md` | Rewritten as a short guide (voice, statuses, rules, where values live) with **no colour values** (Q3, decided 2026-11-27) | Phase 0 |
 | `check_design_tokens.py` | Reads `design/tokens.json` (the only source of values) + `tokens.css`, not `DESIGN.md` | Phase 0 |
 
@@ -88,7 +88,7 @@ page needs it; never below 400 under 18px.
 | `keycap` (mono) | 11 / 11 | 500 | — | Keyboard hints, monogram fallback |
 | `file-text` (mono) | 13 / 21 | 400 | — | Editor, File text view, code blocks, diff lines |
 
-**[SPEC]** Fonts already shipped in `skillsmgr/webui/static/fonts/`: Plex Sans
+**[SPEC]** Fonts already shipped in `sneck/webui/static/fonts/`: Plex Sans
 variable (latin, latin-ext) and Plex Mono 400/500/600 (latin, latin-ext). Phase
 0 adds the OFL licence file and `@font-face` rules for the Mono **latin-ext**
 files (shipped but never loaded today). `check_package_data.py` must keep
@@ -222,7 +222,7 @@ closed means off. Use the files in `branding/sneck/kit/` (rules: `branding/sneck
 - **Colour:** Cottage blue `#7BA7C9` is for the icon tile and large fields only (2.6 to 1 on white, so never text
   or thin lines). The app's blue for marks, links and buttons is the deeper `accent` above. Values:
   `branding/sneck/kit/colours.json`.
-- `skillsmgr/webui/logo.svg` is the theme-following wordmark and `favicon.svg` is the small tile.
+- `sneck/webui/logo.svg` is the theme-following wordmark and `favicon.svg` is the small tile.
 
 ## Status vocabulary
 
@@ -262,7 +262,7 @@ expressions, internal scope ids (`commandcode`, `project-claude`) or
 1. `check_design_tokens.py` re-derives every contrast pair from
    `design/tokens.json` **and** checks `tokens.css` was generated from it.
 2. New test `tests/test_css_token_references.py`: every `var(--x)` in
-   `skillsmgr/webui/*.css` and in inline styles in `*.js`/`index.html` resolves
+   `sneck/webui/*.css` and in inline styles in `*.js`/`index.html` resolves
    to a declared custom property (a `var(--a, var(--b))` chain passes when any
    member is declared). Closes the blind spot recorded in memory
    `css-token-reference-blind-spot`: an undeclared token renders transparent and

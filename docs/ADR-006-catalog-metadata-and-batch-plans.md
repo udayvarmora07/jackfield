@@ -24,7 +24,7 @@ present in several scopes or when aliases resolve to one path.
 ### Metadata home and shape
 
 Manager-owned metadata lives in the filesystem sidecar
-`<data>/skills-manager/catalog/metadata.json`. It is versioned independently
+`<data>/catalog/metadata.json`. It is versioned independently
 of SQLite and written with the existing atomic-write and mutation-lock seams.
 The current shape is:
 

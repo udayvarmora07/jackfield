@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import tempfile
@@ -33,7 +34,7 @@ class RulesFixture(unittest.TestCase):
         self.home.mkdir(mode=0o700)
         self.data = self.root / 'data'
         self.data.mkdir(mode=0o700)
-        env = mock.patch.dict(os.environ, {'HOME': str(self.home), 'SKILLS_MANAGER_DATA': str(self.data)})
+        env = mock.patch.dict(os.environ, {'HOME': str(self.home), 'SNECK_DATA': str(self.data)})
         env.start()
         self.addCleanup(env.stop)
         self.project = self.home / 'work' / 'app'

@@ -15,19 +15,20 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   the agent folders. `sneck validate --all` on an empty library says that the library is empty.
 - Doctor and Needs attention again list the shared skills that Claude Code cannot see. On a large library an
   unrelated limit marked that list incomplete and left it empty.
-- **The PyPI package is now `sneck`** (releases up to 1.0.2 are `skill-control-plane`). The installers remove
-  an old `skill-control-plane` install before or while putting `sneck` in place, so the two never share commands.
-  With pip or pipx by hand, run `pip uninstall skill-control-plane` (or `pipx uninstall skill-control-plane`)
-  first. A new installer setup uses `~/.local/share/sneck-app` (`%LOCALAPPDATA%\sneck-app` on Windows); an
-  existing `skill-control-plane` installer folder is reused.
-- **The Python import package is now `sneck`.** Use `python3 -m sneck`. `python3 -m skillsmgr` no longer exists,
-  so scripts that call it need this one-word change. The commands `sneck`, `jackfield` and `skills-mgr` all work.
+- **One name: Sneck.** The only command is `sneck`, and the only Python import package is `sneck`
+  (`python3 -m sneck`).
+  - The library is `sneck` under `$SNECK_DATA`, `$XDG_DATA_HOME` or `~/.local/share`. The index file is
+    `sneck.db`, and the sidecar files are `.sneck-provenance.json` and `.sneck-source-lock.json`.
+  - Environment variables start with `SNECK_`. The installers use `SNECK_INSTALL_*` and the `sneck-app` folder.
+  - New backups record the app as `sneck`, and the `--json` consumer value for the manager library is `sneck`.
+  - The GitHub repository is `udayvarmora07/sneck`.
+  - **Upgrading from 1.0.2** (the `skill-control-plane` package, `skills-mgr` command and `skillsmgr` module):
+    the installers remove it; after a pip or pipx install, run `pip uninstall skill-control-plane` (or
+    `pipx uninstall skill-control-plane`) first. An existing `skills-manager` library and its index are renamed
+    once, on first use, and `SKILLS_MANAGER_DATA` is still honoured for this. Old sidecar files are read and
+    replaced on the next write. Old backups import; 1.0.2 cannot import new ones. The old registry-token
+    variable is no longer read.
 - Browser preferences move to `sneck-*` storage keys the first time the page loads.
-- Project links point to `github.com/udayvarmora07/sneck`.
-- The project is now called Sneck. The command is `sneck`; `jackfield` and `skills-mgr` still work. A new
-  library goes in `~/.local/share/sneck`; an existing `jackfield` or `skills-manager` library stays where it is.
-  `SNECK_DATA`, `SNECK_AI_ENV_KEY_ENDPOINT` and `SNECK_REGISTRY_TOKEN` are read first, then the `JACKFIELD_*`
-  and `SKILLS_MANAGER_*` names. Backups made under any earlier name still import.
 - New logo and blue in the web UI, in light and dark. Error boxes and issue notes no longer have a coloured
   stripe down one side; they start with the word Problem or Check.
 - The bundled management skill is now `sneck/examples/sneck-management/`.
@@ -185,7 +186,7 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   comparison no longer offer AI actions, and Needs attention's AI button is no longer the main button.
 - `webui --host ::1` starts instead of failing with an address family error.
 - Windows: opening a skill while it is being saved no longer reports it as
-  unreadable, and waiting for another Jackfield process no longer sleeps in
+  unreadable, and waiting for another Sneck process no longer sleeps in
   one-second steps.
 - The web UI no longer resets the connection when it refuses a request without
   reading its body, so the client receives the error instead of a network failure
@@ -227,7 +228,7 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   or non-numeric values with a clear error instead of clamping them or
   failing with a server error, and a damaged earlier trigger-test run no
   longer loses a new result.
-- `jackfield view` on a non-UTF-8 library skill reports a clean error.
+- `sneck view` on a non-UTF-8 library skill reports a clean error.
 - `--color` and `--no-color` no longer leak into later in-process commands.
 
 ### Changed
@@ -245,19 +246,6 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   interface. Doctor's copy-comparison guidance names the Skills table in the
   CLI and on the web UI Quality screen, and the What to track form no longer
   mentions the Sync map.
-
-- **Skills Manager is now Jackfield.** (An earlier step in this same release: the
-  Sneck entries above replace the names, folders and package described here.)
-  The command is `jackfield`; `skills-mgr`
-  stays as an alias. The web UI, docs and the shipped management skill
-  (`jackfield-management`) use the new name, and the logo is the Jackfield
-  field mark. New installs keep their library in `~/.local/share/jackfield`;
-  an existing `~/.local/share/skills-manager` library is used where it is and
-  never moved. `JACKFIELD_DATA`, `JACKFIELD_REGISTRY_TOKEN` and
-  `JACKFIELD_AI_ENV_KEY_ENDPOINT` replace the `SKILLS_MANAGER_*` variables,
-  which are still read when the new ones are unset. The PyPI distribution
-  stays `skill-control-plane` until the release that publishes `jackfield`.
-  Backup archives keep their `skills-mgr` format id, so old backups restore.
 
 - The Paper Skills table shows observed agent settings and previews copy
   changes. Tracking and Undo preserve changes made in other windows.
@@ -313,7 +301,7 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   endpoint evidence, bounded inspection and incomplete-scan notices.
 
 - **One-command install.** `curl -fsSL …/install.sh | sh` on Linux/macOS and
-  `irm …/install.ps1 | iex` on Windows install `skills-mgr` with uv, pipx or a
+  `irm …/install.ps1 | iex` on Windows install Sneck with uv, pipx or a
   private virtual environment, whichever is available. Options cover tiktoken,
   a pinned version, installing from `main`, dry runs and uninstalling. The
   installers never edit shell start-up files or PATH and never touch skills.
@@ -648,8 +636,7 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   repeating it on every row, holds an 11px type floor and 56px rows, and makes
   each row's primary line the scope and observed state — paths move into
   disclosures carrying a Copy button, and the `Largest:` chip row is deleted
-  from every viewport. Rendered evidence for six viewports is committed at
-  `.specs/evidence/ui-g8-release-1.0.2-2026-10-06/`.
+  from every viewport.
   **Not yet done:** no human perceptual review, no non-Chromium engine, no
   forced-colors mode, no 200%/400% zoom, and no screen-reader pass — the
   harness renders, it does not sign off. That gate is the participant pilot in
@@ -675,7 +662,7 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
   observed roots, one exact instance, divergent-copy evidence, and existing
   Library/Quality/read-only explanation paths without inferring a loaded winner
   or changing skills.
-- Added an opt-in `skills-manager-management` skill example with dry-run-first
+- Added an opt-in `sneck-management` skill example with dry-run-first
   inventory, exact-target preview, explicit approval, recovery checks, and
   manual installation/removal instructions. It is not auto-installed or
   included in the Python distribution.
@@ -800,14 +787,14 @@ web UI.
   `.gitattributes` marks the file `-text` so line-ending translation cannot break
   the recorded hash.
 - **Published sdist contents.** The sdist shipped `tests/test*.py`, and the gate
-  could not see it: sdist members outside `skillsmgr/` were dropped before the
+  could not see it: sdist members outside `sneck/` were dropped before the
   "must never ship" policy ran, so its own regression test only ever covered a
   wheel fixture. Members are now inspected and `MANIFEST.in` prunes `tests`
   (73 → 45 members) (`SEC-13`, now fully closed).
 
 ### Fixed
 
-Remediation of the 2026-09-11 deep audit (`DEEP-AUDIT-2026-09-11.md`), run as
+Remediation of the 2026-09-11 deep audit, run as
 four batches in the audit's own severity order: **61 finding IDs closed and 3
 partially closed, out of 102** (`FM-9`; plus `SEC-5` and `SEC-13`, whose closed
 halves came from `BUG-9` and `BUG-13`). Per-finding disposition is recorded in
@@ -907,10 +894,9 @@ more than one finding.)
 
 ### Added
 
-- Published the `skill-control-plane` 1.0.1 distribution through the controlled
+- Published the 1.0.1 distribution through the controlled
   TestPyPI → PyPI → GitHub Release workflow, including provenance attestation
-  and post-publish install/CRUD verification. The `skills-manager` repository,
-  `skillsmgr` import package, and `skills-mgr` CLI executable remain unchanged.
+  and post-publish install/CRUD verification.
 - ZIP archive import for the existing `import` command and `PUT /api/import`
   route (issue #5, approved 2026-09-10): content-sniffed tar/ZIP detection,
   canonical member-name and layout allowlists, duplicate detection,
@@ -927,7 +913,7 @@ more than one finding.)
 - A failed staging copy no longer deletes the destination skill. Previously a
   `copytree` failure that happened before the original was moved aside was
   indistinguishable from "no original existed", so the user's skill directory
-  was removed (`skillsmgr/archive.py`).
+  was removed (`sneck/archive.py`).
 - ZIP compression-ratio budget is enforced per member as well as per archive; a
   stored incompressible member can no longer mask a later highly compressible
   one.
@@ -948,7 +934,7 @@ more than one finding.)
 - `check_package_data.py --dist-dir --install` now actually installs the exact
   artifacts it inspected; the install step used to be skipped silently.
 - CI portability: the cross-platform job compiles with `python -m compileall`
-  (Windows runners do not expand `skillsmgr/*.py`), `contained_path` test
+  (Windows runners do not expand `sneck/*.py`), `contained_path` test
   expectations resolve the root (macOS `/var` → `/private/var`), the ZIP
   backslash case asserts the contained-import invariant on Windows (where
   `zipfile` normalizes `\` to `/` inside `ZipInfo`), and the browser harness
@@ -956,9 +942,9 @@ more than one finding.)
   cold-start budget and requires Node ≥ 22 for the global WebSocket (the CI
   browser job is pinned accordingly).
 
-- Milestone 9 read-only insight foundation (`skillsmgr/insights.py`, pure stdlib-only helpers, no CLI/Store/schema/network changes): per-consumer observed views with precedence explicitly unresolved, two-way/three-way diffs, five-state ownership classification, provenance summaries, update previews with rollback flags, stage-only quarantine plans, explainable static risk scans, offline registry dry-runs gated on explicit trust, provider-neutral advisory eval plans, and a deferred signed-bundle policy. Locked by 57 red-first hermetic tests in `tests/test_insights_contracts.py` (20 foundation + 11 fail-closed + 9 round-3 strictness + 7 round-4 boundaries + 5 round-5 audit locks + 5 deep-E2E).
+- Milestone 9 read-only insight foundation (`sneck/insights.py`, pure stdlib-only helpers, no CLI/Store/schema/network changes): per-consumer observed views with precedence explicitly unresolved, two-way/three-way diffs, five-state ownership classification, provenance summaries, update previews with rollback flags, stage-only quarantine plans, explainable static risk scans, offline registry dry-runs gated on explicit trust, provider-neutral advisory eval plans, and a deferred signed-bundle policy. Locked by 57 red-first hermetic tests in `tests/test_insights_contracts.py` (20 foundation + 11 fail-closed + 9 round-3 strictness + 7 round-4 boundaries + 5 round-5 audit locks + 5 deep-E2E).
 - Browser UX/a11y baseline: dev-only Chrome CDP viewport harness with console/runtime/network failure capture; keyboard `/`, `?`, `Esc`, and Tab dialog contracts; labelled/inert modal focus lifecycle; safer destructive defaults; live status announcements; escaped Markdown editor preview; and sync source/target/overwrite/rollback preview.
-- Internal seams: CLI parser and handlers split behind `skillsmgr.cli` compatibility adapters; no-build frontend domain policy split into `webui/domain.js` before `app.js`.
+- Internal seams: CLI parser and handlers split behind `sneck.cli` compatibility adapters; no-build frontend domain policy split into `webui/domain.js` before `app.js`.
 - Release engineering baseline: CI now runs a 3.10–3.14 unit matrix plus a
   Linux/macOS/Windows path/archive matrix, separate unit/adversarial/package/
   docs/browser jobs with least-privilege `contents: read` permissions, and a
@@ -1010,7 +996,7 @@ more than one finding.)
 
 ### Added
 
-- CLI (`skills-mgr`): 26 commands + `trash`/`templates`/`db` subcommands; `--json` output; exit codes 0/1/2/130.
+- CLI: 26 commands + `trash`/`templates`/`db` subcommands; `--json` output; exit codes 0/1/2/130.
 - Agent scopes: `global`, `claude-code`, `codex`, `cursor`, `opencode`, `gemini`, `commandcode`, `agents`, merged `all` view; `sync` between scopes; scope-aware `list/view/search/doctor/stats/tokens/install`.
 - Local web UI (stdlib backend, vendored Vue 3, loopback-only): CRUD, live search, trash with undo, validate/doctor/stats/history, templates, import/export, sync modal, dark theme.
 - `tokens`: per-skill/scope token and context-window estimates (tiktoken when available, chars/4 fallback).
@@ -1023,4 +1009,4 @@ more than one finding.)
 
 ### Security
 
-- No critical findings. See `security_best_practices_report.md` and `skills-manager-threat-model.md`.
+- No critical findings. See `sneck-threat-model.md`.

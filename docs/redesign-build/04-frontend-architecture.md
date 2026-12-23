@@ -2,7 +2,7 @@
 
 **Version 1.0.0**
 
-**AI manifest**: How the redesign is structured in `skillsmgr/webui/` without a
+**AI manifest**: How the redesign is structured in `sneck/webui/` without a
 build step: files and load order, routes and legacy redirects, shared state,
 the rules that turn API data into square words, Undo, change detection,
 keyboard model, performance at 1,000 skills, theming and breakpoints. Current
@@ -18,8 +18,8 @@ code facts were read on 2026-11-27 (`app.js` 124 KB, `index.html` 92 KB,
   'unsafe-eval'` (SEC-4, already documented). No `.vue` files and no SFC loader:
   a runtime loader would be a new dependency.
 - Plain `<script>` files, no modules, no bundler. Each file attaches to one
-  global namespace (`window.Jackfield`) or registers components on the app.
-- Files stay **flat in `skillsmgr/webui/`**: `pyproject.toml` ships `webui/*`
+  global namespace (`window.Sneck`) or registers components on the app.
+- Files stay **flat in `sneck/webui/`**: `pyproject.toml` ships `webui/*`
   (one level) and `check_package_data.py` asserts the exact member set.
 - `check_complexity.py` ratchets function complexity (new functions ≤ 15).
   Keep template logic in small computed properties and methods.

@@ -4,7 +4,7 @@
 
 **AI manifest**: Authoritative inventory of every command, alias, flag, and exit code of the `sneck` CLI. Facts verified against the parser/handler modules (`cli_parser.py`, `cli_handlers.py`, `cli_output.py` behind the stable `cli.py` adapter) plus live invocations on 2026-09-22. Usage consent, archive lifecycle and reviewed project changes are CLI-only. See @docs/08-web-ui.md for the shared web surface. Do not add commands or flags without updating this doc and @docs/02-modules.md.
 
-**[SPEC]** Invocation: `python3 -m sneck` (or `sneck` once installed; `jackfield` and `skills-mgr` are console-script aliases of the same entry point, not separate commands). argparse `prog="sneck"`. Command count: **34 top-level commands + 33 subcommands + 3 aliases (`ls`, `rm`, `gui`) = 70 invocable names**. The `gui` alias is a pure alias of `webui` (the GTK GUI is gone).
+**[SPEC]** Invocation: `python3 -m sneck` (or `sneck` once installed). argparse `prog="sneck"`. Command count: **34 top-level commands + 33 subcommands + 3 aliases (`ls`, `rm`, `gui`) = 70 invocable names**. The `gui` alias is a pure alias of `webui` (the GTK GUI is gone).
 
 ## Usage, lifecycle and project controls
 
@@ -517,7 +517,7 @@ Search with scoring (see @docs/02-modules.md); `--limit` caps results. `--scope 
 Import a `.tar.gz`/`.tgz`/`.tar` or `.zip` archive of skills into the global
 store. Content is sniffed rather than trusted from the filename. Tar and ZIP
 imports enforce resource budgets, reject traversal/Windows/special members, and
-use a strict versioned manifest contract (its `app` field stays `skills-mgr`, so backups made under every earlier name import); `--force` overwrites
+use a strict versioned manifest contract (new backups record `app` `sneck`; backups from earlier releases still import); `--force` overwrites
 existing names with staged per-skill recovery.
 `--full` restores trash, templates and catalog metadata from a full export.
 It checks any recorded skill checksums before changing the library or its
@@ -808,7 +808,7 @@ Copy a skill from one scope to others. Default: `--from global` → every writab
 bytes in `<data>/snapshots/SCOPE/NAME/ID.md`. An undecodable snapshot requires
 manual byte recovery from that file; text restore refuses to rewrite it
 lossily. Sync copies the source enabled/disabled state. Failed backup cleanup
-leaves the installed copy intact and retains `.NAME.skillsmgr-backup` for
+leaves the installed copy intact and retains `.NAME.sneck-backup` for
 manual review; another sync refuses to discard that backup.
 A target that is damaged, busy or unsafe is left unchanged and listed under
 `skipped` with the reason; the other targets still sync. The command fails only
@@ -832,7 +832,7 @@ curated and the first `--fetch SOURCE` return bounded catalog/review evidence
 and cache metadata without mutating the Store. The second request is
 `--fetch --review REVIEW_ID --trust-confirmed`; it is global-store-only,
 revalidates the expiring review snapshot and optional `--registry-hash` evidence,
-then writes a credential-free `.skillsmgr-provenance.json` sidecar. The commit
+then writes a credential-free `.sneck-provenance.json` sidecar. The commit
 request performs no network request and a review id is single-use. `--allow-stale`
 opts into an expired cache only when the network is unavailable.
 The registry client rejects unsafe hosts/redirects, oversized or malformed
@@ -854,7 +854,7 @@ remain public, and this client depends only on those:
 `--search` normalizes the public envelope into the same listing shape every
 caller reads, applies the requested `limit` itself, and reports `truncated`
 when the route returned more than asked for. `--browse`/`--curated` still work
-with `SNECK_REGISTRY_TOKEN` (or the earlier `JACKFIELD_REGISTRY_TOKEN`) or `VERCEL_OIDC_TOKEN` (never persisted);
+with `SNECK_REGISTRY_TOKEN` or `VERCEL_OIDC_TOKEN` (never persisted);
 without one they fail with a message naming the token **and** the public
 alternative, rather than an opaque `HTTP 401`.
 

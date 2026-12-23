@@ -22,7 +22,7 @@ Full text, 18: IFScale, HANDBOOK.md, Prompt Design at Scale, Context Rot in codi
 Partial text, 6: Many-Tier Instruction Hierarchy, CompressAgent, Don't Pass@k, Why Does CLAUDE.md Keep Growing, When Instruction Files Go Stale, Skill-Inject.
 Abstract only: the remaining papers (about 33). In total about 57 new papers are cited, most of them from 2026.
 
-**Tooling notes.** Three large PDFs downloaded truncated; their HTML versions were used instead. The repository code I tested is `skillsmgr/trial_stats.py` and `skillsmgr/ai_ablate.py` as they exist in the working tree (uncommitted `ai_ablate.py` included).
+**Tooling notes.** Three large PDFs downloaded truncated; their HTML versions were used instead. The repository code I tested is `sneck/trial_stats.py` and `sneck/ai_ablate.py` as they exist in the working tree (uncommitted `ai_ablate.py` included).
 
 **Corrections to earlier rounds.**
 1. `13-literature-new-themes.md` says no paper uses a length-matched placebo skill. That is wrong: Signal or Noise (2608.23067, topic 4) does exactly that, with four models. The placebo is therefore a published control, but still absent from skill-manager tools.
@@ -70,7 +70,7 @@ Abstract only: the remaining papers (about 33). In total about 57 new papers are
 | Length Is Cheap, Competition Is Not | 2026 | https://arxiv.org/abs/2611.04169 | On five 0.5B to 3B open models, neutral filler costs nothing (accuracy 0.97 to 1.00 up to 32K) but evidence-shaped distractors drop it to 0.16 to 0.33; one rival value multiplies loss 9 to 110x | It is competing similar text, not length, that rots context; this matters for near-duplicate skills |
 | LLMs Get Lost in Multi-Turn Conversation | 2025 | https://arxiv.org/abs/2505.06120 | Average 39% drop from single to multi-turn across six tasks, mostly from unreliability | Instructions given early in a session are not as safe as single-turn tests suggest |
 
-**Reading across topic 1 [inference].** Three separate mechanisms are in play: count (IFScale, Prompt Design at Scale), position (IFScale primacy, Lost in the Middle, WhoWins in topic 2) and competition from similar text (Length Is Cheap, Signal or Noise). A skills manager can measure the first two statically (rule count, position) and the third by overlap between skills. None of them needs a model call.
+**Reading across topic 1 [inference].** Three separate mechanisms are in play: count (IFScale, Prompt Design at Scale), position (IFScale primacy, Lost in the Middle, WhoWins in topic 2) and competition from similar text (Length Is Cheap, Signal or Noise). A skill manager can measure the first two statically (rule count, position) and the third by overlap between skills. None of them needs a model call.
 
 ---
 

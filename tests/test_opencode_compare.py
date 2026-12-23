@@ -1,3 +1,4 @@
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import copy
 import hashlib
 import json

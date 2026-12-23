@@ -107,4 +107,4 @@ _sneck_complete() {
     COMPREPLY=()
     while IFS= read -r word; do COMPREPLY+=("$word"); done < <(compgen -W "$candidates" -- "$cur")
 }
-complete -F _sneck_complete sneck jackfield skills-mgr
+complete -F _sneck_complete sneck

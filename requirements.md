@@ -1,11 +1,11 @@
-# Skills Manager UI — Requirements
+# Sneck UI — Requirements
 
 Phase 1 output of the `/uxui-workflow` (requirements → UX → UI). Written 2026-11-24.
-Scope: the local web UI of Skills Manager (`python3 -m skillsmgr webui`), not the CLI.
+Scope: the local web UI of Sneck (`python3 -m sneck webui`), not the CLI.
 
 ## Summary
 
-Skills Manager is a local web app that lets developers see and manage the AI coding-agent
+Sneck is a local web app that lets developers see and manage the AI coding-agent
 skills spread across Claude Code, Codex, OpenCode, the shared `~/.agents` folder and project
 folders. The product already has many features, but a full test on 2026-11-24 showed that its
 screens sometimes show a wrong or hidden status, use engineer language, and spread one job over
@@ -284,7 +284,7 @@ A1–A21.
 
 ## Summary
 
-A place where people choose which coding agents, project folders and tool groups Skills Manager
+A place where people choose which coding agents, project folders and tool groups Sneck
 shows, and add agents the app doesn't know yet. Today the agent list is fixed in code (Claude
 Code, Codex, Cursor, OpenCode, Gemini, Command Code, the shared `~/.agents` folder, plus the
 manager's own store), and project folders come only from the folder the app was started in. Users
@@ -294,7 +294,7 @@ can't hide an agent they don't use or add a new one.
 
 ### Problem statement
 
-Developers who use some, but not all, of the AI coding agents Skills Manager knows need a way to
+Developers who use some, but not all, of the AI coding agents Sneck knows need a way to
 choose which agents, project folders and tools the app shows, and to add agents it doesn't know
 yet. Today the app shows every agent it can find the same way, with no say. So the table, counts
 and choices fill with agents the user never uses, and a new agent can't be added at all.
@@ -387,7 +387,7 @@ and choices fill with agents the user never uses, and a new agent can't be added
 
 ## Content and data
 
-- One settings file in the data folder (`<data>/skills-manager/`) holds the tracked agents, custom
+- One settings file in the data folder (`<data>/`) holds the tracked agents, custom
   agents, project folders and feature groups. People can read and edit it by hand.
 - The skill folders stay the source of truth; the settings file only says which of them to show.
 - Folder paths are the only sensitive data here, and they never leave the computer.

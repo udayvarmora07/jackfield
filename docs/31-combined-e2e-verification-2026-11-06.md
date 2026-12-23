@@ -55,9 +55,9 @@ NODE_PATH=/path/to/node_modules CHROME_BIN=/path/to/trusted/chrome \
 The launcher retains only synthetic fixtures and results under a fresh run
 folder. It never deletes a supplied output directory. Results are assertions
 with a nonzero failure exit. Do not point the JavaScript helper at a real
-skills service. The checked-in evidence selection is under
-[combined-2026-11-06](../.specs/evidence/combined-2026-11-06/verification.json).
-Full scratch output is retained locally at `/tmp/skillsmgr-parent-verification`;
+skills service. The evidence selection was committed at the time and is in git
+history.
+Full scratch output is retained locally at `<tmp>/parent-verification`;
 older exploratory browser scripts are not the acceptance runner.
 
 ## Frontend findings

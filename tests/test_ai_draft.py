@@ -1,4 +1,5 @@
 """Verified drafting with a local fake model and isolated scopes."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import http.server
 import json
 import tempfile

@@ -1,15 +1,9 @@
-# What to send where (prepared 2026-12-13, nothing sent)
+# What to send where
 
-Four artifacts on claude.ai are **public**. They still show the name Jackfield. Their new content is ready in this
-folder. It has not been sent, because the name Sneck has had no legal trademark check and a public update would show
-it to everyone. Never change who can see an artifact. Send nothing until the owner says so.
-
-When the owner says go, each save to a public artifact needs `shared_live: "public"` and the artifact's current
-`artifact_title`. If one of them has become private (`read` is `owner`), it can be sent at once.
-
-The files were refreshed again after Grok Build, Gemini CLI and the Antigravity column were drawn (SYNC section 3a): boards, `canvas.json`, `Start-here.dc.html`, the design-system README, previews and `bundle.css`, and the brand kit. The names in the boards are the owner's decision of 2026-12-13, so no further wording change is waiting on anyone.
-
-The Wireframe artifact is private. It was republished on 2026-12-13 (version `1797158812-9865`), so it is not on this list.
+**Sent on 2026-12-23**, at the owner's request: the main canvas, the design system, the brand kit and the Name and
+Logo page now carry the Sneck name. The name still has had no legal trademark check. The steps below are kept for the
+next refresh. Never change who can see an artifact. Each save to a public artifact needs `shared_live: "public"` and
+the artifact's current `artifact_title`.
 
 ## 1. Main canvas (slug `0ce7b823-264b-45fc-9db8-a59f02f5e8d0`)
 
@@ -19,7 +13,7 @@ The Wireframe artifact is private. It was republished on 2026-12-13 (version `17
 | Start here board and the canvas index | `designs/publish/canvas/project/Start-here.dc.html`, `designs/publish/canvas/project/canvas.json` | `project/Start-here.dc.html`, `project/canvas.json` |
 | Design-system tokens for the Theme menu | `designs/publish/canvas/project/ds/sneck/tokens.json` | `project/ds/sneck/tokens.json` |
 
-Then remove `project/ds/skills-manager/tokens.json` (no board uses it). Send `canvas.json` last. `canvas.json` is
+Then remove the older design system folder's `tokens.json` under `project/ds/` (no board uses it). Send `canvas.json` last. `canvas.json` is
 built from the live one: do not replace a newer live copy without running `designs/sneck_sync/make_canvas_index.py`
 on it first. Do not touch `Main.dc.html` or `support.js`. Check `designs/current-boards.json` for which boards are
 current; the Start here board draws that list.
@@ -31,7 +25,7 @@ Send the files under `designs/publish/design-system/project/`. Do not send `desi
 
 1. The 13 logo files `assets/Logos/*.svg` are uploads. Upload each, then add its record to `design-system.json`
    under `assetGroups.Logos.files` with the blob id the upload returns. The index here has the names in `order`
-   and an empty `files`, because blob ids only exist after an upload. The old Jackfield logo uploads stay in the
+   and an empty `files`, because blob ids only exist after an upload. The old logo uploads stay in the
    store; do not delete uploads.
 2. Send `tokens.json`, `README.md`, `components/bundle.css`, every `components/*/preview.html` and `README.md`,
    and `assets/Logos/README.md`.
@@ -40,13 +34,8 @@ Send the files under `designs/publish/design-system/project/`. Do not send `desi
 ## 3. Brand kit (slug `593fd2b9-92cb-4a3c-b423-6cc0b1fb6c6b`)
 
 One file: `designs/publish/brand-kit/index.html` → `index.html`. New title: "Sneck Brand Kit". It is a
-new page, not an edit: the old one was a Jackfield spec sheet in the old blue. `designs/sneck_sync/make_brand_kit.py`
+new page, not an edit: the old one was a spec sheet under the earlier name in the old blue. `designs/sneck_sync/make_brand_kit.py`
 writes it from `branding/sneck/kit`.
-
-## 4. Name and Logo (slug `4d95eb5e-3f0a-4823-940a-0196fa0a8d1c`)
-
-One file: `designs/publish/name-and-logo/index.html` → `index.html`. It is the same history page with a note on
-top that Sneck replaced Jackfield on 12 December 2026. Keep the title.
 
 ## Checks before sending
 

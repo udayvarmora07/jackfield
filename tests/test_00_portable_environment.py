@@ -2,8 +2,9 @@
 
 ``unittest discover -s tests`` imports every test module, in sorted order,
 before it runs a single test, so this module -- named to sort first -- sets up
-the whole run (CI and ``python -m unittest discover -s tests``).  Running one
-module directly bypasses it; on macOS or Windows run through discovery.
+the whole run (CI and ``python -m unittest discover -s tests``).  A filtered or
+single-module run does not import it, so items 1 to 3 need full discovery on
+macOS or Windows.
 
 1. **A symlink-free temp root.**  macOS keeps ``$TMPDIR`` under ``/var/folders``
    and ``/var`` is a symlink to ``/private/var``; Windows runners hand out 8.3
@@ -27,55 +28,25 @@ module directly bypasses it; on macOS or Windows run through discovery.
    ``WinError 32`` at random. Cleanup retries for up to 2 s; a handle the product genuinely leaks stays open longer than
    that and still fails the test.
 
-4. **No inherited data override.**  ``SNECK_DATA`` and ``JACKFIELD_DATA`` take
-   precedence over the pre-rename ``SKILLS_MANAGER_DATA`` that the suite sets to
-   isolate each test, so a developer's own value would point tests at their real
-   library.  Both are cleared for the whole run; a test that needs one sets it.
-
-5. **The checkout is not a project.**  Project scopes (``Project .claude``,
-   ``Project .agents``, ...) are read from the working directory through
-   ``scopes.working_directory()``.  The suite runs from the repository root, so skills a
-   maintainer installed there for their own agents (``.claude/skills``,
-   ``.agents/skills``) would leak into "all scopes" expectations.  While the working directory
-   is the checkout, ``working_directory()`` now answers an empty folder instead.  A test
-   that changes directory, or patches ``working_directory`` itself, is unaffected.
+4. **No way to a developer's real library, and the checkout is not a project.**
+   Both come from ``isolate_home``, which every test module imports first, so a
+   filtered or single-module run has them too.
 """
 
 from __future__ import annotations
 
-import atexit
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
+from isolate_home import CHECKOUT as _CHECKOUT, EMPTY_PROJECT as _EMPTY_PROJECT
 import os
-import shutil
 import tempfile
 import threading
 import time
 import unittest
 from pathlib import Path
 
-tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
-for _name in ("SNECK_DATA", "JACKFIELD_DATA"):
-    os.environ.pop(_name, None)
-
 from sneck import scopes as _scopes  # noqa: E402  (after the env reset)
 
-_CHECKOUT = os.path.realpath(Path(__file__).resolve().parent.parent)
-_EMPTY_PROJECT = Path(tempfile.mkdtemp(prefix="sneck-suite-project-"))
-atexit.register(shutil.rmtree, _EMPTY_PROJECT, True)
-_original_cwd = _scopes.working_directory
-
-
-def _same_folder(a, b) -> bool:
-    return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
-
-
-def _cwd_outside_the_checkout() -> Path:
-    here = _original_cwd()
-    if _same_folder(here, _CHECKOUT):
-        return _EMPTY_PROJECT
-    return here
-
-
-_scopes.working_directory = _cwd_outside_the_checkout
+tempfile.tempdir = os.path.realpath(tempfile.gettempdir())
 
 if os.name == "nt":
     _original_write_text = Path.write_text

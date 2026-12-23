@@ -1,5 +1,6 @@
 """Hermetic concurrency contracts for atomic Store and HTTP operations."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import tempfile
@@ -345,7 +346,7 @@ class ConcurrencyContractTests(unittest.TestCase):
         leftovers = [
             p.name
             for p in Path(self._tmp.name).rglob("*")
-            if ".skillsmgr-tmp" in p.name
+            if ".sneck-tmp" in p.name
         ]
         self.assertEqual(leftovers, [])
 
@@ -361,9 +362,9 @@ class ScopeToggleAtomicityTests(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self._old_home = os.environ.get("HOME")
-        self._old_data = os.environ.get("SKILLS_MANAGER_DATA")
+        self._old_data = os.environ.get("SNECK_DATA")
         os.environ["HOME"] = self._tmp.name
-        os.environ["SKILLS_MANAGER_DATA"] = str(Path(self._tmp.name) / "data")
+        os.environ["SNECK_DATA"] = str(Path(self._tmp.name) / "data")
         context.set_active_store(scopes.Store())
         scopes.library_store().init_db()
         created = scopes.create_skill("agents", "demo", description="demo skill")
@@ -379,9 +380,9 @@ class ScopeToggleAtomicityTests(unittest.TestCase):
         else:
             os.environ["HOME"] = self._old_home
         if self._old_data is None:
-            os.environ.pop("SKILLS_MANAGER_DATA", None)
+            os.environ.pop("SNECK_DATA", None)
         else:
-            os.environ["SKILLS_MANAGER_DATA"] = self._old_data
+            os.environ["SNECK_DATA"] = self._old_data
 
     def test_a_second_toggle_cannot_enter_the_first_toggles_critical_section(self):
         inside = threading.Event()   # first toggler is mid-critical-section

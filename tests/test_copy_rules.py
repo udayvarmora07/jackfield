@@ -1,5 +1,6 @@
 """Copy rules for the web UI."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import re
 import unittest
 from html.parser import HTMLParser

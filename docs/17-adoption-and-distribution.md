@@ -24,8 +24,8 @@ The safe migration path preserves existing agent directories and starts
 read-only:
 
 1. Install with `pip install sneck` or `pipx install sneck` once the next
-   release is out. Release 1.0.2 is published as `skill-control-plane`; on it,
-   type `skills-mgr` where these steps say `sneck`.
+   release is out. With release 1.0.2 installed, follow the
+   [upgrade notes](../README.md#upgrading-from-102) first.
 2. Run `sneck scopes` and `sneck list --scope all` to inventory roots
    and physical instances. Do not delete or move a manually managed root.
 3. Use the web UI's logical Library and Instances views to inspect duplicates,
@@ -62,12 +62,6 @@ usability or adoption results. Screenshots used in external communication
 must be captured from that current build, dated, and labeled with the build and
 viewport rather than presented as historical product evidence.
 
-The README's [2026-09-23 overview capture](images/overview-2026-09-23-1280x900.png)
-was produced by `browser_harness.py` at 1280 × 900 with synthetic fixtures,
-from a local worktree based on `6733da9`. It includes the uncommitted
-first-scan guide and illustrates a candidate UI state; it is not participant
-or adoption evidence or a screenshot of the previously committed build.
-
 The 2026-11-20 v2 pilot package contains seven dated screenshots from local
 checkpoint `2359e7a` with synthetic skills. Its manifest records each viewport,
 caption and checksum. The later nine-image `d2257c8` package includes Inbox
@@ -81,10 +75,8 @@ Verified local distribution claims on this tree:
 
 - Python 3.11+ and a stdlib-only runtime for this checkout. The published
   1.0.2 package requires Python 3.10 or newer.
-  [PyPI release metadata](https://pypi.org/project/skill-control-plane/1.0.2/#data)
-- `pip install skill-control-plane` / `pipx install skill-control-plane` as
-  the published package path up to 1.0.2; the next release publishes as `sneck`
-  (not on PyPI yet);
+- `pip install sneck` / `pipx install sneck` from the next release (not on PyPI
+  yet);
 - `sneck webui --no-browser` starts the loopback UI, with the canonical
   bind at `127.0.0.1`;
 - the optional `desktop_launcher.py` is unbundled, loopback-only, and not a
@@ -95,7 +87,6 @@ Verified local distribution claims on this tree:
   with synthetic active, disabled, and trashed documents preserved. Its
   full backup restored those documents byte-for-byte into a fresh candidate
   data directory. The public PyPI release is still 1.0.2.
-  [Published wheel](https://pypi.org/project/skill-control-plane/1.0.2/#files)
 
 The manual **Release** workflow builds one pure candidate wheel and source
 distribution, then builds the `sneck-pick` binary on versioned native Linux,
@@ -121,7 +112,7 @@ use the same static musl-built binary: it has no glibc dependency, so the same
 bytes run in the manylinux2014 and Alpine (musllinux) container smoke steps on
 both architectures. Each runner then upgrades a disposable library from the
 pinned public 1.0.2 wheel, restores its full backup, and reinstalls 1.0.2
-against the original library. The fixture includes active,
+against the original library after `db rebuild`. The fixture includes active,
 disabled and trashed skills, binary supporting files and a saved template. A
 manual run stops after verification. Attestation and publishing require a
 matching version tag and a successful verification matrix. Unsupported
@@ -138,12 +129,11 @@ For an offline rehearsal, pass `--baseline-wheel PATH` with the pinned wheel
 from PyPI. The checksum requirement is the same.
 
 **[SPEC]** Before a release that ships `sneck`, remove the README's "from the
-next release" marks and its 1.0.2-only descriptions (command names, web UI page
-table, data folder, registry token), because the README is also the PyPI page.
+next release" marks, because the README is also the PyPI page.
 
 The POSIX one-command installer records ownership of the virtual environment
 it creates. An installation from an older version can still be upgraded or
-removed using its original `--prefix` and `--bin-dir` if its `skills-mgr`
+removed using its original `--prefix` and `--bin-dir` if its
 launcher still identifies the environment. Outside the default folder, an
 environment without that record must also hold only Sneck and its
 dependencies, so a project's own environment is never removed. If the
@@ -151,16 +141,16 @@ installer cannot establish ownership, choose another prefix for a new installati
 
 The Windows PowerShell installer also records ownership of new virtual
 environments. For an older installation, the default Windows install path
-with a Skills Manager launcher and package metadata can be upgraded or
+with a 1.0.2 launcher and package metadata can be upgraded or
 removed. Older unmarked custom prefixes are left in place. Use a new prefix
 to install alongside one.
 
-Before upgrading an existing installation, run
-`skills-mgr export --full --dest skills-before-upgrade.tar.gz` and keep that
-file. The export covers the manager library, trash and templates. Agent roots
-outside the manager library have their own files. To inspect the backup,
-choose a separate private directory and pass it to
-`skills-mgr --data-dir /path/to/restore-base import skills-before-upgrade.tar.gz --full`.
+Before upgrading an existing installation, save a full export as the
+[upgrade notes](../README.md#upgrading-from-102) describe. The export covers the
+manager library, trash and templates. Agent roots outside the manager library
+have their own files. To inspect the backup, choose a separate private directory
+and pass it to
+`sneck --data-dir /path/to/restore-base import skills-before-upgrade.tar.gz --full`.
 
 No claim is made here about popularity, safety certification, hosted sync,
 team signing, automatic updates, download volume, retention, or human

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import json
@@ -42,14 +43,14 @@ class RegistryCliIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.old_data = os.environ.get("SKILLS_MANAGER_DATA")
-        os.environ["SKILLS_MANAGER_DATA"] = self.tmp.name
+        self.old_data = os.environ.get("SNECK_DATA")
+        os.environ["SNECK_DATA"] = self.tmp.name
 
     def tearDown(self):
         if self.old_data is None:
-            os.environ.pop("SKILLS_MANAGER_DATA", None)
+            os.environ.pop("SNECK_DATA", None)
         else:
-            os.environ["SKILLS_MANAGER_DATA"] = self.old_data
+            os.environ["SNECK_DATA"] = self.old_data
 
     def invoke(self, argv):
         out, err = io.StringIO(), io.StringIO()

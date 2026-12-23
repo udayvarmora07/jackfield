@@ -499,7 +499,7 @@ keeps every locked rule: no new CLI command or Store method, no SQLite or `SCHEM
 no new dependency, stdlib only, filesystem stays the truth (the file only says what to show).
 
 **New settings file:** `<data>/tracking.json` (`<data>` = the manager root, e.g.
-`~/.local/share/skills-manager/`), written atomically with mode 0600, like `<data>/ai/settings.json`.
+`~/.local/share/sneck/`), written atomically with mode 0600, like `<data>/ai/settings.json`.
 Hand-readable; paths stored home-relative (`~/…`). Missing file = "track everything found".
 
 ```json
@@ -541,7 +541,7 @@ and the skill read/write/toggle/sync/new routes (which reject an untracked agent
 error, and accept a custom agent's id). Project scopes come from `projects.showing` instead of
 only the start-up folder.
 
-**Where it lives:** a new module (e.g. `skillsmgr/tracking.py`) used only by the web app; the
+**Where it lives:** a new module (e.g. `sneck/tracking.py`) used only by the web app; the
 scope list gains an optional overlay for the web app, so the CLI and `--scope` stay unchanged
 (B1).
 

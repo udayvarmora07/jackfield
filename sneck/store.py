@@ -23,11 +23,12 @@ from contextlib import ExitStack, closing, contextmanager, nullcontext
 from functools import partial, wraps
 from pathlib import Path
 
+from . import earlier_names
 from . import paths
 from . import path_safety
 from .diagnostics import diagnose as _diagnose
 from .atomic_io import atomic_write_text, fsync_directory, mutation_lock
-from .atomic_io import BACKUP_MARKER, is_temporary_file, is_transaction_artifact, move_trash_tree, stage_sibling
+from .atomic_io import is_parked_backup, is_temporary_file, is_transaction_artifact, move_trash_tree, stage_sibling
 from .atomic_io import register_lock_root as _register_lock_root
 from . import archive as _archive
 from . import archive_plan
@@ -106,7 +107,7 @@ def index_lock_path(skills_dir: Path) -> Path:
     resync() deletes rows for anything its whole-tree scan did not see, which
     per-skill locks cannot exclude, so every mutation takes this key too.
     """
-    return skills_dir / ".skillsmgr-index-lock"
+    return skills_dir / ".sneck-index-lock"
 
 
 def _record_trashed_skill(store: Store, conn: sqlite3.Connection, name: str, result: dict,
@@ -422,7 +423,7 @@ def _under_trash_copy(parts: tuple[str, ...]) -> bool:
 
 def _disposable_artifact(path: Path, data_dir: Path) -> bool:
     parts = path.relative_to(data_dir).parts
-    if _under_trash_copy(parts) or any(BACKUP_MARKER in part for part in parts):
+    if _under_trash_copy(parts) or any(map(is_parked_backup, parts)):
         return False  # A parked backup may hold the only copy of companion files.
     return is_transaction_artifact(path.name) or is_temporary_file(path.name)
 
@@ -765,6 +766,7 @@ class Store:
         self.templates_dir = self.data_dir / path_safety.TEMPLATES_DIRNAME
         self.backups_dir = self.data_dir / path_safety.BACKUPS_DIRNAME
         self.db_path = self.data_dir / path_safety.DB_FILENAME
+        earlier_names.adopt_database(self.db_path)
         # Read endpoints call _init_db() per request. Re-running the schema
         # script each time would make every read a SQLite writer and contend;
         # the file identity check still notices a rebuilt or replaced DB.
@@ -1651,7 +1653,7 @@ class Store:
         if full:
             catalog_payload = (json.dumps(load_catalog(self.data_dir), indent=2, sort_keys=True) + "\n").encode("utf-8")
         handle, temp_name = tempfile.mkstemp(
-            prefix=f".{dest.name}.", suffix=".skillsmgr-export", dir=dest.parent
+            prefix=f".{dest.name}.", suffix=".sneck-export", dir=dest.parent
         )
         os.close(handle)
         temp_dest = Path(temp_name)

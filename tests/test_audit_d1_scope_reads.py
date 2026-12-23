@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import datetime
 import os
@@ -25,9 +26,9 @@ class ScopeReadCase(unittest.TestCase):
         self.base = Path(self._tmp.name)
         self.home = self.base / "home"
         self.home.mkdir()
-        self._old = {key: os.environ.get(key) for key in ("HOME", "SKILLS_MANAGER_DATA")}
+        self._old = {key: os.environ.get(key) for key in ("HOME", "SNECK_DATA")}
         os.environ["HOME"] = str(self.home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.base / "data")
+        os.environ["SNECK_DATA"] = str(self.base / "data")
         context.set_active_store(None)
         self.addCleanup(self._restore_env)
 
@@ -212,7 +213,7 @@ class ScopeRowShapeTests(ScopeReadCase):
         context.set_active_store(store)
         row = scopes.scan_scope("global")[0]
         self.assertEqual("global", row["scope"])
-        self.assertEqual("skills-manager", row["consumer"])
+        self.assertEqual("sneck", row["consumer"])
         self.assertTrue(row["tokens"] > 0)
         self.assertEqual(
             ["global-one"], [r["name"] for r in scopes.list_all()]

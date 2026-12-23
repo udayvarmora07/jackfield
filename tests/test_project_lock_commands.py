@@ -1,5 +1,6 @@
 """Project lock verification is read-only and fails closed on incomplete evidence."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import shutil

@@ -1,12 +1,13 @@
 """Manager sidecars never survive external intake.
 
-``.skillsmgr-provenance.json`` and ``.skillsmgr-source-lock.json`` are
+``.sneck-provenance.json`` and ``.sneck-source-lock.json`` are
 unauthenticated, so ``Store.add``, archive import, folder upload and registry
 snapshot validation must all drop or refuse them.
 """
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import gzip
 import io
 import json
@@ -22,8 +23,8 @@ from sneck.source_lock import source_lock_status
 from sneck.store import Store, StoreError
 from sneck.web_upload import upload_folder
 
-PROVENANCE = ".skillsmgr-provenance.json"
-LOCK = ".skillsmgr-source-lock.json"
+PROVENANCE = ".sneck-provenance.json"
+LOCK = ".sneck-source-lock.json"
 DOCUMENT = "---\nname: demo\ndescription: Use demo when testing intake.\n---\n# Demo\n"
 
 

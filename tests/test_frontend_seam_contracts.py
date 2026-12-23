@@ -4,6 +4,7 @@ and the observed-state vocabulary. Every check runs the checked-in sources.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import re
 import subprocess

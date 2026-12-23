@@ -1,4 +1,5 @@
 """Gemini CLI native skill-switch observations (docs/34, read-only)."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import tempfile
@@ -205,7 +206,7 @@ class GeminiScopeAttachmentTests(unittest.TestCase):
         self.system_settings = base / 'system-settings.json'
         env = patch.dict(os.environ, {
             'HOME': str(self.home),
-            'SKILLS_MANAGER_DATA': str(base / 'data'),
+            'SNECK_DATA': str(base / 'data'),
             'GEMINI_CLI_SYSTEM_DEFAULTS_PATH': str(self.system_defaults),
             'GEMINI_CLI_SYSTEM_SETTINGS_PATH': str(self.system_settings),
         })

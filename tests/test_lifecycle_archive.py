@@ -1,5 +1,6 @@
 """Manual archive review, move, and recovery through disposable libraries."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 from pathlib import Path
@@ -22,7 +23,7 @@ class ArchiveTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.base = Path(temporary.name).resolve()
-        self.data = self.base / "skills-manager"
+        self.data = self.base / "sneck"
         self.data.mkdir(mode=0o700)
         self.store = Store(self.data)
         self.skill = self.store.skills_dir / "example"

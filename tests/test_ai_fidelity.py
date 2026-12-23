@@ -1,4 +1,5 @@
 """Development fidelity harness: fake executables only."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import importlib.util
 import hashlib
 import json

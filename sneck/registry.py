@@ -487,8 +487,8 @@ def _reference(spec: str) -> dict:
         raise RegistryError(str(exc)) from exc
 
 
-# The first set variable wins; JACKFIELD_ and SKILLS_MANAGER_REGISTRY_TOKEN are earlier names.
-_TOKEN_VARIABLES = ("SNECK_REGISTRY_TOKEN", "JACKFIELD_REGISTRY_TOKEN", "SKILLS_MANAGER_REGISTRY_TOKEN", "VERCEL_OIDC_TOKEN")
+# The first set variable wins.
+_TOKEN_VARIABLES = ("SNECK_REGISTRY_TOKEN", "VERCEL_OIDC_TOKEN")
 
 
 def _env_token() -> str | None:

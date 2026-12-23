@@ -1,4 +1,5 @@
 """The /api/ai feature table: every feature runs under the disconnect check."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import tempfile
 import unittest
 from pathlib import Path

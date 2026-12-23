@@ -14,6 +14,7 @@ dropped.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import tempfile
@@ -49,9 +50,9 @@ class NewConsumerCase(unittest.TestCase):
         self.home.mkdir()
         self.project.mkdir()
         self._old_home = os.environ.get("HOME")
-        self._old_data = os.environ.get("SKILLS_MANAGER_DATA")
+        self._old_data = os.environ.get("SNECK_DATA")
         os.environ["HOME"] = str(self.home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.data)
+        os.environ["SNECK_DATA"] = str(self.data)
         self.addCleanup(self._restore_env)
         self._home_patch = mock.patch.object(Path, "home", return_value=self.home)
         self._home_patch.start()
@@ -59,7 +60,7 @@ class NewConsumerCase(unittest.TestCase):
 
     def _restore_env(self):
         for key, old in (("HOME", self._old_home),
-                         ("SKILLS_MANAGER_DATA", self._old_data)):
+                         ("SNECK_DATA", self._old_data)):
             if old is None:
                 os.environ.pop(key, None)
             else:
@@ -252,9 +253,9 @@ class TestHomeRootRedaction(unittest.TestCase):
         cls.home.mkdir()
         skill(cls.home / ".kiro/skills", description="home copy")
         cls._old_home = os.environ.get("HOME")
-        cls._old_data = os.environ.get("SKILLS_MANAGER_DATA")
+        cls._old_data = os.environ.get("SNECK_DATA")
         os.environ["HOME"] = str(cls.home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(cls.base / "data")
+        os.environ["SNECK_DATA"] = str(cls.base / "data")
         cls.store = Store()
         cls.store.init_db()
         cls.managed = cls.store.data_dir / "project"
@@ -270,7 +271,7 @@ class TestHomeRootRedaction(unittest.TestCase):
         cls._thread.join(timeout=5)
         cls.server.httpd.server_close()
         cls.tmp.cleanup()
-        for key, old in (("HOME", cls._old_home), ("SKILLS_MANAGER_DATA", cls._old_data)):
+        for key, old in (("HOME", cls._old_home), ("SNECK_DATA", cls._old_data)):
             if old is None:
                 os.environ.pop(key, None)
             else:

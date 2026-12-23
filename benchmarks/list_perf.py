@@ -4,7 +4,7 @@
 Method (same spirit as docs/50-rust-size-and-performance-assessment-2026-11-17.md):
 
 * a synthetic library lives under one disposable root with its own ``HOME`` and
-  ``SKILLS_MANAGER_DATA`` -- no personal skill and no real home is ever read;
+  ``SNECK_DATA`` -- no personal skill and no real home is ever read;
 * ``build`` writes a deterministic fixture (fixed content and mtimes), so a
   *before* and an *after* source tree can be run against the very same bytes;
 * ``time`` starts the real HTTP server in-process, warms it once, then takes
@@ -94,7 +94,7 @@ def build(root: Path, skills: int) -> None:
 
 def _environ(root: Path) -> None:
     os.environ["HOME"] = str(root / "home")
-    os.environ["SNECK_DATA"] = os.environ["JACKFIELD_DATA"] = os.environ["SKILLS_MANAGER_DATA"] = str(root / "data")
+    os.environ["SNECK_DATA"] = str(root / "data")
     os.environ["XDG_DATA_HOME"] = str(root / "xdg")
     os.environ["XDG_CONFIG_HOME"] = str(root / "xdg-config")
     os.environ["CODEX_HOME"] = str(root / "home" / ".codex")

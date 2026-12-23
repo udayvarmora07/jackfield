@@ -1,6 +1,7 @@
 """Antigravity's shared 20,000-token user customization budget (docs/66)."""
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import json

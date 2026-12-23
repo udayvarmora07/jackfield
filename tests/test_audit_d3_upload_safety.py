@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import tempfile
@@ -83,7 +84,7 @@ class UnsafeUploadOverHTTPTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        self._saved = {k: os.environ.get(k) for k in ("SKILLS_MANAGER_DATA", "HOME")}
+        self._saved = {k: os.environ.get(k) for k in ("SNECK_DATA", "HOME")}
         self.addCleanup(self._restore)
         home = Path(self._tmp.name) / "home"
         home.mkdir(mode=0o700)

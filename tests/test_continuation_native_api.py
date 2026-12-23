@@ -1,5 +1,6 @@
 """Native settings are fresh, separate observations on scoped REST records."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 from unittest.mock import patch
 

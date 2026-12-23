@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import tempfile
@@ -28,7 +29,7 @@ class _Home(unittest.TestCase):
         self.home.mkdir(mode=0o700)
         patch = mock.patch.dict(os.environ, {
             "HOME": str(self.home), "USERPROFILE": str(self.home),
-            "JACKFIELD_DATA": str(Path(temporary.name) / "data")})
+            "SNECK_DATA": str(Path(temporary.name) / "data")})
         patch.start()
         self.addCleanup(patch.stop)
         self.addCleanup(context.set_active_store, None)

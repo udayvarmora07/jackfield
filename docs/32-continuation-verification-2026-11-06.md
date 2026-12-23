@@ -43,7 +43,7 @@ NODE_PATH=/path/to/node_modules CHROME_BIN=/path/to/trusted/chrome \
 | Cross-cutting | 7 | 48 | pass |
 
 Two consecutive full runs: 37 scenarios, 312 assertions, 0 failures
-(`.specs/evidence/continuation-2026-11-06/e2e-classic/`). Coverage includes
+(evidence in git history). Coverage includes
 profile preview states against disk, plan targets limited to observed
 instances, stale/widened/tampered plan rejection, byte-identical skills after
 profile delete, read-only Quality (whole-tree hash unchanged), Workspaces
@@ -67,8 +67,8 @@ maintainer; changing plan binding is a contract decision.
 **[SPEC]** Fixtures of 100, 1,000 and 10,000 instances (10k: 4,757 logical
 skills, 331 groups with a differing copy, 96 malformed, 43 disabled), three
 runs each, fresh browser per run. The host was under memory pressure, so
-absolute times are pessimistic. Scripts and raw data:
-`.specs/evidence/continuation-2026-11-06/perf10k/`.
+absolute times are pessimistic. Scripts and raw data
+are in git history.
 
 | 10,000 instances | Ready ms (median) | Heap MB | DOM nodes | Worst stall ms |
 |---|---|---|---|---|
@@ -107,7 +107,7 @@ routes at 1280 and 390 px. The classic UI was spot-checked by CDP only.
 | SR-1 | Enter on Inbox "Open skill" ran the fix instead of navigating (global Enter shortcut excluded buttons but not links) | P0 | Fixed: shortcuts never fire from a link, button, field or summary. Browser regression added. |
 | SR-2 | "Skip to content" set the hash to `#main`, which the router read as Home | P1 | Fixed: the skip link focuses the page heading without routing. Regression added. |
 | SR-3 | Undo toast expired after 9 s, before keyboard reach | P1 | Fixed: 20 s, and it pauses while focused or hovered (WCAG 2.2.1). Regression added. |
-| SR-4 | Brand link unnamed at 900 px and narrower | P1 | Fixed: accessible name "Skills Manager home". Regression added. |
+| SR-4 | Brand link unnamed at 900 px and narrower | P1 | Fixed: accessible name "Sneck home". Regression added. |
 | SR-5 | Single-key `s` shortcut swallowed by browse mode | P2 | Mitigated: Inbox keys act only when focus is on the page, never on a control. A way to turn shortcuts off is not added. |
 | SR-6 | Switch names omitted which copy differs | P2 | Fixed: name includes "copy B, differs from most places". |
 | SR-7 | Duplicate "Fix it", "Open", "Peek" names | P2 | Fixed: names include the item. |

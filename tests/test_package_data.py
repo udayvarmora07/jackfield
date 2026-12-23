@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import io
 import os
 import tarfile
@@ -228,7 +229,7 @@ class PackageDataArchiveTests(unittest.TestCase):
             ".env",
             "config/.env",
             ".netrc",
-            "skills-manager.db",
+            "sneck.db",
             "sneck/__pycache__/store.cpython-312.pyc",
         }
         with tempfile.TemporaryDirectory() as directory:

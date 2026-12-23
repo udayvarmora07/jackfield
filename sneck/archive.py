@@ -21,6 +21,7 @@ import zlib
 from collections.abc import Iterator
 from pathlib import Path
 
+from . import earlier_names
 from . import __version__
 from . import path_safety
 from .clock import now_iso
@@ -560,7 +561,7 @@ def _validate_manifest_payload_labels(manifest: dict, field: str) -> None:
 
 
 #: ``validate_manifest`` requires this ``app`` value.
-ARCHIVE_APP = "skills-mgr"
+ARCHIVE_APP = "sneck"
 
 
 def new_manifest(entries: list[dict], *, full: bool) -> dict:
@@ -579,7 +580,7 @@ def new_manifest(entries: list[dict], *, full: bool) -> dict:
 def validate_manifest(manifest: object) -> list[dict]:
     if not isinstance(manifest, dict):
         raise ArchiveError("invalid archive manifest: expected an object")
-    if manifest.get("app") != ARCHIVE_APP:
+    if manifest.get("app") not in (ARCHIVE_APP, earlier_names.ARCHIVE_APP):
         raise ArchiveError("invalid archive manifest: unsupported app")
     version = manifest.get("version")
     if not isinstance(version, str) or not re.fullmatch(r"\d+\.\d+\.\d+", version):

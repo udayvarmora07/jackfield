@@ -5,6 +5,7 @@ the "different user" branch runs without creating a second account.
 """
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import socket
 import tempfile
@@ -78,7 +79,7 @@ class PeerUserTests(unittest.TestCase):
         from smoke_fixtures import start_server, stop_server
         from sneck.store import Store
 
-        store = Store(self.dir / "data" / "skills-manager")
+        store = Store(self.dir / "data" / "sneck")
         store.init_db()
         server, thread = start_server(store)
         self.addCleanup(stop_server, server, thread)

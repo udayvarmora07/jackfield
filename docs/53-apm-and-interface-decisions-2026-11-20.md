@@ -8,7 +8,7 @@ and the typography and palette proposals from the v2 design study.
 ## Microsoft APM
 
 **[SPEC]** Microsoft APM owns manifest validation, dependency resolution and
-package import and export. Skills Manager reports the presence of regular
+package import and export. Sneck reports the presence of regular
 `apm.yml` and `apm.lock.yaml` files in the selected project. Quality links to
 APM's audit reference when either file produces a signal. The presence check
 uses file metadata and works offline. The link has a fixed destination
@@ -29,7 +29,7 @@ frontmatter parser is scoped to skill documents. [Manifest schema](https://micro
 | Missing, inaccessible, linked or malformed project files | Preserve the existing containment and regular-file checks. Presence reports file metadata only. |
 | Validate a manifest or compare it with a lock | Use the official APM audit from the project root. Audit includes a manifest parse check and can report lockfile, policy and deployment findings. Its flags determine whether policy discovery and drift replay run. |
 | Preview dependency resolution | Use APM's own install preview when needed. Local metadata may be incomplete, and a successful preview does not establish that deployment will succeed. |
-| Install or import dependencies | APM resolves and deploys packages, with effects that can include configuring MCP and writing other agent primitives. Skills Manager's existing import consumes skill folders and its own archives. |
+| Install or import dependencies | APM resolves and deploys packages, with effects that can include configuring MCP and writing other agent primitives. Sneck's existing import consumes skill folders and its own archives. |
 | Export a project or a lock | Keep the APM manifest and generated lock with the project. APM's pack command owns bundle layout; mapping a local skill inventory to that format would lose dependencies, target and ownership information. |
 
 Sources for the command behavior are the official [audit reference](https://microsoft.github.io/apm/reference/cli/audit/),

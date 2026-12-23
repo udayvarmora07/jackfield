@@ -4,7 +4,7 @@ Context: the build ships the AI panel as a column beside the skill page and a do
 other pages (ai-panel.js). A dialog is modal, so a panel would sit on top of a modal.
 Round 9 drew the steps in place; here that is Direction A, next to two others.
 The hero screen is Add to agent (TA-26 / TA-43): choose agents, see what changes there,
-optionally explain it with AI. Copy follows skillsmgr/webui/ai-center.js.
+optionally explain it with AI. Copy follows sneck/webui/ai-center.js.
 """
 from ctx_common import *
 

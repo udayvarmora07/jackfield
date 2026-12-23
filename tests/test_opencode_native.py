@@ -1,4 +1,5 @@
 """Native adapter tests use a mocked worker and transport; no live capture."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import hashlib
 import os
 from pathlib import Path

@@ -25,7 +25,7 @@ from check_package_data import (
 from .verify_published import PROJECT, VerificationError, NoRedirect, read_limited
 
 # Oldest tested upgrade baseline for the 1.1 series. PyPI 1.0.2, 2026-11-21.
-# It predates the Jackfield rename, so its library lives in ``<base>/skills-manager``.
+# Its library lives in ``<base>/skills-manager``; the upgrade moves it to ``<base>/sneck``.
 BASELINE_VERSION = "1.0.2"
 # 1.0.2 was published under the earlier package name.
 BASELINE_PROJECT = "skill-control-plane"
@@ -159,8 +159,8 @@ def _seed(python: Path, root: Path, env: dict, data: Path, archive: Path) -> Non
 
 
 def _library(data: Path) -> Path:
-    """The manager directory under ``data``: the newest of ``sneck``, ``jackfield`` and ``skills-manager`` that exists."""
-    for name in ("sneck", "jackfield", "skills-manager"):
+    """The manager directory under ``data``: ``sneck``, else the baseline's ``skills-manager``."""
+    for name in ("sneck", "skills-manager"):
         if (data / name).exists():
             return data / name
     return data / "sneck"
@@ -189,6 +189,15 @@ def _check_library(python: Path, root: Path, env: dict, data: Path, expected: di
         raise VerificationError("the library documents, supporting files, or template bytes changed")
 
 
+def _check_moved(data: Path) -> None:
+    """The library moved to ``sneck``, and the old path still leads to it."""
+    moved, earlier = data / "sneck", data / "skills-manager"
+    if moved.is_symlink() or not moved.is_dir():
+        raise VerificationError("the upgrade did not move the existing library to sneck")
+    if not earlier.is_symlink() or earlier.resolve() != moved.resolve():
+        raise VerificationError("the old library path does not lead to the moved library")
+
+
 def verify_upgrade(dist_dir: Path, local_wheel: Path | None = None) -> None:
     candidate, version = _candidate_wheel(dist_dir)
     baseline = _baseline_bytes(local_wheel)
@@ -209,14 +218,16 @@ def verify_upgrade(dist_dir: Path, local_wheel: Path | None = None) -> None:
             raise VerificationError("the baseline fixture is missing a document, supporting file, or template")
         _install(python, root, env, candidate, PROJECT, version)
         _check_library(python, root, env, data, expected)
-        if any((data / name).exists() for name in ("sneck", "jackfield")):
-            raise VerificationError("the upgrade created a new library instead of keeping the existing one in place")
+        _check_moved(data)
         _cli(python, root, env, restored, "import", str(archive), "--full")
         _check_library(python, root, env, restored, expected)
         print(f"PASS: {BASELINE_VERSION} to {version} preserved an existing library and restored its full backup")
         _install(python, root, env, old_wheel, BASELINE_PROJECT, BASELINE_VERSION)
+        # The index was renamed with the library, so the old release starts an
+        # empty one; the documented step back is to rebuild it from the files.
+        _cli(python, root, env, data, "db", "rebuild", module=BASELINE_MODULE)
         _check_library(python, root, env, data, expected, module=BASELINE_MODULE)
-        print(f"PASS: {BASELINE_VERSION} reopened the original library after reinstall")
+        print(f"PASS: {BASELINE_VERSION} reopened the original library after reinstall and db rebuild")
 
 
 def main(argv=None) -> int:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import shutil
 import stat
@@ -64,7 +65,7 @@ class LockRootTests(unittest.TestCase):
 
     @unittest.skipUnless(hasattr(os, "fork"), "needs a second POSIX process")
     def test_processes_with_different_tmpdir_still_exclude_each_other(self) -> None:
-        key = self.data / "skills" / ".skillsmgr-index-lock"
+        key = self.data / "skills" / ".sneck-index-lock"
         self._hold_in_child(key, self.tmp / "tmp-a")
         with (
             mock.patch.object(tempfile, "tempdir", str(self.tmp / "tmp-b")),
@@ -76,7 +77,7 @@ class LockRootTests(unittest.TestCase):
 
     @unittest.skipUnless(hasattr(os, "fork"), "needs a second POSIX process")
     def test_a_lock_held_elsewhere_times_out_as_a_clean_store_error(self) -> None:
-        self._hold_in_child(self.data / "skills" / ".skillsmgr-index-lock", self.tmp / "tmp-a")
+        self._hold_in_child(self.data / "skills" / ".sneck-index-lock", self.tmp / "tmp-a")
         outcome: dict = {}
 
         def attempt() -> None:

@@ -152,7 +152,7 @@ def _cli(python, root, env, *extra):
 
 def _run_artifact(python, root, server):
     home, base = _fixture(root, server.server_port)
-    env = {'HOME': str(home), 'SNECK_DATA': str(base), 'JACKFIELD_DATA': str(base), 'SKILLS_MANAGER_DATA': str(base), 'PATH': os.defpath,
+    env = {'HOME': str(home), 'SNECK_DATA': str(base), 'PATH': os.defpath,
            'PYTHONDONTWRITEBYTECODE': '1', 'PIP_NO_INDEX': '1'}
     server.match, server.calls = True, 0
     code, estimate = _cli(python, root, env)
@@ -166,7 +166,7 @@ def _run_artifact(python, root, server):
                         baseline['result']['run_id'])
     if code != 1 or report['status'] != 'regression' or server.calls != 2:
         raise ValueError('regression gate failed')
-    if (base / 'skills-manager/skills-manager.db').exists():
+    if (base / 'sneck/sneck.db').exists():
         raise ValueError('CLI initialized the SQLite index')
 
 

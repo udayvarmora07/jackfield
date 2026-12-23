@@ -1,5 +1,6 @@
 """Canonical names and filesystem containment."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import io
 import json
 import os
@@ -147,7 +148,7 @@ class TestStoreAndEntryPointGuards(unittest.TestCase):
                 )
             self.assertEqual(code, 1)
             self.assertIn("invalid skill name", error.getvalue())
-            self.assertFalse((base / "manager" / "skills-manager.db").exists())
+            self.assertFalse((base / "manager" / "sneck.db").exists())
             self.assertTrue(victim.is_dir())
 
     def test_manifestless_fallback_rejects_invalid_skill_directory_name(self):
@@ -160,7 +161,7 @@ class TestStoreAndEntryPointGuards(unittest.TestCase):
             ).encode("utf-8")
             with tarfile.open(archive, "w:gz") as tar:
                 manifest = json.dumps({
-                    "app": "skills-mgr",
+                    "app": "sneck",
                     "version": "1.0.0",
                     "created": "2026-09-08T00:00:00Z",
                     "skills": [],
@@ -187,7 +188,7 @@ class TestStoreAndEntryPointGuards(unittest.TestCase):
             (victim / "sentinel").write_text("keep", encoding="utf-8")
             archive = base / "invalid-force.tar.gz"
             manifest = json.dumps({
-                "app": "skills-mgr",
+                "app": "sneck",
                 "version": "1.0.0",
                 "created": "2026-09-08T00:00:00Z",
                 "skills": [{"name": "../victim"}],
@@ -210,7 +211,7 @@ class TestStoreAndEntryPointGuards(unittest.TestCase):
             store.create("demo", "Original demo", body="original")
             archive = base / "force-traversal.tar.gz"
             manifest = json.dumps({
-                "app": "skills-mgr",
+                "app": "sneck",
                 "version": "1.0.0",
                 "created": "2026-09-08T00:00:00Z",
                 "skills": [{"name": "demo"}],
@@ -237,7 +238,7 @@ class TestStoreAndEntryPointGuards(unittest.TestCase):
             archive = base / "no-document.tar.gz"
             with tarfile.open(archive, "w:gz") as tar:
                 manifest = json.dumps({
-                    "app": "skills-mgr",
+                    "app": "sneck",
                     "version": "1.0.0",
                     "created": "2026-09-08T00:00:00Z",
                     "skills": [{"name": "existing"}],
@@ -255,8 +256,8 @@ class TestStoreAndEntryPointGuards(unittest.TestCase):
     def test_manifest_schema_and_name_path_mismatch_are_rejected(self):
         cases = [
             {"app": "other", "version": "1.0.0", "created": "2026-09-08T00:00:00Z", "skills": []},
-            {"app": "skills-mgr", "version": "", "created": "2026-09-08T00:00:00Z", "skills": []},
-            {"app": "skills-mgr", "version": "1.0.0", "created": "2026-09-08T00:00:00Z", "skills": [{"name": "declared"}]},
+            {"app": "sneck", "version": "", "created": "2026-09-08T00:00:00Z", "skills": []},
+            {"app": "sneck", "version": "1.0.0", "created": "2026-09-08T00:00:00Z", "skills": [{"name": "declared"}]},
         ]
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
@@ -305,7 +306,7 @@ class TarDataFilterTests(unittest.TestCase):
     def _archive(self, tmp: str, name: str, member) -> Path:
         archive = Path(tmp) / name
         manifest = json.dumps({
-            "app": "skills-mgr",
+            "app": "sneck",
             "version": "1.0.0",
             "created": "2026-09-08T00:00:00Z",
             "skills": [],

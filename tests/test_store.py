@@ -1,11 +1,12 @@
 """Unit tests for the Store and its helpers.
 
-Hermetic: every test uses an isolated $SKILLS_MANAGER_DATA tmp dir.
+Hermetic: every test uses an isolated $SNECK_DATA tmp dir.
 Filesystem is the source of truth; the DB is only an index.
 
 Run:  python3 -m unittest discover -s tests -v
 """
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import os
@@ -50,12 +51,12 @@ def _skill_body(name="demo", description="Demo skill"):
 
 
 class IsolatedStoreTestCase(unittest.TestCase):
-    """Base: fresh $SKILLS_MANAGER_DATA per test."""
+    """Base: fresh $SNECK_DATA per test."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        os.environ["SKILLS_MANAGER_DATA"] = self._tmp.name
+        os.environ["SNECK_DATA"] = self._tmp.name
         self.store = Store()
         self.store.init_db()
 
@@ -428,7 +429,7 @@ class TestArchivesAndRecovery(IsolatedStoreTestCase):
         self.store.create("demo", "Demo skill", body="Original body")
         skill_file = self.store.skills_dir / "demo" / "SKILL.md"
         skill_file.write_text(skill_file.read_text(encoding="utf-8") + "changed\n", encoding="utf-8")
-        (self.store.skills_dir / ".demo.skillsmgr-stage").mkdir()
+        (self.store.skills_dir / ".demo.sneck-stage").mkdir()
         snapshot_dir = self.store.data_dir / "snapshots" / "global" / "demo"
         snapshot_dir.mkdir(parents=True)
         (snapshot_dir / "not-a-snapshot.md").write_text("stale", encoding="utf-8")
@@ -592,7 +593,7 @@ class TestValidatorLoaderScopes(unittest.TestCase):
 
     def test_known_scopes_include_all_agents(self):
         with tempfile.TemporaryDirectory() as directory, mock.patch.dict(
-            os.environ, {"SKILLS_MANAGER_DATA": directory}, clear=False
+            os.environ, {"SNECK_DATA": directory}, clear=False
         ):
             ids = {s.id for s in known_scopes()}
         self.assertTrue(
@@ -948,8 +949,8 @@ class DoctorReportContractTests(IsolatedStoreTestCase):
 
     def test_abandoned_transaction_artifact_report_is_unhealthy(self):
         self.store.create("demo", "Demo skill")
-        (self.store.skills_dir / ".demo.skillsmgr-stage").mkdir()
-        artifact = os.path.join("skills", ".demo.skillsmgr-stage")
+        (self.store.skills_dir / ".demo.sneck-stage").mkdir()
+        artifact = os.path.join("skills", ".demo.sneck-stage")
         expected = self._report(self.store)
         expected.update(
             skills_on_disk=1,
@@ -1111,13 +1112,13 @@ class ScanAndHuskContractTests(IsolatedStoreTestCase):
 
     def test_husk_scan_does_not_stop_at_a_transaction_artifact_directory(self):
         self.store.create("demo", "Demo skill")
-        (self.store.skills_dir / ".aaa.skillsmgr-stage").mkdir()
+        (self.store.skills_dir / ".aaa.sneck-stage").mkdir()
         (self.store.skills_dir / "zz-husk").mkdir()
         report = self.store.doctor()
         self.assertEqual(report["orphan_dirs"], ["zz-husk"])
         self.assertEqual(
             report["transaction_artifacts"],
-            [os.path.join("skills", ".aaa.skillsmgr-stage")],
+            [os.path.join("skills", ".aaa.sneck-stage")],
         )
         self.assertFalse(report["ok"])
 

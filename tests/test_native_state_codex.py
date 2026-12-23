@@ -6,6 +6,7 @@ absolute ``path`` that matches one ``SKILL.md`` file, or a ``name`` that matches
 every skill with that name -- plus ``enabled``, and the last matching entry
 wins.
 """
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import tempfile
@@ -40,7 +41,7 @@ class CodexCase(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
         os.environ.pop("CODEX_HOME", None)
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.data)
+        os.environ["SNECK_DATA"] = str(self.data)
 
     def config(self, text: str, root: Path | None = None) -> None:
         target = (root or self.home / ".codex") / "config.toml"

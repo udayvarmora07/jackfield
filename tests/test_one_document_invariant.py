@@ -6,6 +6,7 @@ write path refuses that state.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import io
 import json
 import os
@@ -41,11 +42,11 @@ class InvariantHomeTestCase(unittest.TestCase):
         self.root = Path(self._tmp.name)
         self._saved = {
             key: os.environ.get(key)
-            for key in ("SKILLS_MANAGER_DATA", "XDG_DATA_HOME", "HOME")
+            for key in ("SNECK_DATA", "XDG_DATA_HOME", "HOME")
         }
         self.addCleanup(self._restore_env)
         os.environ["HOME"] = str(self.root / "home")
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.root / "data")
+        os.environ["SNECK_DATA"] = str(self.root / "data")
         (self.root / "home").mkdir(parents=True, exist_ok=True)
         self.store = Store()
         context.set_active_store(self.store)
@@ -209,7 +210,7 @@ class TestImportStillRefusesAMixedMember(InvariantHomeTestCase):
     def _tar(self, names, name="imp"):
         path = self.root / "a.tar.gz"
         manifest = {
-            "app": "skills-mgr",
+            "app": "sneck",
             "version": "1.0.2",
             "created": "2026-10-06T00:00:00Z",
             "full": False,
@@ -246,7 +247,7 @@ class TestImportStillRefusesAMixedMember(InvariantHomeTestCase):
         path = self.root / "a.zip"
         manifest = json.dumps(
             {
-                "app": "skills-mgr",
+                "app": "sneck",
                 "version": "1.0.2",
                 "created": "2026-10-06T00:00:00Z",
                 "full": False,

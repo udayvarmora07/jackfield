@@ -1,4 +1,5 @@
 """Conciseness proposal tests with a local fake provider and real reviews."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import http.server
 import json
 import os

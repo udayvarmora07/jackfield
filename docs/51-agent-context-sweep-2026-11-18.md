@@ -42,9 +42,9 @@ available as evidence.
 | Finding in the starting checkout | Evidence for the correction |
 |---|---|
 | The current session guide said v1.0.2 was unpublished. | The published version and completed recovery are recorded in @docs/06-progress-log.md. The live task status was already complete. |
-| The common-task router sent default UI edits to classic files. | The `/` redirect in `skillsmgr/webapp.py` and the scripts at the end of `skillsmgr/webui/v2/index.html` identify the actual v2 entry point. Classic has its own router row. |
-| The guide said `skillsmgr/insights.py` was gone. | The module at the refactor commit `e4e100b` and the current checkout both expose a compatibility API. |
-| Data path notation appended `skills-manager` twice for the database. | The current `skillsmgr/paths.py` appends the name to the selected base once. `db_path()` appends only the database filename. |
+| The common-task router sent default UI edits to classic files. | The `/` redirect in `sneck/webapp.py` and the scripts at the end of `sneck/webui/v2/index.html` identify the actual v2 entry point. Classic has its own router row. |
+| The guide said `sneck/insights.py` was gone. | The module at the refactor commit `e4e100b` and the current checkout both expose a compatibility API. |
+| Data path notation appended `sneck` twice for the database. | The current `sneck/paths.py` appends the name to the selected base once. `db_path()` appends only the database filename. |
 | The decision notes still described a required release reviewer. | The dated release changes and complete workflow run establish closure. |
 | The ledger labeled an older batch as the latest. | The 2026-11-18 continuation and subsequent release commits are newer than `5ada04a`. |
 

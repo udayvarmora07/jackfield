@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import http.client
 import json
 import os
@@ -28,7 +29,7 @@ class ProjectSkillsWebCase(unittest.TestCase):
         self.home.mkdir(mode=0o700)
         self.data = self.root / 'data'
         self.env = mock.patch.dict(os.environ, {
-            'HOME': str(self.home), 'SKILLS_MANAGER_DATA': str(self.data)})
+            'HOME': str(self.home), 'SNECK_DATA': str(self.data)})
         self.env.start()
         self.addCleanup(self.env.stop)
         self.project = self.home / 'work/app'

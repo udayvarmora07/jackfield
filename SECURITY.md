@@ -23,7 +23,7 @@ Expect an acknowledgement within 72 hours and a fix or mitigation plan within 14
 
 - The web UI binds `127.0.0.1` by design and has no authentication. Reports that assume a remote attacker against the default bind are out of scope — unless you found a way to rebind it or escape loopback.
 - TLS/HSTS/`Secure`-cookie findings against the localhost server are out of scope.
-- In scope and appreciated: archive/folder intake traversal, XSS via skill bodies, command injection via `install`, name/scope confusion reaching outside skill dirs, symlink escapes, and any way an unauthenticated request can read data it should not (for example a DNS-rebinding page reaching a read route). See [`skills-manager-threat-model.md`](skills-manager-threat-model.md) for the modeled paths (T-1…T-16).
+- In scope and appreciated: archive/folder intake traversal, XSS via skill bodies, command injection via `install`, name/scope confusion reaching outside skill dirs, symlink escapes, and any way an unauthenticated request can read data it should not (for example a DNS-rebinding page reaching a read route). See [`sneck-threat-model.md`](sneck-threat-model.md) for the modeled paths (T-1…T-16).
 
 ## Localhost browser boundary
 
@@ -77,9 +77,10 @@ boundary; it does not protect files already tracked by Git.
 
 ## Data-root trust boundary
 
-`SNECK_DATA` (or the earlier `JACKFIELD_DATA` / `SKILLS_MANAGER_DATA`) and `XDG_DATA_HOME` are operator-controlled overrides,
-not a sandbox boundary. `paths.data_dir()` resolves the selected base and the
-manager-owned `sneck` directory (or an earlier `jackfield` or `skills-manager` one, used in place), rejects filesystem roots, regular
+`SNECK_DATA` and `XDG_DATA_HOME` are operator-controlled overrides,
+not a sandbox boundary (an older override named in the README's upgrade notes
+is read the same way). `paths.data_dir()` resolves the selected base and the
+manager-owned `sneck` directory, rejects filesystem roots, regular
 files, non-writable roots, roots owned by another user, and non-sticky
 group/other-writable directories, and fails closed instead of falling back to
 another environment value. New manager-owned directory components are created

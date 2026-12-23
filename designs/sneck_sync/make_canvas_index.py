@@ -3,7 +3,7 @@
 
 Idempotent: it edits the file in place and a second run changes nothing. It keeps every board, note and key it does
 not name. It changes the title, points the design-system record at the Sneck design system, adds the Start here
-board above the first row and one note saying the early rounds show the earlier name.
+board above the first row and one note saying the early rounds are history.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ START = {"x": 0, "y": -2040, "w": 1440, "h": 1620, "title": "Start here", "is_in
 NOTE = {
     "x": 1520, "y": -2040, "w": 560,
     "text": ("Boards in the rows for Rounds 1, 2, 3, 5 and 6, the colour and type explorations and the first agent tracking "
-             "rounds show the earlier name, Jackfield, and the old blue. They are history and keep their content. "
+             "rounds show the old blue. They are history. "
              "Build from the current boards listed in Start here."),
 }
 

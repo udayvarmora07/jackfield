@@ -1,5 +1,6 @@
 """Unit tests for the local skill picker installer and helpers."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import json
 import os
@@ -204,7 +205,7 @@ class PickerUnitTests(unittest.TestCase):
         self.source = write_fake_program(self.root / "bin" / "sneck-pick")
         self.saved_env = {key: os.environ.get(key) for key in (
             "HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "SNECK_PICK_BIN", "SNECK_PICK_OFF",
-            "SNECK_DATA", "JACKFIELD_DATA", "SKILLS_MANAGER_DATA", "FAKE_TRACE",
+            "SNECK_DATA", "FAKE_TRACE",
             "FAKE_EXPLAIN_BAD", "FAKE_EXPLAIN_OLD", "FAKE_EVIL_NAME", "FAKE_HOOK_BAD",
             "FAKE_HOOK_NONZERO", "FAKE_HOOK_SILENT", "FAKE_HOOK_STDERR", "FAKE_BLOCKED",
             "FAKE_SILENT_REASON", "FAKE_INDEX_INFO_BAD", "FAKE_INDEX_EXISTS",

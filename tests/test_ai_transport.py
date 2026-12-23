@@ -6,6 +6,7 @@ error, a quota error, a cached-token report or a thinking-only answer can be
 pinned exactly.  ``time.sleep`` inside the client is replaced, so retry waits
 are recorded rather than slept.
 """
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import http.server
 import io
 import json

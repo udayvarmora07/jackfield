@@ -13,7 +13,7 @@ loopback Web UI server, creates a disposable temporary workspace, probes the
 startup-critical REST routes, and removes the workspace afterward. Run it with:
 
 ```text
-python3 baseline_harness.py --fixture all --output /tmp/skillsmgr-baseline.json
+python3 baseline_harness.py --fixture all --output <tmp>/baseline.json
 ```
 
 The report records Python/platform, fixture shape, response item counts, route
@@ -54,7 +54,7 @@ The all-fixture baseline was refreshed against the current build with:
 
 ```text
 python3 baseline_harness.py --fixture all \
-  --output .specs/evidence/del-11-2026-09-20-run3/baseline.json
+  --output /tmp/baseline.json
 ```
 
 The dated report records the expected row shapes: empty `0`, small `12`,
@@ -125,7 +125,7 @@ review.
 
 ## First-scan browser evidence — 2026-09-23
 
-`python3 browser_harness.py --screenshots-dir /tmp/skillsmgr-final-browser-2026-09-23-verified/screenshots`
+`python3 browser_harness.py --screenshots-dir <tmp>/final-browser-2026-09-23-verified/screenshots`
 exercised the populated first-scan guide, Skip/Restart, read-only Codex
 explanation, exact writable-instance update-preview destination, and Overview
 at 320 × 700, 400 × 800, 640 × 900, 900 × 800, 1280 × 900, and 1440 × 900.

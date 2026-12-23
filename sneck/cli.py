@@ -1,4 +1,4 @@
-"""Command-line entry point for Sneck (``sneck``; the aliases ``jackfield`` and ``skills-mgr`` still work).
+"""Command-line entry point for Sneck (``sneck``).
 
 Exit codes: 0 on success, 1 on operational errors, 2 on usage errors, 130 on interrupt.
 """

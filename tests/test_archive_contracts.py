@@ -1,5 +1,6 @@
 """The tar and ZIP import/export contract."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import io
 import json
 import os
@@ -46,7 +47,7 @@ def _document(name: str, body: str | None = None) -> bytes:
 def _manifest(*names: str) -> bytes:
     return json.dumps(
         {
-            "app": "skills-mgr",
+            "app": "sneck",
             "version": __version__,
             "created": _CREATED,
             "skills": [{"name": name} for name in names],
@@ -150,7 +151,7 @@ class ArchiveContractTests(unittest.TestCase):
                 source.export(default_path)
 
         self.assertEqual(default_path.read_bytes(), previous_bytes)
-        self.assertEqual(list(self.root.glob("*.skillsmgr-export")), [])
+        self.assertEqual(list(self.root.glob("*.sneck-export")), [])
         target = self._store("target")
         self.assertEqual(target.import_(default_path)["imported"], ["demo"])
         self.assertEqual((target.skills_dir / "demo" / "reference.txt").read_bytes(), b"keep this")
@@ -172,7 +173,7 @@ class ArchiveContractTests(unittest.TestCase):
             with self.assertRaisesRegex(StoreError, "backup source changed.*retry"):
                 source.export(destination, full=True)
         self.assertEqual(destination.read_bytes(), previous)
-        self.assertEqual(list(self.root.glob(".*.skillsmgr-export")), [])
+        self.assertEqual(list(self.root.glob(".*.sneck-export")), [])
 
         source.export(destination, full=True)
         target = self._store("target")
@@ -255,7 +256,7 @@ class ArchiveContractTests(unittest.TestCase):
                             source.export(destination, full=full)
                     self.assertEqual(scans, failing_scans[0])
                     self.assertEqual(destination.read_bytes(), previous)
-                    self.assertEqual(list(self.root.glob(".*.skillsmgr-export")), [])
+                    self.assertEqual(list(self.root.glob(".*.sneck-export")), [])
 
     def test_export_checks_active_document_bytes_and_accepts_disabled_crlf_documents(self):
         source = self._store("source")
@@ -583,7 +584,7 @@ class ArchiveContractTests(unittest.TestCase):
                     with self.assertRaisesRegex(StoreError, error):
                         store.backup(destination)
                 self.assertEqual(destination.read_bytes(), b"previous backup")
-                self.assertEqual(list(self.root.glob("*.skillsmgr-export")), [])
+                self.assertEqual(list(self.root.glob("*.sneck-export")), [])
 
     def test_simultaneous_default_backups_in_one_second_publish_distinct_files(self):
         store = self._store()
@@ -866,7 +867,7 @@ class ArchiveContractTests(unittest.TestCase):
     def test_zip_full_manifest_types_are_rejected_before_skill_commit(self):
         archive = self.root / "bad-full.zip"
         manifest = {
-            "app": "skills-mgr",
+            "app": "sneck",
             "version": __version__,
             "created": _CREATED,
             "full": True,
@@ -949,7 +950,7 @@ class ArchiveContractTests(unittest.TestCase):
             "# Original one\n",
         )
         self.assertFalse((target.templates_dir / "two.md").exists())
-        self.assertEqual(list(target.templates_dir.glob(".skillsmgr-backup.*")), [])
+        self.assertEqual(list(target.templates_dir.glob(".sneck-backup.*")), [])
         self.assertEqual(target.get("keep")["body"], "original body\n")
         self.assertEqual((live / "local.bin").read_bytes(), b"keep the original file")
         self.assertEqual(target.history("keep"), history)
@@ -984,7 +985,7 @@ class ArchiveContractTests(unittest.TestCase):
         result = target.import_(archive, full=True, force=True)
         self.assertEqual(result["restored_templates"], ["a-new.md", "z-existing.md"])
         self.assertEqual(original.read_bytes(), b"new bytes")
-        self.assertEqual(list(target.templates_dir.glob(".skillsmgr-backup.*")), [])
+        self.assertEqual(list(target.templates_dir.glob(".sneck-backup.*")), [])
 
     def test_full_payload_interrupt_after_rename_restores_previous_directory(self):
         source = self.root / "incoming"
@@ -1011,7 +1012,7 @@ class ArchiveContractTests(unittest.TestCase):
                     )
                 self.assertEqual({path.name for path in dest.iterdir()}, {"old-file"})
                 self.assertEqual((dest / "old-file").read_bytes(), b"old")
-                self.assertEqual(list(self.root.glob(".skillsmgr-backup.*")), [])
+                self.assertEqual(list(self.root.glob(".sneck-backup.*")), [])
 
     def test_full_payload_restore_failure_reports_original_error_and_keeps_backup(self):
         source_root = self.root / "payload-source"
@@ -1044,7 +1045,7 @@ class ArchiveContractTests(unittest.TestCase):
                 archive_mod.restore_full_payload(entries, replace=True, move=failing_move)
             diagnostic = stderr.getvalue()
 
-        backup, = destination_root.glob(".skillsmgr-backup.*/old")
+        backup, = destination_root.glob(".sneck-backup.*/old")
         self.assertIn("full-import rollback failed", diagnostic)
         self.assertIn(str(backup.parent), diagnostic)
         self.assertNotIn("Traceback", diagnostic)
@@ -1197,14 +1198,14 @@ class ArchiveContractTests(unittest.TestCase):
         self.assertEqual(target.trash_list(), [])
         self.assertEqual(target.stats()["trashed"], 0)
         self.assertEqual(template.read_bytes(), b"original")
-        self.assertEqual(list(target.data_dir.rglob(".skillsmgr-backup.*")), [])
+        self.assertEqual(list(target.data_dir.rglob(".sneck-backup.*")), [])
         self.assertFalse((target.skills_dir / "new-skill").exists())
         self.assertEqual(target.history("new-skill"), [])
 
     def test_full_import_rejects_malformed_full_metadata_before_mutation(self):
         archive = self.root / "bad-full-metadata.zip"
         manifest = {
-            "app": "skills-mgr",
+            "app": "sneck",
             "version": __version__,
             "created": _CREATED,
             "full": "yes",
@@ -1288,7 +1289,7 @@ class ArchiveContractTests(unittest.TestCase):
         self.assertEqual(target.get("first")["description"], "New first")
         self.assertEqual(target.get("second")["description"], "Old second")
         self.assertIn("old second body", target.get("second")["body"])
-        self.assertFalse((target.skills_dir / "second.skillsmgr-stage").exists())
+        self.assertFalse((target.skills_dir / "second.sneck-stage").exists())
 
     def test_import_history_write_failure_rolls_back_skill_files_and_index_row(self):
         source = self._store("history-fail-source")
@@ -1338,7 +1339,7 @@ class ArchiveContractTests(unittest.TestCase):
         target = self._store("retained-target")
         target.create("demo", "Original", body="old body")
         destination = target.skills_dir / "demo"
-        companion_name = "local.skillsmgr-stage"
+        companion_name = "local.sneck-stage"
         (destination / companion_name).write_bytes(b"only copy")
         original = (destination / "SKILL.md").read_bytes()
         real_replace = os.replace
@@ -1351,7 +1352,7 @@ class ArchiveContractTests(unittest.TestCase):
         with mock.patch("sneck.archive.os.replace", side_effect=blocked):
             with mock.patch("sys.stderr", new_callable=io.StringIO) as stderr:
                 result = target.import_(archive, force=True)
-        retained, = target.skills_dir.glob(".skillsmgr-backup.*/old")
+        retained, = target.skills_dir.glob(".sneck-backup.*/old")
         self.assertEqual(result["imported"], [])
         self.assertIn(str(retained.parent), result["skipped"][0])
         self.assertIn(str(retained.parent), stderr.getvalue())

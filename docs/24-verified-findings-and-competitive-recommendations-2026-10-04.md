@@ -1,8 +1,8 @@
-# Verified Findings and Competitive Recommendations — skills-manager
+# Verified Findings and Competitive Recommendations — Sneck
 
 **Version 1.0.0**
 
-**AI manifest**: Dated, evidence-backed audit of `skills-manager` combining a live
+**AI manifest**: Dated, evidence-backed audit of `sneck` combining a live
 internal audit (code, tests, gates, CI, packaging, filesystem) with a fresh
 external sweep of the AI-agent skills-tooling market. Findings marked
 **[VERIFIED]** were reproduced in this repository during the audit; findings
@@ -170,7 +170,7 @@ The primitive is threading.RLock, so it excludes threads inside one process
 only. … that is STORE-11/SEC-12, recorded as OPEN.
 ```
 
-The code does the opposite. `skillsmgr/atomic_io.py`:
+The code does the opposite. `sneck/atomic_io.py`:
 
 ```text
 :97   "flock is process-aware on POSIX"
@@ -189,7 +189,7 @@ see A5.
 **Blast radius is exactly two locations**, which makes the fix unusually cheap.
 A repository-wide sweep for the claim confirms `docs/13-audit-remediation-status`,
 `task.md`, and `CHANGELOG.md` all correctly record `SEC-12`/`STORE-11` as
-`FIXED`; `DEEP-AUDIT-2026-09-11.md` is a findings-only historical record and is
+`FIXED`; the deep audit is a findings-only historical record and is
 correct as written. Only `AGENTS.md` and `docs/01-architecture.md:151,164`
 still carry the stale model.
 
@@ -211,15 +211,15 @@ Any data directory created **before** SEC-19 landed is therefore permanently
 unusable. Observed on this machine:
 
 ```text
-drwxrwxr-x (0775)  ~/.local/share/skills-manager   created 2026-09-07
+drwxrwxr-x (0775)  ~/.local/share/sneck   created 2026-09-07
 drwxrwxr-x (0775)  skills/ backups/ templates/ trash/
 0700                ~/.local  ~/.local/share      (parents fine)
 
-$ python3 -m skillsmgr list
-error: unsafe data root: /home/uday-varmora/.local/share/skills-manager
+$ python3 -m sneck list
+error: unsafe data root: ~/.local/share/sneck
        is writable by another user
 
-$ python3 -m skillsmgr webui --no-browser
+$ python3 -m sneck webui --no-browser
 error: unsafe data root: … is writable by another user
 ```
 
@@ -247,7 +247,7 @@ Three defects compound here:
   rejected, and `chmod 700 <path>`.
 - Offer a guarded repair: when the directory is owner-owned, its parent chain is
   private, and its contents are recognisably this tool's (`skills/`, `trash/`,
-  `skills-manager.db`), tighten the mode to `0o700` and say so. Otherwise
+  `sneck.db`), tighten the mode to `0o700` and say so. Otherwise
   refuse with instructions.
 - Add the missing regression: SEC-19 currently pins *rejection* but nothing
   pins the **upgrade path**, which is why a whole release can ship without
@@ -258,8 +258,8 @@ Three defects compound here:
 **[VERIFIED experimentally.]** `check_complexity.py:25-30` declares:
 
 ```python
-TARGET_FILES = ("skillsmgr/webapp.py", "skillsmgr/cli.py",
-                "skillsmgr/store.py", "skillsmgr/frontmatter.py")
+TARGET_FILES = ("sneck/webapp.py", "sneck/cli.py",
+                "sneck/store.py", "sneck/frontmatter.py")
 ```
 
 On 2026-09-09 the CLI was split behind `cli.py` into `cli_parser.py` (316 LOC),
@@ -274,8 +274,8 @@ The gate still reports `COMPLEXITY CHECK PASSED: 261 functions across 4 files`.
 Demonstration — the *same* function appended to two files:
 
 ```text
-skillsmgr/store.py         (tracked)   → ERROR: new violation: complexity 65 exceeds budget
-skillsmgr/cli_handlers.py  (untracked) → COMPLEXITY CHECK PASSED
+sneck/store.py         (tracked)   → ERROR: new violation: complexity 65 exceeds budget
+sneck/cli_handlers.py  (untracked) → COMPLEXITY CHECK PASSED
 ```
 
 So 2,076 LOC of CLI logic can grow to arbitrary complexity without the gate
@@ -300,7 +300,7 @@ and `_validate_provenance` cx 70 (`[AGENT]`).
 
 ## A5. Agent-scope `toggle_skill` performs check-then-rename with no lock — HIGH
 
-**[VERIFIED]** `skillsmgr/scopes.py:745-780` checks `src.is_file()`, checks
+**[VERIFIED]** `sneck/scopes.py:745-780` checks `src.is_file()`, checks
 `dst.is_file()`, then calls `src.rename(dst)` — **no `_mutation_lock` at all**,
 while the sibling operations `scopes.edit_skill` (`scopes.py:708`) and
 `scopes.restore_snapshot` (`scopes.py:921`) both take `_mutation_lock`. Only the
@@ -387,10 +387,10 @@ $ curl … /api/download/anthropics/skills/pdf           200   ← public
 Through the shipped CLI, on a clean data dir with no token set:
 
 ```text
-$ skills-mgr install --browse    → error: registry request failed with HTTP 401
-$ skills-mgr install --search pdf → error: registry request failed with HTTP 401
-$ skills-mgr install --curated   → error: registry request failed with HTTP 401
-$ skills-mgr install --fetch vercel-labs/skills/find-skills
+$ sneck install --browse    → error: registry request failed with HTTP 401
+$ sneck install --search pdf → error: registry request failed with HTTP 401
+$ sneck install --curated   → error: registry request failed with HTTP 401
+$ sneck install --fetch vercel-labs/skills/find-skills
                                  → error: registry request failed with HTTP 401
 ```
 
@@ -433,19 +433,19 @@ prominently in the README** rather than implying working browse/search.
 **[VERIFIED]** The sdist contains 61 members and **no `examples/` directory**:
 
 ```text
-$ tar tzf dist/skill_control_plane-1.0.2.tar.gz | grep -i example
+$ tar tzf <the 1.0.2 sdist> | grep -i example
   NOT PRESENT
 ```
 
-`examples/skills-manager-management/SKILL.md` is the only artifact that lets an
+`sneck/examples/sneck-management/SKILL.md` is the only artifact that lets an
 AI agent drive the tool safely (dry-run first, exact-target preview, explicit
 approval). It is invisible to anyone who installs from PyPI, and the CHANGELOG
 confirms it is "not auto-installed or included in the Python distribution" —
 correct, but it means the agent-facing capability is undiscoverable.
 
 **Recommended fix.** Either ship it inside the package (e.g.
-`skillsmgr/examples/<name>/SKILL.md`) so `skills-mgr` can offer
-`skills-mgr init --with-management-skill`, or publish it as a `SKILL.md` in a
+`sneck/examples/<name>/SKILL.md`) so `sneck` can offer
+`sneck init --with-management-skill`, or publish it as a `SKILL.md` in a
 public registry reachable via `npx skills add`. Given the competitive finding in
 B5, the headless/scriptable surface is the contested position; do not leave the
 agent entry point off-distribution.
@@ -645,12 +645,12 @@ discovery mechanism GitHub and the ecosystem provide.
    unpublished while 120 lifetime downloads accrue to 1.0.1.
 5. **Add a Homebrew tap** — `xingkongliang` and `skillshare` both ship casks,
    and cask installs are the reflex for a desktop-adjacent CLI on macOS.
-6. **Consider a `npx` shim.** `skill-control-plane` has 26M-download-scale
+6. **Consider a `npx` shim.** The published package has 26M-download-scale
    neighbours; a thin npm wrapper is how users in this ecosystem acquire tools.
 
 ## B5. The README hero shows the wrong product
 
-**[VERIFIED]** `docs/images/overview-2026-09-23-1280x900.png` — the first
+**[VERIFIED]** The README overview screenshot of 2026-09-23 — the first
 visual on the landing page — is the **first-run guide**, dominated by
 disclaimers: *"This guide summarizes existing observations. It never installs,
 syncs, cleans up, or changes a skill."* / *"A discovered file is not proof that
@@ -691,7 +691,7 @@ second image, where it belongs.
 | XSS sinks (`innerHTML`/`eval`/`new Function`) | **0**; 2 `v-html`, both via `inlineMd` | VERIFIED |
 | Over-budget functions (cx > 15) | 47 of 707; **8 inside the ratchet, 39 outside** | AGENT |
 | Import cycles | 10, all resolving via lazy back-edges | AGENT |
-| `except Exception` in `skillsmgr/` | 44 — all rollback/diagnostic/fan-in; zero silent `pass` | AGENT |
+| `except Exception` in `sneck/` | 44 — all rollback/diagnostic/fan-in; zero silent `pass` | AGENT |
 
 **The self-referential finding.** This project builds a tool that reports
 "context hotspots" and "skills installed but never loaded". Its own
@@ -733,7 +733,7 @@ table hand-copied in N places with no shared source of truth.
 - `purge_trash` takes the trash lock only, while `restore` takes
   index → trash → skill (`store.py:1993` vs `1837-1855`). Not a deadlock, but
   purge is weakly excluded from index-scoped writers.
-- `atomic_io.py:84-90` creates the predictable `/tmp/skillsmgr-locks`
+- `atomic_io.py:84-90` creates the predictable `/tmp/sneck-locks`
   directory outside the guarded block; another uid owning it at `0700` yields a
   raw `PermissionError` from every mutation. Contrast `paths.trusted_root()`,
   which checks ownership.
@@ -759,7 +759,7 @@ table hand-copied in N places with no shared source of truth.
 ## D1. The primary read path re-reads every document — HIGH for scale
 
 **[VERIFIED — measured, not estimated.]** A hermetic store of 3,000 synthetic
-skills, `SKILLS_MANAGER_DATA` isolated, median of 7 timed runs after warm-up:
+skills, `SNECK_DATA` isolated, median of 7 timed runs after warm-up:
 
 | Operation | median | p95 |
 |---|---|---|
@@ -820,7 +820,7 @@ reintroduce the stale-index class the project deliberately avoids.
 ## D2. `/api/doctor?scope=all` is a 51-second request — CRITICAL
 
 **[AGENT measured; root cause VERIFIED directly.]** Real `WebAppServer` on an
-ephemeral port, `HOME` and `SKILLS_MANAGER_DATA` isolated, ~1,000 requests
+ephemeral port, `HOME` and `SNECK_DATA` isolated, ~1,000 requests
 across three fixture sizes and four concurrency levels.
 
 | fixture | route | conc | p50 | p95 |
@@ -1047,7 +1047,7 @@ Three structural findings, each with a measured or observed basis:
   and it is buried.
 - **Library: ~330 px of chrome before the first row**, yielding **5.5 visible
   rows** at 1440×900. Every row additionally repeats
-  `Global · consumer: skills-manager` at 11 px plus an `Active` badge — uniform
+  `Global · consumer: Sneck` at 11 px plus an `Active` badge — uniform
   across all 28 rows, i.e. pure noise. The row type ramp is
   14 / 12.5 / 11 / **10** px; the 10 px `identity-state` badge is below every
   legibility floor and appears on every row.
@@ -1256,7 +1256,7 @@ are the whole of the "unblock the release" work and total roughly half a day.
 12. Add GitHub topics; enable Discussions (B4).
 13. Re-shoot the README hero on the divergent-copies + effective-resolution
     view (B5).
-14. Ship `examples/skills-manager-management` inside the package or to a
+14. Ship `sneck/examples/sneck-management` inside the package or to a
     registry (A8) — it is the agent entry point and it is currently
     undistributable.
 
@@ -1278,8 +1278,8 @@ clean worktree + pinned hash-verified toolchain:
   uv pip install --require-hashes -r requirements-build.txt   setuptools 84.0.0
   python -m build --no-isolation --wheel --sdist             BOTH BUILT
   check_package_data.py --dist-dir dist                       BOTH PASS
-    wheel skill_control_plane-1.0.2-py3-none-any.whl  (6 web UI files, Vue 157,924 B, MIT)
-    sdist skill_control_plane-1.0.2.tar.gz           (6 web UI files, Vue 157,924 B, MIT)
+    wheel 1.0.2 (py3-none-any)         (6 web UI files, Vue 157,924 B, MIT)
+    sdist 1.0.2 (tar.gz)                       (6 web UI files, Vue 157,924 B, MIT)
   wheel clean-install (--no-index --no-deps)                imports and --help OK
 ```
 
@@ -1295,7 +1295,7 @@ differ, as expected. Regenerate before tagging.
 **[SPEC]** This was an audit. No project file was modified, no commit was made,
 and nothing was published. Scratch worktrees and probe scripts were removed.
 One out-of-repository change was made and is disclosed: `chmod 700` on
-`~/.local/share/skills-manager`, which was required to confirm A3's remediation
+`~/.local/share/sneck`, which was required to confirm A3's remediation
 and left the five existing skills intact and reachable.
 
 

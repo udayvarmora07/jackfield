@@ -107,7 +107,7 @@ the keyboard and the mouse.
 
 **[NOTE]** The current tree passed the full suite on Python 3.12: 2,557 tests,
 OK, 13 skipped. `smoke_store.py` and `smoke_web.py` passed. The focused
-web UI contracts passed 182 tests. No `var(--x)` reference in `skillsmgr/webui/` lacks a
+web UI contracts passed 182 tests. No `var(--x)` reference in `sneck/webui/` lacks a
 declaration.
 
 **[?]** This pass did not cover: Python 3.11, 3.13 or 3.14; the Chromium e2e
@@ -144,9 +144,9 @@ the repository. The fidelity comparison therefore used the board source
 **[SPEC]** These are visible defects on screens that already shipped:
 
 1. **Every disclosure chevron renders as a 6 px speck** *(verified)*.
-   - Cause: `skillsmgr/webui/styles.css:835-836` (classic) changes the size,
+   - Cause: `sneck/webui/styles.css:835-836` (classic) changes the size,
      border and rotation of the mask chevron declared at
-     `skillsmgr/webui/system.css:161`. It wins because `index.html:12-15`
+     `sneck/webui/system.css:161`. It wins because `index.html:12-15`
      loads `styles.css` after `system.css`.
    - Affected: the Skill page, Editor metadata, Trash History, and the
      Settings and tool rail groups.
@@ -270,13 +270,13 @@ the repository. The fidelity comparison therefore used the board source
   - The progress log records this as the maintainer's request.
   - The Q8 row in `docs/redesign-build/09-open-questions-and-risks.md` still
     says to keep `handoff/` out of git.
-  - The package is stale: design system v11, "Skills Manager", 14 screens.
+  - The package is stale: design system v11, the earlier name, 14 screens.
     Q9 planned to regenerate it after Phase 2.
 - **Stale statements in the docs.**
   - `project-status.html` said Phase 4 was in progress. It has been
     refreshed.
   - `requirements.md`, `ui-progress.md`, `task.md` and the progress log are
-    still titled "Skills Manager".
+    still titled with the earlier name.
   - `docs/SESSION-CONTEXT.md` cites 1,232 tests.
   - The README still describes Sync map, Inbox and Recovery.
 - **Test gaps.**

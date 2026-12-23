@@ -1,5 +1,6 @@
 """Installed command paths for usage, lifecycle, and reviewed project changes."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 from pathlib import Path
@@ -22,7 +23,7 @@ class LifecycleCliTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name).resolve()
         self.data_base = self.root / "data"
-        self.data = self.data_base / "skills-manager"
+        self.data = self.data_base / "sneck"
         self.project = self.root / "project"
         self.project.mkdir()
 
@@ -40,7 +41,7 @@ class LifecycleCliTests(unittest.TestCase):
             text=True, capture_output=True, timeout=15, env=environment, cwd=cwd,
         )
         self.assertEqual(result.returncode, code, result.stderr or result.stdout)
-        self.assertFalse((self.data / "skills-manager.db").exists())
+        self.assertFalse((self.data / "sneck.db").exists())
         return json.loads(result.stdout) if json_output and result.stdout else result.stdout or result.stderr
 
     def test_usage_without_consent_and_revocation(self):

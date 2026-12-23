@@ -1,4 +1,5 @@
 """Regression tests for scoped mutation serialization."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import tempfile
 import threading
@@ -13,14 +14,14 @@ from sneck.documents import skill_lock
 
 class ScopeMutationTests(unittest.TestCase):
     def test_retained_backup_does_not_abort_other_sync_targets(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SKILLS_MANAGER_DATA": str(Path(tmp) / "data")}):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SNECK_DATA": str(Path(tmp) / "data")}):
             store = scopes.Store()
             store.init_db()
             token = context.ACTIVE_STORE.set(store)
             try:
                 scopes.create_skill("agents", "demo", "source")
                 target = Path(scopes.create_skill("codex", "demo", "target")["path"])
-                backup = target.parent / ".demo.skillsmgr-backup"
+                backup = target.parent / ".demo.sneck-backup"
                 backup.mkdir()
                 (backup / "recover.txt").write_text("recover me")
                 result = scopes.sync_skill("demo", "agents", ["codex", "claude-code"], force=True)
@@ -31,7 +32,7 @@ class ScopeMutationTests(unittest.TestCase):
                 context.ACTIVE_STORE.reset(token)
 
     def test_edit_and_disable_are_serialized(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SKILLS_MANAGER_DATA": str(Path(tmp) / "data")}):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SNECK_DATA": str(Path(tmp) / "data")}):
             (Path(tmp) / "data").mkdir(mode=0o700)
             store = scopes.Store()
             store.init_db()
@@ -88,7 +89,7 @@ class ScopeMutationTests(unittest.TestCase):
         import subprocess
         import sys
 
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SKILLS_MANAGER_DATA": str(Path(tmp) / "data")}):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SNECK_DATA": str(Path(tmp) / "data")}):
             (Path(tmp) / "data").mkdir(mode=0o700)
             store = scopes.Store()
             store.init_db()
@@ -118,7 +119,7 @@ class ScopeMutationTests(unittest.TestCase):
                 scopes.toggle_skill("agents", "demo", enable=False)
 
     def test_mutations_refuse_symlinked_document_without_touching_target(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SKILLS_MANAGER_DATA": str(Path(tmp) / "data")}):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SNECK_DATA": str(Path(tmp) / "data")}):
             (Path(tmp) / "data").mkdir(mode=0o700)
             store = scopes.Store()
             store.init_db()
@@ -139,7 +140,7 @@ class ScopeMutationTests(unittest.TestCase):
 
     @unittest.skipIf(os.name == "nt", "Windows gives a reader or renamer racing an in-flight replace a transient sharing violation / missing file; the advisory lock only orders writers")
     def test_repeated_mixed_mutations_leave_one_valid_document(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SKILLS_MANAGER_DATA": str(Path(tmp) / "data")}):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SNECK_DATA": str(Path(tmp) / "data")}):
             (Path(tmp) / "data").mkdir(mode=0o700)
             store = scopes.Store()
             store.init_db()
@@ -181,7 +182,7 @@ class ScopeMutationTests(unittest.TestCase):
                 self.assertEqual(data["name"], "demo")
 
     def test_restore_and_disable_are_serialized(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SKILLS_MANAGER_DATA": str(Path(tmp) / "data")}):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SNECK_DATA": str(Path(tmp) / "data")}):
             (Path(tmp) / "data").mkdir(mode=0o700)
             store = scopes.Store()
             store.init_db()
@@ -234,7 +235,7 @@ class ScopeMutationTests(unittest.TestCase):
             self.assertTrue((directory / "SKILL.md.disabled").is_file())
 
     def test_force_sync_preserves_undecodable_target_bytes_in_history(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SKILLS_MANAGER_DATA": str(Path(tmp) / "data")}):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SNECK_DATA": str(Path(tmp) / "data")}):
             (Path(tmp) / "data").mkdir(mode=0o700)
             store = scopes.Store()
             store.init_db()
@@ -255,7 +256,7 @@ class ScopeMutationTests(unittest.TestCase):
     def test_raw_read_is_lossy_and_detail_does_not_log_raw_bytes(self):
         from io import StringIO
         from contextlib import redirect_stderr
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SKILLS_MANAGER_DATA": str(Path(tmp) / "data")}):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SNECK_DATA": str(Path(tmp) / "data")}):
             (Path(tmp) / "data").mkdir(mode=0o700)
             store = scopes.Store()
             store.init_db()
@@ -271,7 +272,7 @@ class ScopeMutationTests(unittest.TestCase):
             self.assertNotIn("secret", stderr.getvalue())
 
     def test_force_sync_preserves_disabled_global_target_bytes(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SKILLS_MANAGER_DATA": str(Path(tmp) / "data")}):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SNECK_DATA": str(Path(tmp) / "data")}):
             (Path(tmp) / "data").mkdir(mode=0o700)
             store = scopes.Store()
             store.init_db()
@@ -290,7 +291,7 @@ class ScopeMutationTests(unittest.TestCase):
             self.assertEqual(store.get("demo")["description"], "source")
 
     def test_snapshot_failure_does_not_replace_destination(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SKILLS_MANAGER_DATA": str(Path(tmp) / "data")}):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SNECK_DATA": str(Path(tmp) / "data")}):
             (Path(tmp) / "data").mkdir(mode=0o700)
             store = scopes.Store()
             store.init_db()
@@ -306,7 +307,7 @@ class ScopeMutationTests(unittest.TestCase):
             self.assertEqual((target / "SKILL.md").read_bytes(), original)
 
     def test_sync_and_toggle_share_destination_lock(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SKILLS_MANAGER_DATA": str(Path(tmp) / "data")}):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SNECK_DATA": str(Path(tmp) / "data")}):
             (Path(tmp) / "data").mkdir(mode=0o700)
             store = scopes.Store()
             store.init_db()
@@ -356,7 +357,7 @@ class ScopeMutationTests(unittest.TestCase):
 
     def test_sync_backup_cleanup_failure_keeps_installed_destination(self):
         import shutil
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SKILLS_MANAGER_DATA": str(Path(tmp) / "data")}):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SNECK_DATA": str(Path(tmp) / "data")}):
             (Path(tmp) / "data").mkdir(mode=0o700)
             store = scopes.Store()
             store.init_db()
@@ -372,7 +373,7 @@ class ScopeMutationTests(unittest.TestCase):
 
             def fail_cleanup(path, *args, **kwargs):
                 path = Path(path)
-                if path.name == ".demo.skillsmgr-backup" and path.exists():
+                if path.name == ".demo.sneck-backup" and path.exists():
                     (path / "extra").unlink()
                     raise OSError("cleanup failed")
                 return real_rmtree(path, *args, **kwargs)
@@ -381,7 +382,7 @@ class ScopeMutationTests(unittest.TestCase):
                 result = scopes.sync_skill("demo", "agents", ["codex"], force=True)
             self.assertEqual(result["synced"], ["codex"])
             self.assertEqual(scopes.get_skill("codex", "demo")["description"], "new source")
-            backup = target.parent / ".demo.skillsmgr-backup"
+            backup = target.parent / ".demo.sneck-backup"
             self.assertTrue(backup.exists())
             with self.assertRaisesRegex(scopes.StoreError, "manual review"):
                 scopes.sync_skill("demo", "agents", ["codex"], force=True)
@@ -390,7 +391,7 @@ class ScopeMutationTests(unittest.TestCase):
 
     def test_sync_failed_install_restores_old_destination(self):
         import shutil
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SKILLS_MANAGER_DATA": str(Path(tmp) / "data")}):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"HOME": tmp, "SNECK_DATA": str(Path(tmp) / "data")}):
             (Path(tmp) / "data").mkdir(mode=0o700)
             store = scopes.Store()
             store.init_db()
@@ -402,7 +403,7 @@ class ScopeMutationTests(unittest.TestCase):
             real_move = shutil.move
 
             def fail_stage(src, dst, *args, **kwargs):
-                if Path(src).name == ".demo.skillsmgr-stage":
+                if Path(src).name == ".demo.sneck-stage":
                     raise OSError("install failed")
                 return real_move(src, dst, *args, **kwargs)
 

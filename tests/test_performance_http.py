@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import http.client
 import json
 import os
@@ -27,7 +28,7 @@ class PerformanceHTTPTests(unittest.TestCase):
         home = root / "home"
         home.mkdir()
         environment = mock.patch.dict(os.environ, {
-            "HOME": str(home), "SKILLS_MANAGER_DATA": str(root / "data"),
+            "HOME": str(home), "SNECK_DATA": str(root / "data"),
         })
         environment.start()
         self.addCleanup(environment.stop)

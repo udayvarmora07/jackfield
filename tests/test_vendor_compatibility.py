@@ -1,5 +1,6 @@
 """Read-only compatibility regressions from the docs/46 primary-source audit."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import json

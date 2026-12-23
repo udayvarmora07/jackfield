@@ -1,5 +1,6 @@
 """Regression tests for the machine-checkable documentation gate."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import tempfile
 import unittest
 import subprocess

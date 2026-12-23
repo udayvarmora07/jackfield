@@ -6,6 +6,7 @@ and local source/docs facts with deterministic text assertions.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import re
 import unittest
 from pathlib import Path
@@ -141,7 +142,7 @@ class CiWorkflowContractTests(unittest.TestCase):
         self.assertIn("run: python -m compileall -q .", xplat)
         self.assertNotIn("*.py", xplat)
         self.assertIn("run: python -m unittest", xplat)
-        self.assertIn('test ! -L "$RUNNER_TEMP/scp-bin/skills-mgr"', xplat)
+        self.assertIn('test ! -L "$RUNNER_TEMP/scp-bin/sneck"', xplat)
 
     def test_ci_xplat_job_runs_the_whole_suite_on_every_supported_os(self):
         text = _workflow_text("ci.yml")
@@ -581,23 +582,20 @@ class ReleaseClaimContractTests(unittest.TestCase):
         self.assertIn('license-files = ["LICENSE"]', project_table)
         self.assertNotRegex(project_table, r'(?m)^\s*"License ::')
         self.assertTrue((ROOT / "LICENSE").read_text(encoding="utf-8"))
-        self.assertIn("skills-mgr =", pyproject)
+        scripts = pyproject.split("[project.scripts]", 1)[1].split("\n[", 1)[0]
+        self.assertEqual(re.findall(r"(?m)^([\w-]+) =", scripts), ["sneck"])
         self.assertIn('include = ["sneck*"]', pyproject)
         self.assertIn('authors = [{ name = "Sneck contributors" }]', pyproject)
         self.assertNotIn('name = "skills-manager"', pyproject.split("[project.urls]", 1)[0])
 
-    def test_historical_and_internal_skills_manager_names_are_not_mass_replaced(self):
-        # The Sneck rename changed the public names only. The
-        # pre-rename library folder, the backup format id, the index filename and
-        # the threat-model document keep their names, so existing data, backups
-        # and links keep working.
+    def test_new_data_is_written_under_the_sneck_name_only(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("udayvarmora07/sneck", readme)
-        self.assertIn("~/.local/share/skills-manager", readme)
-        self.assertIn("skills-manager-threat-model.md", readme)
-        self.assertEqual("skills-mgr", archive.new_manifest([], full=False)["app"])
-        self.assertEqual("skills-manager.db", path_safety.DB_FILENAME)
-        self.assertEqual("skills-manager", paths.LEGACY_MANAGER_DIR)
+        self.assertIn("~/.local/share/sneck", readme)
+        self.assertNotIn("jackfield", readme.lower())
+        self.assertEqual("sneck", archive.new_manifest([], full=False)["app"])
+        self.assertEqual("sneck.db", path_safety.DB_FILENAME)
+        self.assertEqual("sneck", paths.MANAGER_DIR)
 
 
 if __name__ == "__main__":

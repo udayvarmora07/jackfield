@@ -165,14 +165,14 @@ sneck/
 **[SPEC]** The filesystem is the source of truth.
 
 - Skill: `<data>/skills/<name>/SKILL.md`. Disabled: `<data>/skills/<name>/SKILL.md.disabled`.
-- SQLite at `<data>/skills-manager.db` is a rebuildable index maintained by
+- SQLite at `<data>/sneck.db` is a rebuildable index maintained by
   `db rebuild` and `db resync`. Its `SCHEMA_VERSION` is `"1"`. Use those
   commands to repair the index from the filesystem.
 - AI assist (optional, docs/39): `<data>/ai/settings.json` (0600; may hold a user-typed key), `<data>/ai/usage.jsonl` (counts and hashes only), `<data>/ai/reservations.json` (in-flight day-cap reservations, expiring) and `<data>/ai/runs/*.json`. Never exported, never SQLite.
 - Trash: `<data>/trash/` (removed skills move here). Backups: `<data>/backups/` (timestamped tarballs). Templates: `<data>/templates/*.md`.
 - Registry cache: `<data>/registry-cache/` (private, auth-scope-isolated JSON
   optimization; never a trust store). Fetched registry skills carry a
-  credential-free `.skillsmgr-provenance.json` sidecar inside their skill
+  credential-free `.sneck-provenance.json` sidecar inside their skill
   directory; loader reconciliation exposes drift instead of trusting stale
   metadata. Registry snapshots are validated and committed through the
   existing Store API, so SQLite remains a rebuildable index only.
@@ -187,7 +187,7 @@ sneck/
 
 ## Data-dir resolution
 
-**[SPEC]** `data_dir()` = `$SNECK_DATA` -> `$XDG_DATA_HOME` -> `~/.local/share`, then appends `sneck`, or the newest earlier folder (`jackfield`, then `skills-manager`) when `sneck` does not exist (kept in place, never moved, copied or renamed). `$JACKFIELD_DATA`, then `$SKILLS_MANAGER_DATA`, are still read when `$SNECK_DATA` is unset. The selected base and appended manager root are canonicalized and must be trusted writable directories; unsafe roots fail closed. Newly created manager components use owner-only permissions. Subdirs: `skills/`, `trash/`, `templates/`, `backups/`, `snapshots/`, and `evals/` (created lazily only when eval run results are recorded); `db_path()` = `data_dir()/skills-manager.db`.
+**[SPEC]** `data_dir()` = `$SNECK_DATA` -> `$XDG_DATA_HOME` -> `~/.local/share`, then appends `sneck`. A data folder, index file or sidecar from release 1.0.2 is moved to the current name once, on first use, and a link stays at the old folder path (module `earlier_names.py`; README, *Upgrading from 1.0.2*). The selected base and appended manager root are canonicalized and must be trusted writable directories; unsafe roots fail closed. Newly created manager components use owner-only permissions. Subdirs: `skills/`, `trash/`, `templates/`, `backups/`, `snapshots/`, and `evals/` (created lazily only when eval run results are recorded); `db_path()` = `data_dir()/sneck.db`.
 
 **[NOTE]** Eval run workspaces live at `evals/<name>-workspace/iteration-N/…`, deliberately outside `skills/`, so the skill scan, `doctor` orphan detection, archive export, and the SQLite index never treat run data as skill data. See @docs/ADR-003-registry-bridge-and-eval-harness.md.
 
@@ -213,7 +213,7 @@ review are non-mutating. A separate explicit commit requires a matching review
 id, `approve=True`, and an explicit rollback snapshot root; it rechecks the
 candidate under the cross-process mutation lock, snapshots the complete current
 tree, atomically swaps the candidate, and persists
-`.skillsmgr-source-lock.json` beside the skill. SQLite is unchanged. See
+`.sneck-source-lock.json` beside the skill. SQLite is unchanged. See
 @docs/ADR-008-source-lock-and-update-preview.md.
 
 **[SPEC] Review-first backup/sync integration.** `backup_sync.py` normalizes
@@ -284,7 +284,7 @@ CLI process and a web UI process on one data directory exclude one another.
   its data root (`atomic_io.register_lock_root`); a key inside a registered root
   uses that root, any other key (an agent-scope skill) uses the most recently
   registered root, and with none registered `paths.data_dir()` is used. None of
-  this depends on `TMPDIR`: the previous `tempfile.gettempdir()/skillsmgr-locks`
+  this depends on `TMPDIR`: the previous `tempfile.gettempdir()/sneck-locks`
   let two processes with different `TMPDIR` values skip exclusion entirely.
 - `<data>/locks` is created owner-only on first acquisition (a read creates
   nothing), refused if it is a symlink or owned by another user, and each lock
@@ -297,7 +297,7 @@ CLI process and a web UI process on one data directory exclude one another.
   processes pointed at *different* data roots that edit the same agent-scope
   skill use different lock roots and do not exclude each other.
 - A mutation takes a **per-skill lock** on `<skill>/SKILL.md` and/or the
-  **library-wide index lock** at `<data>/skills/.skillsmgr-index-lock`
+  **library-wide index lock** at `<data>/skills/.sneck-index-lock`
   (`store.index_lock_path`). `store.skill_and_index_locks()` holds both, always
   index-first, so a whole-tree scan (`resync`/`db rebuild`) and a per-skill write
   cannot interleave (STORE-2, STORE-12).

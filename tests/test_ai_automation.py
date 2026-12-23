@@ -1,4 +1,5 @@
 """Tests for the free, development-only AI verification entry point."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import importlib.util
 import hashlib
 import contextlib

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import errno
 import json
 import os
@@ -30,13 +31,13 @@ class AgentScopeTrashTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
-        cls.old_data = os.environ.get("SKILLS_MANAGER_DATA")
+        cls.old_data = os.environ.get("SNECK_DATA")
         cls.old_home = os.environ.get("HOME")
         cls.home = Path(cls.tmp.name) / "home"
         cls.home.mkdir(mode=0o700)
         os.chmod(cls.home, 0o700)
         os.environ["HOME"] = str(cls.home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(Path(cls.tmp.name) / "data")
+        os.environ["SNECK_DATA"] = str(Path(cls.tmp.name) / "data")
         cls.store = Store()
         cls.store.init_db()
         cls.server = WebAppServer(cls.store, port=0)
@@ -52,9 +53,9 @@ class AgentScopeTrashTests(unittest.TestCase):
         context.set_active_store(None)
         cls.tmp.cleanup()
         if cls.old_data is None:
-            os.environ.pop("SKILLS_MANAGER_DATA", None)
+            os.environ.pop("SNECK_DATA", None)
         else:
-            os.environ["SKILLS_MANAGER_DATA"] = cls.old_data
+            os.environ["SNECK_DATA"] = cls.old_data
         if cls.old_home is None:
             os.environ.pop("HOME", None)
         else:

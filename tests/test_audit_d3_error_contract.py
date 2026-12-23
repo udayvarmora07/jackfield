@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import shutil
@@ -30,12 +31,12 @@ class RestErrorContractTestCase(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        self._saved = {k: os.environ.get(k) for k in ("SKILLS_MANAGER_DATA", "HOME")}
+        self._saved = {k: os.environ.get(k) for k in ("SNECK_DATA", "HOME")}
         self.addCleanup(self._restore)
         home = Path(self._tmp.name) / "home"
         home.mkdir(mode=0o700)
         os.environ["HOME"] = str(home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(Path(self._tmp.name) / "data")
+        os.environ["SNECK_DATA"] = str(Path(self._tmp.name) / "data")
         self.store = Store()
         self.store.init_db()
 
@@ -84,12 +85,12 @@ class BindHostTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        self._saved = {k: os.environ.get(k) for k in ("SKILLS_MANAGER_DATA", "HOME")}
+        self._saved = {k: os.environ.get(k) for k in ("SNECK_DATA", "HOME")}
         self.addCleanup(self._restore)
         home = Path(self._tmp.name) / "home"
         home.mkdir(mode=0o700)
         os.environ["HOME"] = str(home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(Path(self._tmp.name) / "data")
+        os.environ["SNECK_DATA"] = str(Path(self._tmp.name) / "data")
 
     def _restore(self):
         for key, value in self._saved.items():

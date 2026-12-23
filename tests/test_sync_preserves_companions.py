@@ -4,6 +4,7 @@ The text snapshot covers the skill document only. Companion files that
 existed in the replaced copy and not (or differently) in the source go to
 that scope's trash, where Recovery can restore them.
 """
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import json
 import tempfile
@@ -20,7 +21,7 @@ class SyncPreservesCompanionsTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name)
-        patcher = mock.patch.dict(os.environ, {"HOME": tmp.name, "SKILLS_MANAGER_DATA": str(self.home / "data")})
+        patcher = mock.patch.dict(os.environ, {"HOME": tmp.name, "SNECK_DATA": str(self.home / "data")})
         patcher.start()
         self.addCleanup(patcher.stop)
         store = scopes.Store()
@@ -43,7 +44,7 @@ class SyncPreservesCompanionsTests(unittest.TestCase):
         self.assertIn("target body", (retired / "SKILL.md").read_text())
         self.assertFalse((self.target / "scripts").exists())
         self.assertEqual([row["trash_path"] for row in self._trash_rows()], [str(retired)])
-        self.assertEqual(list(self.target.parent.glob(".demo.skillsmgr-*")), [])
+        self.assertEqual(list(self.target.parent.glob(".demo.sneck-*")), [])
 
     def test_changed_companion_goes_to_recovery(self):
         (self.source / "notes.md").write_text("source notes\n")
@@ -59,14 +60,14 @@ class SyncPreservesCompanionsTests(unittest.TestCase):
         result = scopes.sync_skill("demo", "agents", ["codex"], force=True)
         self.assertNotIn("replaced_to_trash", result)
         self.assertEqual(self._trash_rows(), [])
-        self.assertEqual(list(self.target.parent.glob(".demo.skillsmgr-*")), [])
+        self.assertEqual(list(self.target.parent.glob(".demo.sneck-*")), [])
 
     def test_trash_failure_keeps_the_replaced_copy_for_review(self):
         (self.target / "only.txt").write_text("keep\n")
         with mock.patch.object(scopes, "move_trash_tree", side_effect=OSError("fixture refusal")):
             result = scopes.sync_skill("demo", "agents", ["codex"], force=True)
         self.assertNotIn("replaced_to_trash", result)
-        kept = self.target.parent / ".demo.skillsmgr-backup"
+        kept = self.target.parent / ".demo.sneck-backup"
         self.assertEqual(result["retained_backup"], {"codex": str(kept)})
         self.assertEqual((kept / "only.txt").read_text(), "keep\n")
 
@@ -95,7 +96,7 @@ class SyncPreservesCompanionsTests(unittest.TestCase):
         store = context.ACTIVE_STORE.get()
         store.create("demo", "Library copy", body="library body")
         library = store.skills_dir / "demo"
-        extra = library / "manual.skillsmgr-tmp"
+        extra = library / "manual.sneck-tmp"
         extra.write_text("library only\n")
         os.utime(extra, (1_700_000_000, 1_700_000_000))
         result = scopes.sync_skill("demo", "agents", ["global"], force=True)
@@ -110,7 +111,7 @@ class SyncPreservesCompanionsTests(unittest.TestCase):
         store = context.ACTIVE_STORE.get()
         store.create("demo", "Library copy", body="library body")
         library = store.skills_dir / "demo"
-        marker = library / "manual.skillsmgr-tmp"
+        marker = library / "manual.sneck-tmp"
         marker.write_text("library only\n")
         for path in (marker, library):
             os.utime(path, (1_700_000_000, 1_700_000_000))
@@ -231,7 +232,7 @@ class SkillDetailTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         home = Path(tmp.name)
-        patcher = mock.patch.dict(os.environ, {"HOME": tmp.name, "SKILLS_MANAGER_DATA": str(home / "data")})
+        patcher = mock.patch.dict(os.environ, {"HOME": tmp.name, "SNECK_DATA": str(home / "data")})
         patcher.start()
         self.addCleanup(patcher.stop)
         store = scopes.Store()

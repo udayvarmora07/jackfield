@@ -2,7 +2,7 @@
 
 **Version 0.2.0**
 
-**AI manifest**: Research record and ranked catalogue of bring-your-own-key (BYOK) AI features for skills-manager, written 2026-11-09. It extends @docs/33-ai-features-design-2026-11-06.md with community, competitor, GitHub, BYOK-practice and literature research, records the decisions taken to start building, and tracks which features are shipped. Shipped surfaces: `skillsmgr/ai.py`, `skillsmgr/ai_skills.py`, `/api/ai/*` (see @docs/08-web-ui.md) and the v2 *AI assist* tool pages. Unshipped ideas are proposals. Figures quoted from vendors, READMEs or single papers are not independently verified and are marked as such.
+**AI manifest**: Research record and ranked catalogue of bring-your-own-key (BYOK) AI features for Sneck, written 2026-11-09. It extends @docs/33-ai-features-design-2026-11-06.md with community, competitor, GitHub, BYOK-practice and literature research, records the decisions taken to start building, and tracks which features are shipped. Shipped surfaces: `sneck/ai.py`, `sneck/ai_skills.py`, `/api/ai/*` (see @docs/08-web-ui.md) and the v2 *AI assist* tool pages. Unshipped ideas are proposals. Figures quoted from vendors, READMEs or single papers are not independently verified and are marked as such.
 
 ## 1. How this was researched
 
@@ -234,7 +234,7 @@ and per-project agent settings remain a separate maintainer decision.
 ## 17. Transport reliability and cost (2026-11-13)
 
 **[SPEC]** A review of the shipped client found four gaps that sat underneath
-every feature. Each is fixed in `skillsmgr/ai.py` and pinned by
+every feature. Each is fixed in `sneck/ai.py` and pinned by
 `tests/test_ai_transport.py` (23 tests; five key ones proven by mutation).
 
 - **Transient failures are retried.** 408, 409, 429, 500, 502, 503, 504, 529 and

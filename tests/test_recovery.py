@@ -6,6 +6,7 @@ fixture is a synthetic skill in a temporary project and a temporary home.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import errno
 import itertools

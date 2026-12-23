@@ -8,7 +8,7 @@ crypto/distribution/metadata policy. A narrow offline HMAC manifest-evidence
 primitive exists as the DEL-10 foundation; this record still implements no
 archive format, sharing workflow, CLI command, REST route, `Store` method, or
 schema change. Threat-model deltas are recorded in
-`skills-manager-threat-model.md` (T-13, T-14, R-6, R-7).
+`sneck-threat-model.md` (T-13, T-14, R-6, R-7).
 
 ## Status
 
@@ -128,7 +128,7 @@ a multi-tenant service, and they need their own ADR if they are ever wanted.
    this product line. The guarantee remains group authenticity and content
    integrity, never named-person identity or safety.
 2. **Distribution — file-only and offline.** A signed bundle is a file that
-   users pass through their existing approved channels. Skills Manager will not
+   users pass through their existing approved channels. Sneck will not
    add a hosted registry, publish endpoint, team service, upload flow, or
    remote bundle-fetch surface under this decision. Git/registry transport
    decisions remain separate and do not turn a bundle into a service.

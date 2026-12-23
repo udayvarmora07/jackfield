@@ -11,6 +11,7 @@ documented divergences below. Each divergence is asserted to still exist, so a
 change on either side is noticed instead of silently drifting.
 """
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import subprocess

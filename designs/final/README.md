@@ -11,7 +11,7 @@ https://claude.ai/artifact/2bRpEoQ192WY2Tp7dYsXdq), for `/build`. Each file is a
 (`support.js`). Read them for layout, copy, states and behaviour; the look comes from the Sneck design system
 (https://claude.ai/artifact/27HHwcNGwDAZ2cne6xW4ei) and `design/tokens.json`.
 
-**Sneck update (2026-12-13).** The product was renamed from Jackfield to Sneck. Every file here was brought to the
+**Sneck update (2026-12-13).** Every file here was brought to the
 Sneck look by `designs/sneck_sync/sync_boards.py` (run it again at any time; a second run changes nothing):
 the Cottage-blue accent set (`#205684`, `#E9F1F9`; dark `#98C3EC`, `#0A1F2E`, `#1F2D3A`), the name, the Sneck word
 in the header, the awake face on the first-launch card and the asleep face beside an empty Trash, each agent's own icon

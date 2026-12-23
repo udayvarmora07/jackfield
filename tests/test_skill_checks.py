@@ -6,6 +6,7 @@ lives in an isolated temporary HOME and data directory.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import json
@@ -25,9 +26,8 @@ NODE = shutil.which("node") is not None
 
 ENV_KEYS = (
     "HOME",
-    "SKILLS_MANAGER_DATA",
     "SNECK_DATA",
-    "JACKFIELD_DATA",
+    "SNECK_DATA",
     "XDG_DATA_HOME",
     "XDG_CONFIG_HOME",
     "SLASH_COMMAND_TOOL_CHAR_BUDGET",
@@ -71,7 +71,7 @@ class ChecksCase(unittest.TestCase):
         for key in ENV_KEYS:
             os.environ.pop(key, None)
         os.environ["HOME"] = str(self.home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.data)
+        os.environ["SNECK_DATA"] = str(self.data)
         self.addCleanup(self._restore_env)
 
     def _restore_env(self):

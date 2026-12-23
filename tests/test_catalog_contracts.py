@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import tempfile
@@ -80,9 +81,9 @@ class CatalogWebContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
-        cls.old_data = os.environ.get("SKILLS_MANAGER_DATA")
+        cls.old_data = os.environ.get("SNECK_DATA")
         cls.old_home = os.environ.get("HOME")
-        os.environ["SKILLS_MANAGER_DATA"] = os.path.join(cls.tmp.name, "data")
+        os.environ["SNECK_DATA"] = os.path.join(cls.tmp.name, "data")
         os.environ["HOME"] = os.path.join(cls.tmp.name, "home")
         cls.store = Store()
         cls.store.init_db()
@@ -101,9 +102,9 @@ class CatalogWebContractTests(unittest.TestCase):
         context.set_active_store(None)
         cls.tmp.cleanup()
         if cls.old_data is None:
-            os.environ.pop("SKILLS_MANAGER_DATA", None)
+            os.environ.pop("SNECK_DATA", None)
         else:
-            os.environ["SKILLS_MANAGER_DATA"] = cls.old_data
+            os.environ["SNECK_DATA"] = cls.old_data
         if cls.old_home is None:
             os.environ.pop("HOME", None)
         else:

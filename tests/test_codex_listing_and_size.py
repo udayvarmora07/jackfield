@@ -11,6 +11,7 @@ tool result, so the tail of a larger SKILL.md never reaches the model.
 """
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import tempfile
 import unittest

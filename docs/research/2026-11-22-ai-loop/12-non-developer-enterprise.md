@@ -27,7 +27,7 @@ Limits: Reddit missing is the largest gap. Product Hunt gave no relevant content
 
 Confidence: H = primary vendor doc read or quoted; M = two or more sources, or vendor doc via search snippet; L = one source or content-volume signal only.
 
-### 1. Admins gate what reaches the team (approval and publishing modes). NEW for Skills Manager. Confidence H.
+### 1. Admins gate what reaches the team (approval and publishing modes). NEW for Sneck. Confidence H.
 - Anthropic admin article (support.claude.com/en/articles/13119606, WebFetch, undated "Updated this week"). Publishing has three modes: Requires review, Open, Off. Owners can turn off user-created skills so members use only provisioned ones. A Requests tab shows the exact submitted version for approve or request changes.
 - ChatGPT Skills help (help.openai.com/en/articles/20001066, WebFetch). Skills are scanned on upload and marked "Needs Review" or "Blocked". Admins set which roles can upload, share, publish or install.
 - Copilot (Microsoft Learn, agent-builder share and manage, search snippet). Where sharing is restricted, an admin must approve and deploy before org-wide use.
@@ -62,7 +62,7 @@ Confidence: H = primary vendor doc read or quoted; M = two or more sources, or v
 - Anthropic: approved updates reach users automatically; until approval, users stay on the current version. Users cannot delete provisioned skills, only turn them off.
 - Paraphrase: versioning should be visible to people who have never used git. Version pinning and "what changed" are wanted.
 
-### 7. Usage and cost visibility for managers. NEW for Skills Manager (F1 covers the individual's own library, not the team). Confidence H.
+### 7. Usage and cost visibility for managers. NEW for Sneck (F1 covers the individual's own library, not the team). Confidence H.
 - ChatGPT admin Skills page: owner, access, users, invocations over 30 days, created and updated dates.
 - Notion custom agents (Notion release page, search snippet): per-agent credit caps, workspace-wide cap for Enterprise, admin approval for higher limits, auto-pause on unusual spend.
 - Anthropic: audit log records share events, not skill contents.

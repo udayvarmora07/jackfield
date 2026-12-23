@@ -1,5 +1,6 @@
 """No-send estimates and fail-closed, versioned CI evidence."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import http.server
 import io
@@ -35,10 +36,10 @@ class AiCliTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.base = self.root / "data"
         self.base.mkdir(mode=0o700)
-        self.data = self.base / "skills-manager"
+        self.data = self.base / "sneck"
         self.data.mkdir(mode=0o700)
         self.env = mock.patch.dict(os.environ, {"HOME": str(self.root),
-                                               "SKILLS_MANAGER_DATA": str(self.base)})
+                                               "SNECK_DATA": str(self.base)})
         self.env.start()
         self.addCleanup(self.env.stop)
         previous = context.ACTIVE_STORE.get()
@@ -86,7 +87,7 @@ class AiCliTests(unittest.TestCase):
         self.assertEqual(report["result"]["seed"], 17)
         self.assertEqual(report["result"]["run"]["calls"], 0)
         self.assertEqual(FakeProvider.calls, [])
-        self.assertFalse((self.data / "skills-manager.db").exists())
+        self.assertFalse((self.data / "sneck.db").exists())
         self.assertFalse((self.data / "ai/runs").exists())
         self.assertFalse((self.data / "ai/usage.jsonl").exists())
 

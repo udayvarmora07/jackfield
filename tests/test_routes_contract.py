@@ -1,4 +1,5 @@
 """Behavior contracts for the shell router and shared command search."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 from pathlib import Path
 import re

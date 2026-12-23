@@ -128,11 +128,11 @@ E('A07-Why-Not-Running.dc.html', 'Agents don’t tell other programs which skill
 BANNER('A08-Needs-Attention.dc.html', note('Round 9:', 'overlap and listing-budget items, each with an AI next step, are drawn on <a href="TA-38-Needs-attention-AI.dc.html">TA-38</a>.'))
 
 # ------------------------------------------------------------- A09 trash and backups (the app’s scope)
-E('A09-Trash-Backups.dc.html', 'Nothing Jackfield removes is gone for good until you empty the trash.', 'Restore skill folders from Trash or back up your library.')
+E('A09-Trash-Backups.dc.html', 'Nothing Sneck removes is gone for good until you empty the trash.', 'Restore skill folders from Trash or back up your library.')
 E('A09-Trash-Backups.dc.html', 'Empty trash…</button>', 'Empty library trash…</button>')
 E('A09-Trash-Backups.dc.html', 'Trash is empty. Skills you remove, and copies replaced by a fix, land here.', 'Trash is empty. Removed skills and copies replaced by a fix appear here.')
 E('A09-Trash-Backups.dc.html', 'Restore puts the file back where it came from. If a skill with that name is there now, we’ll ask before replacing it.',
-  'Restore uses the original folder when Jackfield recorded it. Older copies return to the place’s usual skill folder.')
+  'Restore uses the original folder when Sneck recorded it. Older copies return to the place’s usual skill folder.')
 E('A09-Trash-Backups.dc.html', '            <button type="button" class="sm-btn" style="height: 32px" onClick="{{ r.undo }}" disabled="{{ r.undone }}">{{ r.label }}</button>\n', '')
 E('A09-Trash-Backups.dc.html', 'A backup is one file holding all 142 skills from every place. Keep it before big changes, or to move to another computer.',
   'A backup holds skills in your library. Skills stored in agent folders need a separate backup.')

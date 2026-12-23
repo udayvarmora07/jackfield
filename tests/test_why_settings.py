@@ -5,6 +5,7 @@ Every fixture lives in an isolated temporary HOME and data folder.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import http.client
 import json
 import os
@@ -22,9 +23,8 @@ from sneck.webapp import WebAppServer
 
 ENV_KEYS = (
     "HOME",
-    "SKILLS_MANAGER_DATA",
     "SNECK_DATA",
-    "JACKFIELD_DATA",
+    "SNECK_DATA",
     "XDG_DATA_HOME",
     "XDG_CONFIG_HOME",
     "CLAUDE_CONFIG_DIR",
@@ -73,7 +73,7 @@ class SettingsCase(unittest.TestCase):
         for key in ENV_KEYS:
             os.environ.pop(key, None)
         os.environ["HOME"] = str(self.home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.data)
+        os.environ["SNECK_DATA"] = str(self.data)
         self.addCleanup(self._restore_env)
         self.projects = [self.project]
         self.write_tracking()

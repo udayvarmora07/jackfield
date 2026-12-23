@@ -1,4 +1,5 @@
 """Offline OpenCode evidence extraction contracts."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import hashlib
 import json
 import unittest

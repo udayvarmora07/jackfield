@@ -8,6 +8,7 @@ shape; the security headers are present on both; and near-miss paths stay
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import http.client
 import json
 import os
@@ -177,12 +178,12 @@ class RouteTableTestCase(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
-        self._saved = {key: os.environ.get(key) for key in ("SKILLS_MANAGER_DATA", "HOME")}
+        self._saved = {key: os.environ.get(key) for key in ("SNECK_DATA", "HOME")}
         self.addCleanup(self._restore_env)
         home = Path(self._tmp.name) / "home"
         home.mkdir(mode=0o700)
         os.environ["HOME"] = str(home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(Path(self._tmp.name) / "data")
+        os.environ["SNECK_DATA"] = str(Path(self._tmp.name) / "data")
         self.store = Store()
         self.store.init_db()
         self.store.create("demo", "A demo skill for route characterisation.",
@@ -473,7 +474,7 @@ class RouteTableTestCase(unittest.TestCase):
 
     def test_a_get_does_not_create_anything_on_disk(self):
         """Reads create, change and remove no file or directory."""
-        data_dir = Path(os.environ["SKILLS_MANAGER_DATA"])
+        data_dir = Path(os.environ["SNECK_DATA"])
 
         def snapshot():
             return {path.relative_to(data_dir).as_posix(): path.is_file() and path.read_bytes()

@@ -1,4 +1,5 @@
 """Configured-model previews must match the inputs that will be sent."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import shutil
 import subprocess
 import unittest

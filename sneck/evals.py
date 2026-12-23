@@ -649,7 +649,7 @@ def record_runs(workspace: Path, iteration: int, cases: list[dict], runs: object
         workspace.mkdir(parents=True, exist_ok=True)
         stage_root = Path(tempfile.mkdtemp(
             prefix=f".{final_iteration.name}-",
-            suffix=".skillsmgr-staging",
+            suffix=".sneck-staging",
             dir=workspace,
         ))
         backup_root = None
@@ -679,7 +679,7 @@ def record_runs(workspace: Path, iteration: int, cases: list[dict], runs: object
                 if final_iteration.exists() or final_iteration.is_symlink():
                     backup_root = Path(tempfile.mkdtemp(
                         prefix=f".{final_iteration.name}-",
-                        suffix=".skillsmgr-backup",
+                        suffix=".sneck-backup",
                         dir=workspace,
                     ))
                     backup_iteration = backup_root / final_iteration.name

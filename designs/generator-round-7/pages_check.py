@@ -18,7 +18,7 @@ def quality():
         ('Warning', 'warn', 'Long description', 'api-design', 'All agents', 'The description is 1,702 characters. Claude Code cuts each entry in its list at 1,536.', 'Edit the description', 'TA-35-Editor-AI.dc.html'),
         ('Warning', 'warn', 'Overlap', 'frontend-design', 'Claude Code', 'frontend-design and frontend-patterns describe nearly the same job. An agent may pick the wrong one.', 'Check the overlap', 'TA-38-Needs-attention-AI.dc.html'),
         ('Warning', 'warn', 'Missing file', 'test-driven-development', 'OpenCode', 'SKILL.md mentions examples/old_test.py, which isn’t in the folder.', 'Open the skill', 'A04-Skill-Page.dc.html'),
-        ('Tip', 'info', 'Linked elsewhere', 'team-conventions', 'Cursor', 'This folder is a link to a place outside your home folder. Jackfield won’t follow it; Cursor will.', 'Where agents look', 'TA-07-Where-agents-look.dc.html'),
+        ('Tip', 'info', 'Linked elsewhere', 'team-conventions', 'Cursor', 'This folder is a link to a place outside your home folder. Sneck won’t follow it; Cursor will.', 'Where agents look', 'TA-07-Where-agents-look.dc.html'),
         ('Warning', 'warn', 'No “when”', 'release-notes', 'Claude Code', 'The description says what it does but not when to use it, so it is picked less often.', 'Improve it', 'TA-35-Editor-AI.dc.html'),
         ('Warning', 'warn', 'Large', 'uxui-workflow', 'Claude Code', 'SKILL.md is 1,240 lines. Long skills cost more each time they load.', 'Shorten it', 'TA-34-Skill-page-AI.dc.html'),
         ('Tip', 'info', 'Tip', 'debugging-and-error-recovery', 'All agents', 'Add an example. Skills with one are followed more closely.', 'Open the skill', 'A04-Skill-Page.dc.html'),
@@ -48,7 +48,7 @@ def quality():
     v.nameMsg = ok ? 'Good name. It follows the rules every agent shares.' : 'Use lowercase letters, numbers and dashes, like release-notes.';
     v.nameColor = ok ? 'var(--ink-2)' : 'var(--bad)';''' % json.dumps(F, ensure_ascii=False)
     body = '''        <sc-if value="{{ partial }}" hint-placeholder-val="{{ false }}">
-          <p class="tp-p" role="status" style="margin: 0 0 14px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 12px">This report is partial: Jackfield couldn’t read <span class="tp-mono">~/.cursor/skills/team</span> (permission denied). Everything it could read is below. <a href="TA-08-Doctor.dc.html">Run Doctor</a> for details.</p>
+          <p class="tp-p" role="status" style="margin: 0 0 14px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 12px">This report is partial: Sneck couldn’t read <span class="tp-mono">~/.cursor/skills/team</span> (permission denied). Everything it could read is below. <a href="TA-08-Doctor.dc.html">Run Doctor</a> for details.</p>
         </sc-if>
         <div class="tp-stack">
           <section class="step" aria-labelledby="q-f">
@@ -132,11 +132,11 @@ def where_agents_look():
           </sc-for>
         </tbody></table></div>
         <div class="tp-grid2" style="margin-top: 16px">
-          <section class="tp-stat"><h2 class="sm-cap">Why “Unknown”?</h2><p class="tp-p" style="margin: 0">Only the agent itself knows which skills it loaded in a session. Jackfield reads folders and settings, so it says what it saw and never guesses the rest. <a href="A07-Why-Not-Running.dc.html">Why isn’t a skill running?</a></p></section>
+          <section class="tp-stat"><h2 class="sm-cap">Why “Unknown”?</h2><p class="tp-p" style="margin: 0">Only the agent itself knows which skills it loaded in a session. Sneck reads folders and settings, so it says what it saw and never guesses the rest. <a href="A07-Why-Not-Running.dc.html">Why isn’t a skill running?</a></p></section>
           <section class="tp-stat"><h2 class="sm-cap">Partly readable</h2><p class="tp-p" style="margin: 0"><span class="tp-mono">~/.cursor/skills/team</span> can’t be read (permission denied). The other 19 skills in Cursor’s folder are fine.</p></section>
         </div>
         <details style="margin-top: 16px; border-top: 1px solid var(--line-subtle); padding-top: 8px">
-          <summary>Details: the rules Jackfield follows for each agent</summary>
+          <summary>Details: the rules Sneck follows for each agent</summary>
           <dl class="tp-kv" style="margin-top: 8px">
             <dt>Claude Code</dt><dd>Your folder and <span class="tp-mono">.claude/skills</span> in the project. Reads one level of folders.</dd>
             <dt>Codex</dt><dd>Your folder and <span class="tp-mono">.codex/skills</span> in the project. Settings can turn a skill off.</dd>
@@ -158,7 +158,7 @@ def doctor():
         ('Every agent folder can be read', 'bad', '1 problem', 'Can’t read ~/.cursor/skills/team: permission denied. Check its permissions, or stop tracking it.', 'Open What to track', 'ATA-05-What-to-track.dc.html'),
         ('Each skill’s copies match', 'warn', '2 to review', '2 skills have copies with different text in different agents.', 'Open Needs attention', 'A08-Needs-Attention.dc.html'),
         ('Trash and backups folder works', 'ok', 'Fine', 'Writable. Trash holds 4 items, 1.2 MB.', '', ''),
-        ('Jackfield’s own data folder', 'ok', 'Fine', '~/.local/share/jackfield is readable and writable.', '', ''),
+        ('Sneck’s own data folder', 'ok', 'Fine', '~/.local/share/sneck is readable and writable.', '', ''),
     ]
     code = '''    const C = %s;
     const fine = st === 'all fine';
@@ -173,7 +173,7 @@ def doctor():
 ''' % json.dumps(C, ensure_ascii=False)
     body = '''        <div class="tp-stack">
           <sc-if value="{{ notRun }}" hint-placeholder-val="{{ false }}">
-            <section class="step"><h2 style="font-size: 18px">Run a full check</h2><p class="tp-p">Reads every tracked folder and Jackfield’s own data, then lists anything that needs you. It changes nothing. Takes a few seconds.</p><div class="tp-row" style="margin-top: 14px"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ run }}">Run the check</button></div></section>
+            <section class="step"><h2 style="font-size: 18px">Run a full check</h2><p class="tp-p">Reads every tracked folder and Sneck’s own data, then lists anything that needs you. It changes nothing. Takes a few seconds.</p><div class="tp-row" style="margin-top: 14px"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ run }}">Run the check</button></div></section>
           </sc-if>
           <sc-if value="{{ running }}" hint-placeholder-val="{{ false }}">
             <section class="step" aria-live="polite"><h2 style="font-size: 18px">Checking…</h2><p class="sm-hint" style="margin: 0 0 10px">Only reading. Nothing on disk changes.</p>

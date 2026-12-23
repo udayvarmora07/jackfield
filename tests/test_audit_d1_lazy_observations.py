@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import json
@@ -30,10 +31,10 @@ class LazyObservationTestCase(unittest.TestCase):
         home.mkdir(mode=0o700)
         self._saved_env = {
             key: os.environ.get(key)
-            for key in ("SKILLS_MANAGER_DATA", "XDG_DATA_HOME", "HOME")
+            for key in ("SNECK_DATA", "XDG_DATA_HOME", "HOME")
         }
         self.addCleanup(self._restore_env)
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.data_dir)
+        os.environ["SNECK_DATA"] = str(self.data_dir)
         os.environ["XDG_DATA_HOME"] = str(home / ".local" / "share")
         os.environ["HOME"] = str(home)
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import hashlib
 import io
 import json
@@ -103,7 +104,7 @@ def _matrix_skills() -> dict[str, dict[str, bytes]]:
 def _manifest(skills: dict[str, dict[str, bytes]], *, full: bool = False,
               extra: dict | None = None) -> bytes:
     data = {
-        "app": "skills-mgr",
+        "app": "sneck",
         "version": __version__,
         "created": CREATED,
         "full": full,

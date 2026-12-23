@@ -1,5 +1,6 @@
 """Hermetic CLI contract regressions for stable command output and errors."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import contextlib
 import io
 import json
@@ -16,14 +17,14 @@ class CliContractTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self._old_data = os.environ.get("SKILLS_MANAGER_DATA")
-        os.environ["SKILLS_MANAGER_DATA"] = self.tmp.name
+        self._old_data = os.environ.get("SNECK_DATA")
+        os.environ["SNECK_DATA"] = self.tmp.name
 
     def tearDown(self):
         if self._old_data is None:
-            os.environ.pop("SKILLS_MANAGER_DATA", None)
+            os.environ.pop("SNECK_DATA", None)
         else:
-            os.environ["SKILLS_MANAGER_DATA"] = self._old_data
+            os.environ["SNECK_DATA"] = self._old_data
 
     def invoke(self, argv):
         out, err = io.StringIO(), io.StringIO()
@@ -125,7 +126,7 @@ class CliContractTests(unittest.TestCase):
         self.assertEqual(code, cli.EXIT_ERROR)
         self.assertIn("invalid skill name", err)
         # the invalid name must be rejected before any data-dir mutation
-        self.assertFalse((Path(self.tmp.name) / "sneck" / "skills-manager.db").exists())
+        self.assertFalse((Path(self.tmp.name) / "sneck" / "sneck.db").exists())
 
     def test_info1_editor_metacharacters_stay_inert_argv(self):
         # INFO-1: cmd_open passes shlex-split editor words to subprocess.call
@@ -217,7 +218,7 @@ class CliContractTests(unittest.TestCase):
         code, out, err = self.invoke(["list"])
         self.assertEqual(code, cli.EXIT_OK)
         self.assertIn("fresh-skill", out)
-        self.assertTrue((Path(self.tmp.name) / "sneck" / "skills-manager.db").is_file())
+        self.assertTrue((Path(self.tmp.name) / "sneck" / "sneck.db").is_file())
 
 
 class Cli10FlagCombinationTests(unittest.TestCase):
@@ -226,14 +227,14 @@ class Cli10FlagCombinationTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self._old_data = os.environ.get("SKILLS_MANAGER_DATA")
-        os.environ["SKILLS_MANAGER_DATA"] = self.tmp.name
+        self._old_data = os.environ.get("SNECK_DATA")
+        os.environ["SNECK_DATA"] = self.tmp.name
 
     def tearDown(self):
         if self._old_data is None:
-            os.environ.pop("SKILLS_MANAGER_DATA", None)
+            os.environ.pop("SNECK_DATA", None)
         else:
-            os.environ["SKILLS_MANAGER_DATA"] = self._old_data
+            os.environ["SNECK_DATA"] = self._old_data
 
     def invoke(self, argv):
         out, err = io.StringIO(), io.StringIO()
@@ -334,9 +335,9 @@ class DoctorScopeCliTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self._old_home = os.environ.get("HOME")
-        self._old_data = os.environ.get("SKILLS_MANAGER_DATA")
+        self._old_data = os.environ.get("SNECK_DATA")
         os.environ["HOME"] = self.tmp.name
-        os.environ["SKILLS_MANAGER_DATA"] = self.tmp.name
+        os.environ["SNECK_DATA"] = self.tmp.name
 
     def tearDown(self):
         if self._old_home is None:
@@ -344,9 +345,9 @@ class DoctorScopeCliTests(unittest.TestCase):
         else:
             os.environ["HOME"] = self._old_home
         if self._old_data is None:
-            os.environ.pop("SKILLS_MANAGER_DATA", None)
+            os.environ.pop("SNECK_DATA", None)
         else:
-            os.environ["SKILLS_MANAGER_DATA"] = self._old_data
+            os.environ["SNECK_DATA"] = self._old_data
 
     def invoke(self, argv):
         out, err = io.StringIO(), io.StringIO()

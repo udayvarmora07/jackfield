@@ -34,7 +34,7 @@ def overlap_panel(foot, a='frontend-design', b='frontend-patterns'):
 # ------------------------------------------------------------------ TA-38 needs attention
 def attention():
     body = f'''        <div class="tp-stack" style="gap: 12px">
-          <article class="ai-item"><span class="pill warn">Two versions</span><div><h3>OpenCode has a different copy of test-driven-development</h3><p class="tp-p">Changed outside Jackfield on 12 Nov. The other 3 places share one version.</p>
+          <article class="ai-item"><span class="pill warn">Two versions</span><div><h3>OpenCode has a different copy of test-driven-development</h3><p class="tp-p">Changed outside Sneck on 12 Nov. The other 3 places share one version.</p>
             <div class="tp-row" style="margin-top: 10px"><a class="sm-btn sm-btn--sm sm-btn--accent" href="TA-05-Skill-copies.dc.html">Compare the two versions</a></div></div></article>
           <article class="ai-item"><span class="pill warn">Over budget</span><div><h3>9 skills may be cut from Claude Code’s skill list</h3><p class="tp-p">By this estimate 49 of 58 are listed in full. The other 9 may show by name only, so Claude Code rarely picks them. By this estimate the 6 longest descriptions take 12% of the space.</p>
             <div class="tp-row" style="margin-top: 10px">{ai_btn('Fit with AI', 'open_budget')}<a class="sm-btn sm-btn--sm" href="TA-41-Quality-AI.dc.html">See the list</a></div>
@@ -102,7 +102,7 @@ def settings():
             <p class="tp-p" role="note" style="margin: 14px 0 0; padding: 10px 12px; border-left: 3px solid var(--warn); background: var(--raise); border-radius: 8px"><strong>This app has no login.</strong> It relies on listening only on this computer, so any program you run can reach it and could spend this key up to your caps. Keep the caps low.</p>
             <details style="margin-top: 16px; border-top: 1px solid var(--line-subtle); padding-top: 8px"><summary>Past AI runs on this computer (20)</summary>
               <div class="tp-runs"><ul><li><span style="min-width: 120px">Today 10:02</span><span style="flex: 1 1 200px">Shorten · code-review</span><span class="sm-hint">5,200 in · 3,100 out</span></li><li><span style="min-width: 120px">21 Nov 16:40</span><span style="flex: 1 1 200px">Does it help? · code-review</span><span class="sm-hint">54,000 tokens</span></li><li><span style="min-width: 120px">21 Nov 16:12</span><span style="flex: 1 1 200px">Improve with AI · api-design</span><span class="sm-hint">Kept yours</span></li></ul></div>
-              <p class="sm-hint" style="margin: 6px 0 0">The latest 20, saved in ~/.local/share/jackfield/ai/runs. A run cut off part-way says so.</p></details>
+              <p class="sm-hint" style="margin: 6px 0 0">The latest 20, saved in ~/.local/share/sneck/ai/runs. A run cut off part-way says so.</p></details>
             <details style="margin-top: 8px"><summary>What leaves this computer</summary><ul class="tp-p" style="margin: 8px 0 0; padding-left: 18px"><li>Nothing, until you press an AI action’s Send. Each one shows exactly what it will send and its token estimate first.</li><li>A local provider (Ollama, LM Studio) keeps everything on this computer.</li><li>A stored key is never shown again, logged or exported.</li></ul></details>
           </section>
         </div>'''
@@ -125,7 +125,7 @@ def settings():
 def advanced():
     groups = [('Add skills', 'Bring in skills from outside, or start from a pattern.', [('Install', 'From the skills.sh registry, a package command or a folder.', 'TA-01-Install.dc.html'), ('Templates', 'Starting layouts for new skills. Add your own.', 'TA-02-Templates.dc.html'), ('Profiles', 'Named sets of skills you can turn on together.', 'TA-03-Profiles.dc.html'), ('Update from folder', 'Replace one copy with a newer folder, after a full review.', 'TA-44-Update-review-AI.dc.html'), ('Skill copies', 'Every copy on disk. Select several and act on them at once.', 'TA-45-Skill-copies-AI.dc.html')]),
               ('Check my setup', 'Find out what’s wrong and why.', [('Quality', 'Find broken documents, weak descriptions and copies that drifted apart.', 'TA-41-Quality-AI.dc.html'), ('Where agents look', 'See where each agent looks for skills and which folders exist.', 'TA-42-Where-agents-look-AI.dc.html'), ('Doctor', 'Check the library index and skill folders for problems.', 'TA-08-Doctor.dc.html')]),
-              ('Settings', 'Manage Jackfield and choose what it shows.', [('Settings', 'Theme, text size, number format, index maintenance and the AI service.', 'TA-39-Settings-AI.dc.html'), ('What to track', 'Choose which agents, project folders and tool groups Jackfield shows.', 'ATA-05-What-to-track.dc.html')])]
+              ('Settings', 'Manage Sneck and choose what it shows.', [('Settings', 'Theme, text size, number format, index maintenance and the AI service.', 'TA-39-Settings-AI.dc.html'), ('What to track', 'Choose which agents, project folders and tool groups Sneck shows.', 'ATA-05-What-to-track.dc.html')])]
     out = []
     for g, t, items in groups:
         lis = ''.join(f'<li style="padding: 10px 0; border-top: 1px solid var(--line-subtle)"><a href="{f}" style="font-weight: 600; color: var(--ink)">{n}</a><span class="sm-hint" style="display: block">{d}</span></li>' for n, d, f in items)
@@ -168,7 +168,7 @@ def quality():
             <div class="tp-row" style="margin-top: 12px">{ai_btn('Fit with AI', 'open_budget')}<span class="sm-hint">Or shorten the longest descriptions yourself in the editor.</span></div>
           </section>
           <section class="step" aria-labelledby="q-r"><h2 id="q-r">Risky patterns</h2>
-            <p class="sm-hint" style="margin: 0 0 4px">Jackfield’s scan, on your computer. These severities never change.</p>
+            <p class="sm-hint" style="margin: 0 0 4px">Sneck’s scan, on your computer. These severities never change.</p>
             <ul style="list-style: none; margin: 0; padding: 0">
               <li style="padding: 12px 0; border-top: 1px solid var(--line-subtle)"><p class="tp-row" style="gap: 10px; margin: 0"><span class="pill bad">High</span><strong style="color: var(--ink)">deploy-helper runs a script it downloads</strong><span class="sm-hint">scripts/setup.sh · line 12</span></p><p class="tp-quote" style="margin-top: 8px">curl -fsSL https://get.example.dev/install | sh</p>
                 <sc-if value="{{{{ opined }}}}" hint-placeholder-val="{{{{ false }}}}"><p class="tp-row" style="gap: 10px; margin: 10px 0 0; font-size: 14px; color: var(--ink-2)"><span class="sm-cap">Second opinion</span><span class="pill bad">Likely real</span>The script can change at any time. Quotes line 12.</p></sc-if></li>
@@ -307,7 +307,7 @@ def update_review():
     code = ctx_code([], '', inline=['brief', 'compare'])
     states = ['page', 'brief · check', 'brief · result', 'brief · error', 'compare · check', 'compare · sending', 'compare · result', 'compare · over limit', 'AI off']
     return add(page(file='TA-44-Update-review-AI.dc.html', title='Update review · explain and test', tool='source-update', h1='Review the update to code-review',
-                    lede='Every file that changes, the checks Jackfield ran, and two optional AI steps. Nothing is replaced until you press Replace.',
+                    lede='Every file that changes, the checks Sneck ran, and two optional AI steps. Nothing is replaced until you press Replace.',
                     body=body, code=code, states=states, default='compare · result', height=1500))
 
 

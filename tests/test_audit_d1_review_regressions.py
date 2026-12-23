@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import os
 import shutil
 import sqlite3
@@ -33,12 +34,12 @@ class ReviewTestCase(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
         self.data_dir = self.root / "data"
-        self._saved = {k: os.environ.get(k) for k in ("SKILLS_MANAGER_DATA", "HOME")}
+        self._saved = {k: os.environ.get(k) for k in ("SNECK_DATA", "HOME")}
         self.addCleanup(self._restore)
         home = self.root / "home"
         home.mkdir(mode=0o700)
         os.environ["HOME"] = str(home)
-        os.environ["SKILLS_MANAGER_DATA"] = str(self.data_dir)
+        os.environ["SNECK_DATA"] = str(self.data_dir)
         self.store = Store()
         self.store.init_db()
         store_token = context.ACTIVE_STORE.set(self.store)
@@ -170,7 +171,7 @@ class DoctorRepairIsReadableTests(ReviewTestCase):
     def test_the_cli_prints_it(self):
         script = (
             "import os, sys\n"
-            f"os.environ['SKILLS_MANAGER_DATA'] = {str(self.data_dir)!r}\n"
+            f"os.environ['SNECK_DATA'] = {str(self.data_dir)!r}\n"
             f"sys.path.insert(0, {str(Path(__file__).resolve().parents[1])!r})\n"
             "from sneck.store import Store\n"
             "store = Store()\n"

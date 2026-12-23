@@ -316,13 +316,11 @@ def _peak_rss_bytes() -> int | None:
 
 def _run_inventory_size(size: int, samples: int, timeout_s: int, deadline: float) -> dict:
     workspace = Path(tempfile.mkdtemp(prefix=f"sneck-inventory-{size}-"))
-    original_environment = {key: os.environ.get(key) for key in ("HOME", "XDG_DATA_HOME", "SNECK_DATA", "JACKFIELD_DATA", "SKILLS_MANAGER_DATA")}
+    original_environment = {key: os.environ.get(key) for key in ("HOME", "XDG_DATA_HOME", "SNECK_DATA")}
     try:
         os.environ["HOME"] = str(workspace / "home")
         os.environ["XDG_DATA_HOME"] = str(workspace / "xdg")
         os.environ.pop("SNECK_DATA", None)
-        os.environ.pop("JACKFIELD_DATA", None)
-        os.environ.pop("SKILLS_MANAGER_DATA", None)
         store, fixture = _build_inventory_fixture(size, workspace)
         cold, warm = _sample_inventory_routes(store.data_dir, size, samples, timeout_s, deadline)
         complete = all(
@@ -362,7 +360,7 @@ def run_full_inventory(samples: int = FULL_INVENTORY_SAMPLES,
         for size in FULL_INVENTORY_SIZES
     ]
     return {
-        "schema": "skillsmgr-full-inventory-baseline-v1",
+        "schema": "sneck-full-inventory-baseline-v1",
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "status": "complete" if all(item["status"] == "complete" for item in sizes) else "incomplete",
         "telemetry": "none",
@@ -526,7 +524,7 @@ def main() -> int:
         return 0 if report["status"] == "complete" else 1
     names = list(FIXTURE_PLAN) if args.fixture == "all" else [args.fixture]
     report = {
-        "schema": "skillsmgr-baseline-v1",
+        "schema": "sneck-baseline-v1",
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "telemetry": "none",
         "fixtures": [run_fixture(name) for name in names],

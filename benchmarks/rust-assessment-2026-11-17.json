@@ -3,8 +3,8 @@
   "date": "2026-11-17",
   "baseline_commit": "d97072efc11c904ce778e9525291edcd870ccf0f",
   "candidate_source_sha256": {
-    "skillsmgr/doctor.py": "e36907cf61245af949202be28c0a27677b9257a61d01ca7986f8a5027581b4f2",
-    "skillsmgr/loader.py": "b6005b813d19c124b69c0536fbb3fc3e3af5dd1afb65684873fb001919fd8750"
+    "sneck/doctor.py": "e36907cf61245af949202be28c0a27677b9257a61d01ca7986f8a5027581b4f2",
+    "sneck/loader.py": "b6005b813d19c124b69c0536fbb3fc3e3af5dd1afb65684873fb001919fd8750"
   },
   "workload": "doctor --scope agents --hygiene --json",
   "fixture": {

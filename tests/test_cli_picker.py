@@ -1,5 +1,6 @@
 """CLI contract tests for ``sneck picker`` against temporary homes and data."""
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import json
 import os
 import shlex
@@ -42,7 +43,7 @@ class PickerCliTests(unittest.TestCase):
             "SNECK_PICK_BIN": str(self.source),
             "SHELL": "/bin/sh",
         }
-        for key in ("JACKFIELD_DATA", "SKILLS_MANAGER_DATA", "SNECK_PICK_OFF"):
+        for key in ("SNECK_DATA", "SNECK_PICK_OFF"):
             self.env.pop(key, None)
 
     def run_cli(self, *args, code=0, cwd=None, env_extra=None, input_text=None, data_base=None):
@@ -55,7 +56,7 @@ class PickerCliTests(unittest.TestCase):
             cwd=cwd or self.project, input=input_text,
         )
         self.assertEqual(result.returncode, code, result.stderr or result.stdout)
-        self.assertFalse((self.data / "skills-manager.db").exists())
+        self.assertFalse((self.data / "sneck.db").exists())
         return result
 
     def json_cli(self, *args, code=0, **kwargs):

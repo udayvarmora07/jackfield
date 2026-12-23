@@ -26,8 +26,8 @@ def help_page():
     words = [('ok', 'On', 'The agent has this skill and it is switched on.'), ('off', 'Off', 'The skill is there but switched off. Its files are kept.'),
              ('off', 'Off in agent settings', 'The agent’s own settings switch it off. Change it there, or from the side panel.'),
              ('warn', 'Different', 'This copy’s text differs from the other agents’ copies.'), ('warn', 'Version 1 / Version 2', 'Copies are split evenly between two versions. You choose which wins.'),
-             ('bad', 'Can’t read', 'The file is damaged or can’t be opened.'), ('info', 'Linked elsewhere', 'A link to a folder Jackfield won’t follow. The agent may still read it.'),
-             ('off', 'Not a skill', 'A file or hidden folder that isn’t a skill, such as README.md.'), ('unk', 'Unknown', 'Jackfield can’t see this, for example whether an agent loaded a skill in a session.'),
+             ('bad', 'Can’t read', 'The file is damaged or can’t be opened.'), ('info', 'Linked elsewhere', 'A link to a folder Sneck won’t follow. The agent may still read it.'),
+             ('off', 'Not a skill', 'A file or hidden folder that isn’t a skill, such as README.md.'), ('unk', 'Unknown', 'Sneck can’t see this, for example whether an agent loaded a skill in a session.'),
              ('off', '–', 'This agent doesn’t have the skill.')]
     wr = ''.join(f'<tr><td style="white-space: nowrap"><span class="pill {c}">{w}</span></td><td>{d}</td></tr>' for c, w, d in words)
     body = '''        <div class="tp-stack">
@@ -37,9 +37,9 @@ def help_page():
             <div class="tp-box" style="margin-top: 8px"><table class="tp-tbl"><caption class="tp-sr">Status words</caption><tbody>''' + wr + '''</tbody></table></div></section>
           <div class="tp-grid2">
             <section class="tp-stat" aria-labelledby="h-s"><h2 id="h-s" class="sm-cap">Is it safe to click?</h2><p class="tp-p" style="margin: 0">Anything that changes files shows what will change first. Most changes then offer Undo; where Undo isn’t possible, such as Delete permanently, the dialog says so before you confirm. Removed skills go to <a href="A09-Trash-Backups.dc.html">Trash</a> until you empty it.</p></section>
-            <section class="tp-stat" aria-labelledby="h-a"><h2 id="h-a" class="sm-cap">About Jackfield</h2><dl class="tp-kv" style="grid-template-columns: minmax(0, 110px) minmax(0, 1fr)"><dt>Version</dt><dd>1.1.0</dd><dt>Its data</dt><dd class="tp-mono">~/.local/share/jackfield</dd><dt>Reachable</dt><dd>Only from this computer (127.0.0.1) unless you start it otherwise. No account, nothing in the cloud.</dd></dl></section>
+            <section class="tp-stat" aria-labelledby="h-a"><h2 id="h-a" class="sm-cap">About Sneck</h2><dl class="tp-kv" style="grid-template-columns: minmax(0, 110px) minmax(0, 1fr)"><dt>Version</dt><dd>1.1.0</dd><dt>Its data</dt><dd class="tp-mono">~/.local/share/sneck</dd><dt>Reachable</dt><dd>Only from this computer (127.0.0.1) unless you start it otherwise. No account, nothing in the cloud.</dd></dl></section>
           </div>
-          <p class="tp-p">Something wrong? Run <a href="TA-08-Doctor.dc.html">Doctor</a> first. Its report shows what Jackfield saw. It doesn’t include your skills’ text, but it does list folder paths and skill names, so read it before you share it.</p>
+          <p class="tp-p">Something wrong? Run <a href="TA-08-Doctor.dc.html">Doctor</a> first. Its report shows what Sneck saw. It doesn’t include your skills’ text, but it does list folder paths and skill names, so read it before you share it.</p>
         </div>'''
     overlay = '''  <sc-if value="{{ sheet }}" hint-placeholder-val="{{ false }}">
     <div class="tp-dlg-bg">
@@ -52,7 +52,7 @@ def help_page():
   </sc-if>'''
     code = "    v.sheet = st === 'shortcuts sheet' && !S.closed; v.close = () => set({ closed: true });"
     return add(page(file='TA-23-Help.dc.html', title='Help and shortcuts', h1='Help',
-                    lede='Shortcuts, what each word in the Skills table means, and where Jackfield keeps things. Press ? anywhere to see the shortcuts.',
+                    lede='Shortcuts, what each word in the Skills table means, and where Sneck keeps things. Press ? anywhere to see the shortcuts.',
                     body=body, code=code, overlay=overlay, states=['page', 'shortcuts sheet'], current='', height=1400))
 
 
@@ -61,7 +61,7 @@ def backups():
     body = '''        <div class="tp-stack">
           <section class="step" id="b-d" aria-labelledby="b-dh"><h2 id="b-dh">Download a backup</h2>
             <div class="tp-grid2" style="margin-top: 8px">
-              <div class="tp-stat"><strong style="color: var(--ink)">Your skills</strong><p class="tp-p" style="margin: 0">Every skill in your Jackfield library, with all its files. About 0.9 MB.</p><button type="button" class="sm-btn" style="align-self: flex-start">Download skills</button></div>
+              <div class="tp-stat"><strong style="color: var(--ink)">Your skills</strong><p class="tp-p" style="margin: 0">Every skill in your Sneck library, with all its files. About 0.9 MB.</p><button type="button" class="sm-btn" style="align-self: flex-start">Download skills</button></div>
               <div class="tp-stat"><strong style="color: var(--ink)">Everything</strong><p class="tp-p" style="margin: 0">Your skills plus Trash, templates, tags and profiles. About 1.2 MB. Never your AI key.</p><button type="button" class="sm-btn" style="align-self: flex-start">Download everything</button></div>
             </div>
             <p class="sm-hint" style="margin: 10px 0 0">Copies in agent folders (such as ~/.claude/skills) are not in a backup. Last download: 20 Nov.</p>
@@ -89,12 +89,12 @@ def backups():
     <sc-if value="{{ replace }}" hint-placeholder-val="{{ false }}"><p class="tp-p" style="margin: 6px 0 0 26px; color: var(--warn)">Your current copies of these 3 are overwritten and don’t go to Trash. <a href="#b-d">Download a backup</a> first if you may want them.</p></sc-if>
     <sc-if value="{{ stale }}" hint-placeholder-val="{{ false }}"><p role="alert" class="tp-err" style="margin-top: 12px">''' + ICON_ERR + '''<span>Your library changed after this review, so nothing was loaded. Review it again.</span></p></sc-if>
     <div class="tp-row" style="margin-top: 16px"><button type="button" class="sm-btn sm-btn--accent" onClick="{{ load }}">{{ loadLabel }}</button><button type="button" class="sm-btn" onClick="{{ cancel }}">Cancel</button></div>
-    <p class="sm-hint" style="margin: 10px 0 0">Only your Jackfield library changes. Agent folders don’t, until you copy skills to them from the Skills table.</p>
+    <p class="sm-hint" style="margin: 10px 0 0">Only your Sneck library changes. Agent folders don’t, until you copy skills to them from the Skills table.</p>
   </sc-if>''', 'b-l') + '''
         </div>
   <sc-if value="{{ loaded }}" hint-placeholder-val="{{ false }}"><div role="status" class="sm-undo"><span>{{ loadedText }}</span><button type="button" class="sm-undo__x" aria-label="Dismiss" onClick="{{ dismiss }}">''' + ICON_X + '''</button></div></sc-if>'''
     code = '''    v.reviewing = st !== 'choose';
-    v.fileName = v.reviewing ? 'jackfield-backup-2026-11-20.tar.gz · 1.2 MB' : 'No file chosen';
+    v.fileName = v.reviewing ? 'sneck-backup-2026-11-20.tar.gz · 1.2 MB' : 'No file chosen';
     v.choose = () => go('review');
     v.stale = st === 'changed since review';
     v.replace = !!S.replace; v.toggleReplace = () => set({ replace: !S.replace });

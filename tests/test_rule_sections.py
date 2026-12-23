@@ -5,6 +5,7 @@ Everything here uses synthetic text. The module under test reads no file.
 
 from __future__ import annotations
 
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import random
 import re
 import time

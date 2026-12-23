@@ -32,7 +32,7 @@
     "summary_correction": "Raw timings and sample order are unchanged. p95 is suppressed when fewer than 20 successful samples exist, per the reported percentile contract.",
     "warm_policy": "one unmeasured request, then repeated requests on one Store and WebAppServer per route"
   },
-  "schema": "skillsmgr-full-inventory-baseline-v1",
+  "schema": "sneck-full-inventory-baseline-v1",
   "sizes": [
     {
       "cold": {

@@ -1,4 +1,5 @@
 """Static completion must match the actual parser and never execute input."""
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import argparse
 import contextlib
 import importlib.util

@@ -7,14 +7,14 @@ changes. A change is not ready to merge merely because its branch tests pass.
 
 ## Scope and provenance
 
-- [ ] Read `AGENTS.md`, the relevant warm docs, the current `TODO.md`, and the
+- [ ] Read `AGENTS.md`, the relevant warm docs, the current `task.md`, and the
       latest progress-log entry.
 - [ ] State the user outcome, invariant, non-goals, and affected public seams.
 - [ ] Classify every incoming change as `main`, `worktree-only`,
       `approved-not-integrated`, or `speculative`.
 - [ ] Do not cherry-pick overlapping `store.py`, `webapp.py`, tests, or tracking
       docs without manual conflict review.
-- [ ] Confirm no candidate worktree or `/home/uday-varmora/jackfield/.autogit`
+- [ ] Confirm no candidate worktree or `<canonical checkout>/.autogit`
       was modified unintentionally.
 
 ## Source and artifact integrity
@@ -70,7 +70,7 @@ changes. A change is not ready to merge merely because its branch tests pass.
 
 - [ ] Owning module/API documentation matches current source signatures and
       behavior.
-- [ ] `TODO.md` marks only verified work as `[x]`; deferred or approval-gated
+- [ ] `task.md` marks only verified work as `[x]`; deferred or approval-gated
       work remains `[!]`/`[ ]`.
 - [ ] `task.md` records the completed slice and exact verification evidence.
 - [ ] `docs/06-progress-log.md` receives a newest-first dated entry.

@@ -2,6 +2,7 @@
 
 The wait then returns at once, whatever the predicate resolves to.
 """
+import isolate_home  # noqa: F401  (first: a throwaway home folder)
 import unittest
 from pathlib import Path
 

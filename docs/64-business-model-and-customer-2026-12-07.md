@@ -2,7 +2,7 @@
 
 **Version 1.0.0**
 
-**AI manifest**: Who Jackfield is for, what it is for, and how it could make money, refreshed on 2026-12-07. It builds on @docs/27-monetization-five-pass-analysis-2026-10-30.md and @docs/29-user-demand-and-competitor-analysis-2026-11-06.md and keeps the 2026-11-20 decisions recorded in docs/27. Proposals only: nothing here is approved, and every price and revenue figure is a target to test, not a forecast.
+**AI manifest**: Who Sneck is for, what it is for, and how it could make money, refreshed on 2026-12-07. It builds on @docs/27-monetization-five-pass-analysis-2026-10-30.md and @docs/29-user-demand-and-competitor-analysis-2026-11-06.md and keeps the 2026-11-20 decisions recorded in docs/27. Proposals only: nothing here is approved, and every price and revenue figure is a target to test, not a forecast.
 
 ## Status and authority
 
@@ -14,10 +14,10 @@ documents and the 2026-11-20 decisions stand until the maintainer chooses.
 
 **[SPEC]** Measured on 2026-12-07 through the GitHub API and pypistats:
 
-| Signal | Jackfield | Reference |
+| Signal | Sneck | Reference |
 |---|---|---|
 | GitHub stars | 1 | xingkongliang/skills-manager 7,998; vercel-labs/skills 42,661; microsoft/apm 4,529; qufei1993/skills-hub 1,915; luongnv89/asm 977 |
-| PyPI downloads, all time (`skill-control-plane`, without mirrors) | about 300 | — |
+| PyPI downloads, all time (without mirrors) | about 300 | — |
 | Commits / docs | 692 commits; 63 numbered docs before this one | — |
 | Real pilot participants or paying users | 0 (pilot rehearsed only on synthetic fixtures) | The 8k-star leader is funded by a tip jar |
 
@@ -85,7 +85,7 @@ companies need (CI on private repositories, team reports), not local features.
 
 **Now — remove adoption friction**
 
-1. Publish the next release on PyPI as `jackfield` so the documented command
+1. Publish the next release on PyPI under the current name so the documented command
    installs (release publishing needs the maintainer).
 2. A shareable Skill Health Report (one HTML or Markdown file built from
    `doctor`, `tokens` and `validate` output). It is the audit deliverable and
@@ -102,7 +102,7 @@ companies need (CI on private repositories, team reports), not local features.
 
 **Trust work already in place or pending**
 
-6. Native off switches: `skillsmgr/native_state.py` now reads Claude Code,
+6. Native off switches: `sneck/native_state.py` now reads Claude Code,
    Codex, OpenCode and Gemini settings read-only, closing the docs/29 §1
    item 3 gap. Keep it current as agents change.
 7. The `.agents/skills` explanation and bridge (claude-code #31005, 447
@@ -142,6 +142,6 @@ target to test. No buyer has been asked to pay; every price above is untested.
 - [Tessl pricing](https://tessl.io/pricing); [Toolradar on Tessl](https://toolradar.com/tools/tessl)
 - [Anthropic: organization skills and directory](https://claude.com/blog/organization-skills-and-directory); [Introducing Agent Skills](https://www.anthropic.com/news/skills)
 - [Claude plugin management for Team plans (aggregator, unconfirmed)](https://digestai.news/story/anthropic-adds-claude-plugins-management-to-team-plans-and-expands-aut)
-- Comparable managers: [asm](https://github.com/luongnv89/asm), [ericmaster/skills-manager](https://github.com/ericmaster/skills-manager), [skillsmanager.dev](https://skillsmanager.dev/), [JetBrains Agent Skills Manager](https://plugins.jetbrains.com/plugin/29975-agent-skills-manager)
+- Comparable managers: [asm](https://github.com/luongnv89/asm), [ericmaster/skills-manager](https://github.com/ericmaster/skills-manager), [skillsmanager.dev](https://skillsmanager.dev/), [JetBrains Agent Sneck](https://plugins.jetbrains.com/plugin/29975-agent-skills-manager)
 - [Open-source monetization models (DEV)](https://dev.to/whoffagents/how-to-monetize-an-open-source-project-freemium-open-core-and-license-gating-4il6); [free AI coding tool to five-figure MRR (Indie Hackers)](https://www.indiehackers.com/post/xRJqBpXUMxlHQQ01axeK)
 - Earlier evidence: docs/27 and docs/29. Star and download counts: GitHub API and pypistats, 2026-12-07.
