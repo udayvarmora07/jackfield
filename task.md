@@ -5,6 +5,7 @@
   - [x] Shared skills Claude Code cannot see are listed again
   - [x] Similar-skill check runs by itself up to 1,000 skills
   - [x] The full health report reads each agent folder once
+  - [x] Doctor's leftover-file check and linked-skill scans cost less
   - [ ] Owner decision: may a scan skip reading files whose size and time did
         not change? It would be faster still, but could miss a change that
         keeps both

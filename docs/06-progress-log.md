@@ -7,6 +7,34 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-23: Cheaper folder scans and leftover-file check
+
+**[SPEC]** Two checks rebuilt every parent path for each file they looked at.
+`path_safety.parts_below` now compares resolved spellings as text and leaves
+Windows and unusual roots to `pathlib`. Doctor's leftover-file check walks the
+data folder once and skips trashed copies instead of filtering them out later.
+No file is read less often than before.
+
+Medians on the maintainer's library (2,482 rows, 565 linked skills, 6,498
+entries in the data folder), old and new code in turn, laptop in power-saving
+mode:
+
+| What | Before | After |
+|---|---|---|
+| `doctor --json` | 329 ms | 106 ms |
+| `doctor --scope all --json` | 998 ms | 686 ms |
+| `scopes --no-tokens` | 347 ms | 277 ms |
+| `search react --scope all --json` | 970 ms | 890 ms |
+| `/api/doctor?scope=all`, warm | about 620 ms | about 320 ms |
+| `/api/stats`, warm | about 370 ms | about 290 ms |
+
+The JSON of seven commands was byte-identical to the old code apart from scan
+times. Six tests compare both checks with `pathlib` and count its calls.
+
+**[NOTE]** On this full library the Needs attention request takes about 0.42 s,
+down from about 3.9 s before the 2026-12-23 speed work. The 220 ms in the table
+further down came from a smaller copy (1,337 documents, three agent folders).
+
 ## 2026-12-23: The full health report reads each agent folder once
 
 **[SPEC]** `doctor --scope all --hygiene` scanned every agent folder twice, once

@@ -8,10 +8,11 @@ import json
 import os
 import tempfile
 import unittest
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from unittest.mock import patch
 
-from sneck import cli, context, doctor, hygiene, hygiene_base, loader, scopes, validator, webapp
+from sneck import cli, context, doctor, hygiene, hygiene_base, loader, path_safety, scopes, validator, webapp
+from sneck.atomic_io import STAGE_MARKER, TMP_MARKER, is_temporary_file, is_transaction_artifact
 from sneck.content_memo import ContentMemo
 from sneck.errors import StoreError
 from sneck.store import Store
@@ -348,6 +349,118 @@ class SharedWorkTests(_Home):
             scans, report = self._scans_of("agents")
         self.assertEqual(2, scans)
         self.assertEqual([1], [row["count"] for row in report["scopes"] if row["id"] == "agents"])
+
+
+class ContainmentSpellingTests(unittest.TestCase):
+    """``parts_below`` gives ``pathlib``'s answer without rebuilding every parent."""
+
+    TARGETS = ("/a", "/a/b", "/a/b/c", "/ab", "/ab/c", "/A/b", "//a/b", "/", "a", "a/b", ".", "/a/../b", "/a/b c",
+               "/a/b\n", "/a/\udcff")
+    ROOTS = ("/a", "/a/b", "/", "//a", ".", "a", "/a/b/c/d", "/a/b c")
+
+    def test_every_pair_matches_pathlib(self):
+        for root in map(Path, self.ROOTS):
+            for target in map(Path, self.TARGETS):
+                with self.subTest(target=str(target), root=str(root)):
+                    expected = target.relative_to(root).parts if target.is_relative_to(root) else None
+                    self.assertEqual(expected, path_safety.parts_below(target, root))
+
+    def test_a_platform_that_ignores_case_keeps_the_pathlib_rule(self):
+        target, root = PureWindowsPath("C:/Skills/Demo/x"), PureWindowsPath("c:/skills")
+        with patch.object(path_safety.os, "name", "nt"):
+            self.assertEqual(("Demo", "x"), path_safety.parts_below(target, root))
+            self.assertIsNone(path_safety.parts_below(target, PureWindowsPath("c:/skill")))
+
+
+def _link(case: unittest.TestCase, link: Path, target: Path) -> None:
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except OSError as exc:  # Windows without the symlink privilege
+        case.skipTest(f"symlinks are not available: {exc}")
+
+
+class LinkedSkillScanTests(_Home):
+    def scan(self) -> list[dict]:
+        scope = next(scope for scope in scopes.known_scopes() if scope.id == "claude-code")
+        return scopes.scan_agent_root(scope, link_roots=scopes.peer_link_roots(scope))
+
+    def test_many_linked_skills_do_not_rebuild_parent_paths(self):
+        (self.home / ".claude" / "skills").mkdir(parents=True)
+        for number in range(12):
+            target = self.skill(".agents", f"skill-{number}")
+            _link(self, self.home / ".claude" / "skills" / target.name, target)
+        checks = []
+        real = Path.is_relative_to
+
+        def counted(path, *other):
+            checks.append(path)
+            return real(path, *other)
+
+        with patch.object(Path, "is_relative_to", counted):
+            rows = self.scan()
+        self.assertEqual(12, sum(1 for row in rows if row.get("link_followed")))
+        if os.name == "posix":
+            self.assertLess(len(checks), 12)
+
+    def test_a_folder_whose_name_starts_like_a_managed_one_is_not_followed(self):
+        real = self.skill(".agents", "real")
+        lookalike = self.home / ".agents" / "skills-private" / "demo"
+        lookalike.mkdir(parents=True)
+        (lookalike / "SKILL.md").write_text(_document("demo", "secret body"), encoding="utf-8")
+        (self.home / ".claude" / "skills").mkdir(parents=True)
+        _link(self, self.home / ".claude" / "skills" / "allowed", real)
+        _link(self, self.home / ".claude" / "skills" / "demo", lookalike)
+        good, bad = self.scan()
+        self.assertTrue(good["link_followed"])
+        self.assertFalse(bad.get("link_followed"))
+        self.assertTrue(bad["malformed"])
+        self.assertNotIn("secret body", json.dumps(bad))
+
+
+class LeftoverFileTests(_Home):
+    STAGE, TMP = f".demo{STAGE_MARKER}", f".demo{TMP_MARKER}"
+
+    def test_leftovers_are_found_as_before(self):
+        data = self.store.data_dir
+        self.store.create("demo", "Use when testing leftovers")
+        outside = self.root / "outside"
+        outside.mkdir()
+        trashed = data / "trash" / "demo-2026-12-12_00-00-00Z"
+        folders = (data, data / "skills" / "demo" / "refs", data / "trash", trashed, trashed / "deep",
+                   data / "trash" / "kept" / "x", data / "skills" / "trash" / "demo-2026-12-12_00-00-00Z", outside)
+        for folder in folders:
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / self.STAGE).mkdir()
+            (folder / self.TMP).write_text("x", encoding="utf-8")
+        _link(self, data / "skills" / "demo" / "linked", outside)
+        _link(self, data / "skills" / "demo" / f".gone{TMP_MARKER}", outside / "nothing")
+
+        def expected(matches):
+            found = (path.relative_to(data) for path in data.rglob("*") if matches(path.name))
+            return sorted(str(path) for path in found if path.parts[:2] != ("trash", trashed.name))
+
+        report = self.store.doctor()
+        self.assertEqual(expected(is_transaction_artifact), report["transaction_artifacts"])
+        self.assertEqual(expected(is_temporary_file), report["temporary_files"])
+        self.assertEqual(5, len(report["transaction_artifacts"]))
+        self.assertEqual(11, len(report["temporary_files"]))
+
+    def test_the_check_does_not_build_a_path_for_every_file(self):
+        self.store.create("demo", "Use when testing leftovers")
+        refs = self.store.data_dir / "skills" / "demo" / "refs"
+        refs.mkdir()
+        for number in range(60):
+            (refs / f"{number}.md").write_text("x", encoding="utf-8")
+        calls = []
+        real = Path.relative_to
+
+        def counted(path, *other, **options):
+            calls.append(path)
+            return real(path, *other, **options)
+
+        with patch.object(Path, "relative_to", counted):
+            self.store.doctor()
+        self.assertLess(len(calls), 60)
 
 
 if __name__ == "__main__":
