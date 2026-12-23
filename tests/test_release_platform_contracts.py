@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import isolate_home  # noqa: F401  (first: a throwaway home folder)
+import os
 import re
+import subprocess
+import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -18,6 +22,26 @@ MATRIX = (
     ("windows-2025", "x86_64-pc-windows-msvc", ("win_amd64",)),
     ("windows-11-arm", "aarch64-pc-windows-msvc", ("win_arm64",)),
 )
+
+# What `vtool -show-build` prints for each kind of version record.
+VTOOL_BEFORE_10_14 = """sneck-pick:
+Load command 9
+      cmd LC_VERSION_MIN_MACOSX
+  cmdsize 16
+  version {version}
+      sdk 15.5
+"""
+VTOOL_FROM_10_14 = """sneck-pick:
+Load command 10
+      cmd LC_BUILD_VERSION
+  cmdsize 32
+ platform MACOS
+    minos {version}
+      sdk 15.5
+   ntools 1
+     tool LD
+  version 1167.5
+"""
 
 
 def _text() -> str:
@@ -128,6 +152,28 @@ class ReleasePlatformContractTests(unittest.TestCase):
         self.assertIn('EXPECTED_MINOS: ${{ matrix.macosx_deploy }}', pick)
         self.assertLess(pick.index("vtool -show-build"), pick.index("tools/build_platform_wheels.py"))
         self.assertLess(pick.index("vtool -show-build"), pick.index("codesign --force -s -"))
+
+    @unittest.skipIf(os.name == "nt", "the step runs only on macOS and needs a POSIX shell")
+    def test_macos_version_check_reads_both_version_records(self):
+        step = _job(_text(), "pick-wheels", "gather").split("- name: Check the macOS binary deployment target\n", 1)[1]
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1].split("\n      - name:", 1)[0])
+        cases = (
+            (VTOOL_BEFORE_10_14.format(version="10.13"), "10.13", 0, "10.13 <= 10.13"),
+            (VTOOL_BEFORE_10_14.format(version="10.9"), "10.13", 0, "10.9 <= 10.13"),
+            (VTOOL_FROM_10_14.format(version="11.0"), "11.0", 0, "11.0 <= 11.0"),
+            (VTOOL_FROM_10_14.format(version="10.15"), "10.13", 1, "10.15 exceeds"),
+            ("sneck-pick:\n", "10.13", 1, "could not read"),
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            vtool = Path(folder, "vtool")
+            vtool.write_text('#!/bin/sh\nprintf "%s" "$FAKE_VTOOL_OUTPUT"\n', encoding="utf-8")
+            vtool.chmod(0o700)
+            for output, expected, code, message in cases:
+                with self.subTest(message=message):
+                    env = {"PATH": f"{folder}{os.pathsep}{os.environ['PATH']}", "TARGET": "x",
+                           "EXPECTED_MINOS": expected, "FAKE_VTOOL_OUTPUT": output}
+                    done = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, timeout=30)
+                    self.assertEqual((done.returncode, message in done.stdout + done.stderr), (code, True), done)
 
     def test_windows_binaries_use_the_static_crt_and_imports_are_checked(self):
         pick = _job(_text(), "pick-wheels", "gather")
