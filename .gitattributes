@@ -11,6 +11,11 @@ sneck/webui/static/fonts/OFL-IBM-Plex.txt text eol=lf
 sneck/completions/* text eol=lf
 sneck/examples/**/*.md text eol=lf
 
+# Each platform wheel carries this notice, and the release check compares it with
+# the Linux-built sdist. The word data is compiled into the picker program.
+native/sneck-pick/data/NOTICE.md text eol=lf
+native/sneck-pick/data/rankb.bin -text
+
 # Official third-party icons and the Lucide set are sealed by SHA256SUMS and
 # compared byte-for-byte by tools/check_design_match.py. Windows checkouts must
 # not turn their LF line endings into CRLF.

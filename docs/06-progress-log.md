@@ -23,11 +23,20 @@ The Intel macOS package failed, and a real release would have stopped there.
 The program compiled, but the step "Check the macOS binary deployment target"
 could not read its oldest supported version. That step looks only for `minos`;
 programs for macOS before 10.14 store the number as `version`. It now reads
-both, and a test runs the workflow's own step on each form.
+both, and a test runs the workflow's own step on each form. With that, the Intel
+package built (run 51392305252).
 
-**[?]** The Apple-chip package has not been built on GitHub: no machine was
-free. The checks of the finished set need every package, so they have not run
-either. A release cannot publish until both Mac builds pass.
+A test-branch run then built the Apple-chip package on an Intel Mac, so that all
+packages existed (run 51400177582). Gathering them failed: Windows checkouts
+turned the picker's `NOTICE.md` into CRLF, so the Windows packages carried a
+notice that differed from the source archive. `.gitattributes` now fixes the
+bytes of both picker data files, and a test repeats a Windows checkout. On Linux
+the gathering step and the install, upgrade and AI checks pass locally, with
+stand-ins for the programs of other systems.
+
+**[?]** The checks of the finished set have not run on GitHub yet. Neither has
+the Apple-chip build on an Apple-chip Mac: no machine was free. A release cannot
+publish until both pass.
 
 ## 2026-12-23: Gemini CLI settings on macOS and Windows
 
