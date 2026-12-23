@@ -26,6 +26,7 @@
   - [/] Release rehearsal without publishing: Linux and Windows packages built
   - [x] The release check reads the Intel macOS program's oldest supported version
   - [x] Windows packages carry the picker notice byte for byte
+  - [x] The picker remembers its suggestions on Linux ARM
   - [ ] Rehearse again with both macOS packages and the finished-set checks
 
 - [/] Launch features (2026-12-21), approved by the owner; see

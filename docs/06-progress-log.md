@@ -34,9 +34,18 @@ bytes of both picker data files, and a test repeats a Windows checkout. On Linux
 the gathering step and the install, upgrade and AI checks pass locally, with
 stand-ins for the programs of other systems.
 
-**[?]** The checks of the finished set have not run on GitHub yet. Neither has
-the Apple-chip build on an Apple-chip Mac: no machine was free. A release cannot
-publish until both pass.
+With that, the ten files gathered and the checks of the finished set ran for the
+first time (run 51406316511). They passed on Windows x86_64 and arm64 and failed
+on Linux arm64: the picker repeated its suggestion. `session.rs` used the
+`x86_64` numbers of `O_NOFOLLOW` and `O_DIRECTORY` on every Linux processor. On
+ARM they mean other flags, so the picker could not open its sessions folder, and
+did not refuse a link in its place. The numbers now follow the processor. Two
+Rust tests check that the open calls work and refuse links. Older picker tests
+would have failed on ARM too, but ran nowhere on GitHub; the Release workflow now
+runs them on each build machine. No release has carried the picker yet.
+
+**[?]** The Apple-chip package has not been built or checked on an Apple-chip
+Mac: no machine was free. A release cannot publish until it is.
 
 ## 2026-12-23: Gemini CLI settings on macOS and Windows
 

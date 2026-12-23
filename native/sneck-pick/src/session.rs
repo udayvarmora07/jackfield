@@ -212,19 +212,60 @@ fn ensure_sessions_dir(sessions_dir: &Path) -> bool {
 
 /// Unix open flags that refuse a symlinked final component. Linux and
 /// macOS define different values; other platforms get 0 and rely on the
-/// `symlink_metadata` check before opening.
-#[cfg(target_os = "linux")]
+/// `symlink_metadata` check before opening. On Linux the number also
+/// depends on the processor (`arch/*/include/uapi/asm/fcntl.h`): the
+/// `x86_64` value means `O_LARGEFILE` on ARM, which follows symlinks.
+#[cfg(all(
+    target_os = "linux",
+    not(any(
+        target_arch = "aarch64",
+        target_arch = "arm",
+        target_arch = "m68k",
+        target_arch = "powerpc",
+        target_arch = "powerpc64"
+    ))
+))]
 const OPEN_FLAGS_NOFOLLOW: i32 = 0o040_0000;
+#[cfg(all(
+    target_os = "linux",
+    any(
+        target_arch = "aarch64",
+        target_arch = "arm",
+        target_arch = "m68k",
+        target_arch = "powerpc",
+        target_arch = "powerpc64"
+    )
+))]
+const OPEN_FLAGS_NOFOLLOW: i32 = 0o010_0000;
 #[cfg(target_os = "macos")]
 const OPEN_FLAGS_NOFOLLOW: i32 = 0x0100;
 #[cfg(all(unix, not(any(target_os = "linux", target_os = "macos"))))]
 const OPEN_FLAGS_NOFOLLOW: i32 = 0;
 
-/// Opens a session file for reading without following a final
-/// symlink on Unix (the check-then-open race the append path already
-/// closes with `O_NOFOLLOW`).
-#[cfg(target_os = "linux")]
+/// Linux `O_DIRECTORY`, per processor like `OPEN_FLAGS_NOFOLLOW`. The
+/// `x86_64` value means `O_DIRECT` on ARM, which cannot open a folder.
+#[cfg(all(
+    target_os = "linux",
+    not(any(
+        target_arch = "aarch64",
+        target_arch = "arm",
+        target_arch = "m68k",
+        target_arch = "powerpc",
+        target_arch = "powerpc64"
+    ))
+))]
 const OPEN_FLAGS_DIRECTORY: i32 = 0o020_0000;
+#[cfg(all(
+    target_os = "linux",
+    any(
+        target_arch = "aarch64",
+        target_arch = "arm",
+        target_arch = "m68k",
+        target_arch = "powerpc",
+        target_arch = "powerpc64"
+    )
+))]
+const OPEN_FLAGS_DIRECTORY: i32 = 0o004_0000;
 
 /// Opens the sessions directory itself, refusing a symlink or a
 /// non-directory. Linux only: `O_NOFOLLOW|O_DIRECTORY` handle used
@@ -694,6 +735,36 @@ mod tests {
             std::fs::metadata(&path).expect("meta").len(),
             (MAX_SESSION_BYTES - 2) as u64
         );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// Calls the open helpers without the `symlink_metadata` guards, so
+    /// a wrong flag number for this processor fails here.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn open_flags_refuse_links_on_this_processor() {
+        let base = temp_dir("open-flags");
+        let file = base.join("file.txt");
+        std::fs::write(&file, b"kept").expect("file");
+        let link = base.join("link.txt");
+        std::os::unix::fs::symlink(&file, &link).expect("file link");
+        assert!(open_read_nofollow(&file).is_ok());
+        assert!(open_append(&file).is_ok());
+        assert!(open_read_nofollow(&link).is_err());
+        assert!(open_append(&link).is_err());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn open_flags_accept_only_a_real_sessions_folder() {
+        let base = temp_dir("open-dir");
+        let sessions = base.join("sessions");
+        std::fs::create_dir_all(&sessions).expect("dir");
+        let link = base.join("link");
+        std::os::unix::fs::symlink(&sessions, &link).expect("folder link");
+        assert!(open_sessions_dir(&sessions).is_some());
+        assert!(open_sessions_dir(&link).is_none());
         let _ = std::fs::remove_dir_all(&base);
     }
 
