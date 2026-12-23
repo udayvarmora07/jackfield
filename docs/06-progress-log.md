@@ -6,6 +6,21 @@
 Earlier archived entries are no longer in the tree; git history keeps them. The
 live queue is @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-23: First run on GitHub's Windows machines
+
+**[SPEC]** Sneck does not change project settings on Windows: Pause all
+skills, the problem skill search and project skill sets refuse, say so and
+write nothing. The refusal now has a test for each, run on every system.
+
+The first run of the launch work on GitHub failed 213 tests on Windows and one
+on Linux. None was a product fault. Tests that change project settings are now
+skipped on Windows (`tests/platform_needs.py`); the others no longer expect
+Linux paths, permissions, line endings or the page build tools. The Windows
+cleanup retry was loaded twice and waited about 40 seconds; it loads once. The
+second run passed on Windows with Python 3.11 and 3.14.
+
+**[?]** macOS is not run yet: GitHub had no free machine.
+
 ## 2026-12-23: Faster search and shortened descriptions
 
 **[SPEC]** A search for a plain word used to scan each description and body

@@ -19,7 +19,8 @@
         keeps both
   - [x] Plain-word search needs one check per text; tables clean only the text
         they show
-  - [ ] macOS and Windows runs (need a push)
+  - [x] Windows run on GitHub (test branch)
+  - [ ] macOS run on GitHub (waiting for a free machine)
 
 - [/] Launch features (2026-12-21), approved by the owner; see
   @docs/69-launch-research-and-roadmap-2026-12-21.md and the progress log.
