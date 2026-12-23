@@ -148,6 +148,14 @@ jobs:
           toolchain: "1.100.0"
           targets: ${{ matrix.target }}
           components: llvm-tools
+      - name: Test sneck-pick on this machine
+        # A separate target folder: tests must not replace the binary that ships.
+        working-directory: native/sneck-pick
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          CARGO_TARGET_DIR: ${{ runner.temp }}/sneck-pick-tests
+        run: cargo test --release --locked --target "$TARGET"
       - name: Build sneck-pick (locked)
         working-directory: native/sneck-pick
         shell: bash

@@ -1421,8 +1421,10 @@ class InstallShTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("shellcheck"), "shellcheck not installed")
     def test_shellcheck_is_clean(self):
+        # SC3013 warned about `-ef`. ShellCheck 0.11 dropped it, since POSIX.1-2024
+        # specifies the operator; Ubuntu 24.04 still ships 0.9.
         proc = subprocess.run(
-            ["shellcheck", "-s", "sh", str(INSTALL_SH)], capture_output=True, text=True
+            ["shellcheck", "-s", "sh", "-e", "SC3013", str(INSTALL_SH)], capture_output=True, text=True
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
