@@ -88,7 +88,8 @@ jobs:
 
   pick-wheels:
     name: build sneck-pick wheels (${{ matrix.target }})
-    runs-on: ${{ matrix.runner }}
+    # Temporary, test branch only: no Apple-chip Mac is free, so cross-build on Intel.
+    runs-on: ${{ matrix.runner == 'macos-15' && 'macos-15-intel' || matrix.runner }}
     timeout-minutes: 20
     needs: build
     permissions:
@@ -228,6 +229,8 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: codesign --force -s - "native/sneck-pick/target/$TARGET/release/sneck-pick"
       - name: Run the built binary on this runner
+        # Temporary, test branch only: an Intel Mac cannot run the Apple-chip program.
+        if: matrix.target != 'aarch64-apple-darwin'
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
