@@ -75,10 +75,10 @@ def _scope_snapshot(scope_id, snapshot):
     return _scope_doctor_scan(scope_id) if snapshot is None else snapshot
 
 
-def _add_scope_summary(report: dict) -> None:
+def _add_scope_summary(report: dict, read_rows) -> None:
     """BUG-8: a failure is reported under ``degraded``, not as "no duplicates"."""
     try:
-        records = scopes.list_all()
+        records = read_rows()
         report["scopes"] = scopes.list_scopes(records=records)
         report["duplicates"] = scopes.find_duplicates(records)
     except Exception as exc:
@@ -91,7 +91,17 @@ def _add_scope_summary(report: dict) -> None:
         })
 
 
-def _hygiene_records(store, scope: str) -> tuple[list[dict], list[dict]]:
+def _scan_for_hygiene(store, scope_id: str, events: list[dict], clean: dict) -> list[dict]:
+    """*clean* collects the rows of agent scopes read without an event."""
+    if scope_id == "global":
+        return scopes.scan_global(store, include_husks=True, collector=events)
+    rows = scopes.scan_scope(scope_id, collector=events)
+    if not events:
+        clean[scope_id] = rows
+    return rows
+
+
+def _hygiene_records(store, scope: str, clean: dict | None = None) -> tuple[list[dict], list[dict]]:
     """Never widens roots."""
     records: list[dict] = []
     degraded: list[dict] = []
@@ -99,9 +109,7 @@ def _hygiene_records(store, scope: str) -> tuple[list[dict], list[dict]]:
     for descriptor in descriptors:
         events: list[dict] = []
         try:
-            records.extend(scopes.scan_global(store, include_husks=True, collector=events)
-                           if descriptor.id == "global"
-                           else scopes.scan_scope(descriptor.id, collector=events))
+            records.extend(_scan_for_hygiene(store, descriptor.id, events, {} if clean is None else clean))
         except Exception as exc:
             _diagnose(f"hygiene scan of scope {descriptor.id!r} failed", exc)
             events.append({"section": "scope-scan", "reason": "scope scan failed"})
@@ -184,11 +192,21 @@ def _without_husks(entries):
     return records
 
 
+def _add_all_scopes(store, report, hygiene):
+    if not hygiene:
+        _add_scope_summary(report, lambda: scopes.list_all())
+        return None
+    clean: dict[str, list[dict]] = {}
+    snapshot = _hygiene_records(store, "all", clean)
+    _add_scope_summary(report, lambda: scopes.list_all_sharing(clean))
+    return snapshot
+
+
 def doctor_report(store, scope: str, *, hygiene: bool = False, project_root=None) -> dict:
     require_scope(scope)
     report, snapshot = (store.doctor(), None) if scope in ("global", "all") else _agent_report(store, scope, hygiene)
     if scope == "all":
-        _add_scope_summary(report)
+        snapshot = _add_all_scopes(store, report, hygiene)
     if hygiene:
         report["hygiene"] = hygiene_evidence(store, scope, project_root=project_root, _snapshot=snapshot)
     return report

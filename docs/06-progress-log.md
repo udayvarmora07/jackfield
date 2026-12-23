@@ -7,6 +7,16 @@ Earlier entries moved verbatim to @docs/archive/06-progress-log-through-2026-11-
 older archives remain indexed by @docs/archive/README.md. The live queue is
 @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-23: The full health report reads each agent folder once
+
+**[SPEC]** `doctor --scope all --hygiene` scanned every agent folder twice, once
+for the scope summary and once for the hygiene report. Both now use the hygiene
+scan. A folder whose scan reported a problem is still read again. On the
+maintainer's library (2,476 rows) the command went from 3,469 to 3,031 ms
+(median of 7 alternating runs). The JSON was byte-identical to the old code on
+that library and on a made-up one with links, damaged files and an unreadable
+folder. Two tests cover the single scan and the second read.
+
 ## 2026-12-23: Large libraries respond faster
 
 **[SPEC]** Measured on a copy of a real library (266 active and 1,071 disabled

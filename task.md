@@ -4,6 +4,7 @@
   - [x] Needs attention, health report, switching a skill, counts and tokens
   - [x] Shared skills Claude Code cannot see are listed again
   - [x] Similar-skill check runs by itself up to 1,000 skills
+  - [x] The full health report reads each agent folder once
   - [ ] Owner decision: may a scan skip reading files whose size and time did
         not change? It would be faster still, but could miss a change that
         keeps both

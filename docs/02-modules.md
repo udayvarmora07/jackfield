@@ -280,7 +280,9 @@ per-item application; HTTP handles request/response adaptation.
 `scopes.list_named(names)`: the rows of `list_all()` with those names, from
 every scope, without opening any other skill's document. Rows and plan IDs are
 the same as before. `hygiene_hints_report()` is the short form behind
-`hints=1` (@docs/08-web-ui.md).
+`hints=1` (@docs/08-web-ui.md). `doctor --scope all --hygiene` reads each agent
+scope once: `scopes.list_all_sharing(scanned)` builds the `list_all()` rows from
+the hygiene scan. A scope whose scan reported any problem is read again.
 
 ## `insights.py`
 

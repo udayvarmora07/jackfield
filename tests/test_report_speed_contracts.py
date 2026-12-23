@@ -313,6 +313,42 @@ class SharedWorkTests(_Home):
             self.assertEqual([], duplicates())
             self.assertEqual(1, normalize.call_count)
 
+    def _scans_of(self, scope_id):
+        real, seen = scopes.scan_scope, []
+
+        def counting(scope, **options):
+            seen.append(scope)
+            return real(scope, **options)
+
+        with patch.object(scopes, "scan_scope", side_effect=counting):
+            report = doctor.doctor_report(self.store, "all", hygiene=True)
+        return seen.count(scope_id), report
+
+    def test_the_full_report_reads_a_clean_scope_once(self):
+        self.skill(".agents", "same")
+        self.skill(".claude", "same")
+        scans, report = self._scans_of("agents")
+        self.assertEqual(1, scans)
+        plain = doctor.doctor_report(self.store, "all")
+        self.assertEqual(plain["scopes"], report["scopes"])
+        self.assertEqual(plain["duplicates"], report["duplicates"])
+        self.assertEqual(["same"], [row["name"] for row in report["duplicates"]])
+
+    def test_a_scope_read_with_problems_is_read_again(self):
+        self.skill(".agents", "same")
+        real = scopes.scan_agent_root
+
+        def troubled(scope, **options):
+            if options.get("collector") is not None and scope.id == "agents":
+                options["collector"].append({"section": "scope-scan", "reason": "candidate could not be inspected"})
+                return []
+            return real(scope, **options)
+
+        with patch.object(scopes, "scan_agent_root", side_effect=troubled):
+            scans, report = self._scans_of("agents")
+        self.assertEqual(2, scans)
+        self.assertEqual([1], [row["count"] for row in report["scopes"] if row["id"] == "agents"])
+
 
 if __name__ == "__main__":
     unittest.main()

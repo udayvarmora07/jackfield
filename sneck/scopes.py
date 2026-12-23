@@ -8,7 +8,7 @@ import os
 import shutil
 import stat
 import threading
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import partial
@@ -716,6 +716,17 @@ def list_all(*, include_missing: bool = False) -> list[dict]:
         key,
         lambda: _list_all_uncached(include_missing=include_missing),
     )
+
+
+def list_all_sharing(scanned: Mapping[str, list[dict]]) -> list[dict]:
+    """The rows of :func:`list_all`, taking each scope in *scanned* from there.
+
+    Only pass scopes whose scan reported no event: those rows equal a fresh scan.
+    """
+    def scan(scope_id: str) -> list[dict]:
+        rows = scanned.get(scope_id)
+        return scan_scope(scope_id, annotate_states=False) if rows is None else [dict(row) for row in rows]
+    return _merged_rows(_merged_scope_ids(), scan)
 
 
 def list_named(names: Collection[str]) -> list[dict]:
