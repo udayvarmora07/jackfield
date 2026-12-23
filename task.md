@@ -17,6 +17,8 @@
   - [ ] Owner decision: may a scan skip reading files whose size and time did
         not change? It would be faster still, but could miss a change that
         keeps both
+  - [x] Plain-word search needs one check per text; tables clean only the text
+        they show
   - [ ] macOS and Windows runs (need a push)
 
 - [/] Launch features (2026-12-21), approved by the owner; see

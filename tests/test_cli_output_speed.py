@@ -32,6 +32,16 @@ class SanitizeTests(unittest.TestCase):
 
         self.assertEqual(cli_output.sanitize_text(Hostile("ok\x1b[2Kfake")), "ok?[2Kfake")
 
+    def test_a_long_text_is_cut_as_before_without_cleaning_the_rest(self):
+        text = "a\u202eb\x1b[2K\n" + "word \u2014 " * 400
+        for limit in (1, 3, 4, 8, 45, len(text) - 1, len(text), len(text) + 1):
+            whole = _plain_sanitize(text)
+            self.assertEqual(cli_output.truncate(text, limit),
+                             whole if len(whole) <= limit else whole[: limit - 3] + "...")
+        with mock.patch.object(cli_output, "sanitize_text", wraps=cli_output.sanitize_text) as clean:
+            cli_output.truncate(text, 45)
+        self.assertEqual([42], [len(call.args[0]) for call in clean.call_args_list])
+
     def test_home_is_shortened_only_as_a_whole_folder(self):
         home = os.path.join(os.sep, "home", "user")
         with mock.patch.object(cli_output, "home_dir", return_value=Path(home)):

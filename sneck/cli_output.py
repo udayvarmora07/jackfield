@@ -46,10 +46,11 @@ def sanitize_text(text: str) -> str:
 
 
 def truncate(text: str, limit: int) -> str:
-    text = sanitize_text(text)
+    text = str(text)
     if len(text) <= limit:
-        return text
-    return text[: limit - 3] + "..."
+        return sanitize_text(text)
+    # Cleaning swaps one character for one, so the cut text need not be cleaned.
+    return sanitize_text(text[: limit - 3]) + "..."
 
 
 def home_display(text: str) -> str:
