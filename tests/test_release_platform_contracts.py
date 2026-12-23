@@ -153,6 +153,24 @@ class ReleasePlatformContractTests(unittest.TestCase):
         self.assertLess(pick.index("vtool -show-build"), pick.index("tools/build_platform_wheels.py"))
         self.assertLess(pick.index("vtool -show-build"), pick.index("codesign --force -s -"))
 
+    def test_windows_checkouts_keep_the_packed_picker_files_unchanged(self):
+        names = ("LICENSE", "native/sneck-pick/data/NOTICE.md", "native/sneck-pick/data/rankb.bin")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / ".gitattributes").write_bytes((ROOT / ".gitattributes").read_bytes())
+            for name in names:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_bytes(b"first line\nsecond line\n")
+            git = ["git", "-C", folder, "-c", "core.autocrlf=true", "-c", "core.eol=crlf", "-c", "core.safecrlf=false"]
+            for command in (["init", "-q"], ["add", "."]):
+                subprocess.run([*git, *command], check=True, capture_output=True, timeout=30)
+            for name in names:
+                (root / name).unlink()
+            subprocess.run([*git, "checkout-index", "-f", "-a"], check=True, capture_output=True, timeout=30)
+            for name in names:
+                with self.subTest(name=name):
+                    self.assertEqual((root / name).read_bytes(), b"first line\nsecond line\n")
+
     @unittest.skipIf(os.name == "nt", "the step runs only on macOS and needs a POSIX shell")
     def test_macos_version_check_reads_both_version_records(self):
         step = _job(_text(), "pick-wheels", "gather").split("- name: Check the macOS binary deployment target\n", 1)[1]
