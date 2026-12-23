@@ -6,7 +6,7 @@
 Earlier archived entries are no longer in the tree; git history keeps them. The
 live queue is @task.md. Retained historical sections are explicitly labeled below.
 
-## 2026-12-23: Full GitHub run and first release rehearsal
+## 2026-12-24: Full GitHub run and first complete release rehearsal
 
 **[SPEC]** The code of local `main` at `fac307c8`, with the faster search and the
 Gemini settings fix, passed the whole CI workflow on GitHub: Linux, Windows and
@@ -52,8 +52,11 @@ tests failed: ShellCheck 0.9 on Ubuntu 24.04 warns about `-ef` in `install.sh`
 (SC3013), a rule that version 0.11 dropped. The test leaves out that one rule. The
 two container checks after it pass locally on x86_64.
 
-**[?]** The Apple-chip package was built on an Intel Mac for that run. A release
-builds it on an Apple-chip Mac, which has not happened yet.
+With all fixes, run 51415418176 passed on Linux, Windows and macOS, each on
+x86_64 and arm64: the picker's tests, the ten release files, installing them, the
+picker, and the upgrade from 1.0.2 and back. It used the unchanged Release
+workflow, and the Apple-chip package came from an Apple-chip Mac. Nothing was
+signed or published. Free Macs were scarce, so its two macOS checks needed a second try.
 
 ## 2026-12-23: Gemini CLI settings on macOS and Windows
 
