@@ -155,7 +155,7 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
           CARGO_TARGET_DIR: ${{ runner.temp }}/sneck-pick-tests
-        run: cargo test --release --locked --target "$TARGET"
+        run: cargo test --release --locked --no-fail-fast --target "$TARGET"
       - name: Build sneck-pick (locked)
         working-directory: native/sneck-pick
         shell: bash

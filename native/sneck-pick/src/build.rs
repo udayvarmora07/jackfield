@@ -2294,7 +2294,6 @@ mod tests {
         write_skill(&root2, "enabled", &good("beta", "Beta", "body"));
         #[cfg(unix)]
         {
-            use std::os::unix::ffi::OsStringExt;
             let target = root1.join("real-target");
             std::fs::create_dir_all(&target).expect("target dir");
             std::fs::write(
@@ -2308,6 +2307,11 @@ mod tests {
                 .expect("file symlink");
             std::os::unix::fs::symlink("missing-target", root1.join("broken-link"))
                 .expect("broken symlink");
+        }
+        // macOS and Windows refuse a folder name that is not Unicode.
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::ffi::OsStringExt;
             let non_utf8 = root1.join(std::ffi::OsString::from_vec(vec![b'b', 0xFF, b'n']));
             std::fs::create_dir_all(&non_utf8).expect("non-utf8 dir");
             std::fs::write(non_utf8.join("SKILL.md"), good("bad-name", "Bad", "body"))
@@ -3072,6 +3076,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    // Windows does not allow this folder name.
+    #[cfg(not(windows))]
     #[test]
     fn ordinary_marker_named_disabled_folder_not_a_mirror() {
         // Regression: a real disabled folder literally named with
@@ -3105,6 +3111,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    // Windows does not allow this folder name.
+    #[cfg(not(windows))]
     #[test]
     fn ordinary_marker_named_skipped_folder_not_a_mirror() {
         // Same regression for an ordinary skipped (unbuildable)
@@ -3494,7 +3502,16 @@ mod tests {
     fn save_and_load_round_trip() {
         let base = temp_dir("save");
         let folder = base.join("skills");
-        write_skill(&folder, "alpha", &good("alpha", "First", "body"));
+        let doc = write_skill(&folder, "alpha", &good("alpha", "First", "body"));
+        // Older than the index even where the clock ticks slowly: a skill
+        // saved in the same tick is only accepted after hashing it.
+        std::fs::File::options()
+            .write(true)
+            .open(&doc)
+            .and_then(|file| {
+                file.set_modified(std::time::SystemTime::now() - Duration::from_secs(60))
+            })
+            .expect("older skill");
         let picker = base.join("picker");
         let (_, bytes) = build_index(std::slice::from_ref(&folder), "codex", None).expect("build");
         assert!(save_index(&picker, "codex", &bytes, None));

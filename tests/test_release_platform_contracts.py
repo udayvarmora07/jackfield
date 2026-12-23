@@ -148,7 +148,7 @@ class ReleasePlatformContractTests(unittest.TestCase):
     def test_picker_tests_run_on_every_build_machine_before_the_build(self):
         pick = _job(_text(), "pick-wheels", "gather")
         step = pick.split("- name: Test sneck-pick on this machine\n", 1)[1].split("\n      - ", 1)[0]
-        self.assertIn('cargo test --release --locked --target "$TARGET"', step)
+        self.assertIn('cargo test --release --locked --no-fail-fast --target "$TARGET"', step)
         self.assertIn("CARGO_TARGET_DIR: ${{ runner.temp }}/", step, "tests must not replace the shipped binary")
         self.assertNotIn("if:", step)
         self.assertNotIn("continue-on-error", step)

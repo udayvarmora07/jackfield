@@ -42,7 +42,10 @@ ARM they mean other flags, so the picker could not open its sessions folder, and
 did not refuse a link in its place. The numbers now follow the processor. Two
 Rust tests check that the open calls work and refuse links. Older picker tests
 would have failed on ARM too, but ran nowhere on GitHub; the Release workflow now
-runs them on each build machine. No release has carried the picker yet.
+runs them on each build machine. Their first run on Windows and macOS failed 11
+tests that assumed Linux paths, folder names or clock steps (run 51411745599);
+the tests are corrected and the picker's code needed no change for them. No
+release has carried the picker yet.
 
 The same run passed on Intel and Apple-chip Macs. On Linux x86_64 one of 4,065
 tests failed: ShellCheck 0.9 on Ubuntu 24.04 warns about `-ef` in `install.sh`

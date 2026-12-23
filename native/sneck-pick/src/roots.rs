@@ -202,42 +202,62 @@ mod tests {
         move |key| map.get(key).cloned()
     }
 
+    /// An absolute path on this platform: Windows needs a drive letter.
+    #[cfg(windows)]
+    macro_rules! abs {
+        ($path:literal) => {
+            concat!("C:", $path)
+        };
+    }
+    #[cfg(not(windows))]
+    macro_rules! abs {
+        ($path:literal) => {
+            $path
+        };
+    }
+
     #[test]
     fn claude_home_and_config_dir() {
-        let env = env_from(&[("HOME", "/home/u")]);
+        let env = env_from(&[("HOME", abs!("/home/u"))]);
         assert_eq!(
             skill_folders_with("claude-code", &env),
-            vec![PathBuf::from("/home/u/.claude/skills")]
+            vec![PathBuf::from(abs!("/home/u/.claude/skills"))]
         );
-        let env = env_from(&[("HOME", "/home/u"), ("CLAUDE_CONFIG_DIR", "/cfg/claude")]);
+        let env = env_from(&[
+            ("HOME", abs!("/home/u")),
+            ("CLAUDE_CONFIG_DIR", abs!("/cfg/claude")),
+        ]);
         assert_eq!(
             skill_folders_with("claude-code", &env),
-            vec![PathBuf::from("/cfg/claude/skills")]
+            vec![PathBuf::from(abs!("/cfg/claude/skills"))]
         );
         // An empty CLAUDE_CONFIG_DIR counts as unset.
-        let env = env_from(&[("HOME", "/home/u"), ("CLAUDE_CONFIG_DIR", "")]);
+        let env = env_from(&[("HOME", abs!("/home/u")), ("CLAUDE_CONFIG_DIR", "")]);
         assert_eq!(
             skill_folders_with("claude-code", &env),
-            vec![PathBuf::from("/home/u/.claude/skills")]
+            vec![PathBuf::from(abs!("/home/u/.claude/skills"))]
         );
     }
 
     #[test]
     fn codex_order_and_fallbacks() {
-        let env = env_from(&[("HOME", "/home/u")]);
+        let env = env_from(&[("HOME", abs!("/home/u"))]);
         assert_eq!(
             skill_folders_with("codex", &env),
             vec![
-                PathBuf::from("/home/u/.agents/skills"),
-                PathBuf::from("/home/u/.codex/skills"),
+                PathBuf::from(abs!("/home/u/.agents/skills")),
+                PathBuf::from(abs!("/home/u/.codex/skills")),
             ]
         );
-        let env = env_from(&[("HOME", "/home/u"), ("CODEX_HOME", "/cfg/codex")]);
+        let env = env_from(&[
+            ("HOME", abs!("/home/u")),
+            ("CODEX_HOME", abs!("/cfg/codex")),
+        ]);
         assert_eq!(
             skill_folders_with("codex", &env),
             vec![
-                PathBuf::from("/home/u/.agents/skills"),
-                PathBuf::from("/cfg/codex/skills"),
+                PathBuf::from(abs!("/home/u/.agents/skills")),
+                PathBuf::from(abs!("/cfg/codex/skills")),
             ]
         );
     }
@@ -269,27 +289,30 @@ mod tests {
         assert_eq!(skill_folders_with("claude-code", &env).len(), 0);
         assert_eq!(skill_folders_with("codex", &env).len(), 0);
         // Absolute USERPROFILE still rescues a relative HOME.
-        let env = env_from(&[("HOME", "relative-home"), ("USERPROFILE", "/profile")]);
+        let env = env_from(&[("HOME", "relative-home"), ("USERPROFILE", abs!("/profile"))]);
         assert_eq!(
             skill_folders_with("claude-code", &env),
-            vec![PathBuf::from("/profile/.claude/skills")]
+            vec![PathBuf::from(abs!("/profile/.claude/skills"))]
         );
         // Relative CLAUDE_CONFIG_DIR falls back to the home default.
-        let env = env_from(&[("HOME", "/home/u"), ("CLAUDE_CONFIG_DIR", ".claude")]);
+        let env = env_from(&[("HOME", abs!("/home/u")), ("CLAUDE_CONFIG_DIR", ".claude")]);
         assert_eq!(
             skill_folders_with("claude-code", &env),
-            vec![PathBuf::from("/home/u/.claude/skills")]
+            vec![PathBuf::from(abs!("/home/u/.claude/skills"))]
         );
     }
 
     #[test]
     fn unknown_agent_is_empty_and_duplicates_collapse() {
-        let env = env_from(&[("HOME", "/home/u"), ("CODEX_HOME", "/home/u/.agents")]);
+        let env = env_from(&[
+            ("HOME", abs!("/home/u")),
+            ("CODEX_HOME", abs!("/home/u/.agents")),
+        ]);
         assert_eq!(skill_folders_with("gemini", &env).len(), 0);
         // CODEX_HOME == ~/.agents, so its skills folder duplicates the first.
         assert_eq!(
             skill_folders_with("codex", &env),
-            vec![PathBuf::from("/home/u/.agents/skills")]
+            vec![PathBuf::from(abs!("/home/u/.agents/skills"))]
         );
     }
 
