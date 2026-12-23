@@ -1523,6 +1523,11 @@ mod tests {
 
     static COUNTER: AtomicU64 = AtomicU64::new(0);
 
+    /// A path for a double-quoted TOML string, where `\` starts an escape.
+    fn toml_text(path: &Path) -> String {
+        path.to_string_lossy().replace('\\', "\\\\")
+    }
+
     fn temp_dir(tag: &str) -> PathBuf {
         let n = COUNTER.fetch_add(1, Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!(
@@ -1844,7 +1849,7 @@ mod tests {
             &cfg,
             &format!(
                 "model = \"gpt-x\"\n\n[profiles.personal]\nname = \"ignored\"\n\n[[skills.config]]\nname = \"pdf-tools\"\nenabled = false\n\n[[skills.config]]\npath = \"{}\"\nenabled = true\n",
-                doc.to_string_lossy()
+                toml_text(&doc)
             ),
         );
         let eff = load_effective_for_files("codex", std::slice::from_ref(&cfg), None);
@@ -1901,8 +1906,8 @@ mod tests {
             &cfg,
             &format!(
                 "[[skills.config]]\npath = \"{}\"\n\n[[skills.config]]\npath = \"{}\"\nenabled = true\n",
-                doc.to_string_lossy(),
-                doc.to_string_lossy()
+                toml_text(&doc),
+                toml_text(&doc)
             ),
         );
         let eff = load_effective_for_files("codex", std::slice::from_ref(&cfg), None);
@@ -1945,7 +1950,7 @@ mod tests {
             &cfg,
             &format!(
                 "[skills]\nconfig = [\n  {{path = \"{}\", enabled = false}},\n  {{name = \"other\", enabled = true}},\n]\n",
-                doc.to_string_lossy()
+                toml_text(&doc)
             ),
         );
         let eff = load_effective_for_files("codex", std::slice::from_ref(&cfg), None);
