@@ -23,7 +23,7 @@ from urllib.parse import quote
 
 from sneck import context
 from sneck import cli, scopes
-from sneck.search import MAX_SEARCH_LENGTH, compile_wildcard, rank_results
+from sneck.search import MAX_SEARCH_LENGTH, compile_wildcard, rank_results, score_match
 from sneck.store import Store, StoreError
 from sneck.webapp import WebAppServer
 
@@ -628,6 +628,65 @@ class SearchAllContractTests(SearchContractCase):
                 self.assertEqual(
                     [row["name"] for row in second], second_names
                 )
+
+
+def _score_with_patterns_only(record: dict, term: str) -> int:
+    """The ranking rule written with ignore-case patterns and no short cut."""
+    pattern = "".join({"*": ".*", "?": "."}.get(char, re.escape(char)) for char in term)
+    name, low = record["name"], term.lower()
+    found = [bool(re.search(pattern, record[key], re.IGNORECASE)) for key in ("name", "description", "category", "body")]
+    steps = (
+        (name.lower() == low, 100), (re.fullmatch(pattern, name, re.IGNORECASE), 90),
+        (name.lower().startswith(low), 80), (found[0], 70), (low in name.lower(), 60),
+        (found[1], 40), (found[2], 30), (found[3], 40),
+        (low in record["description"].lower(), 25), (low in record["body"].lower(), 25),
+    )
+    return next((score for hit, score in steps if hit), 0)
+
+
+class PlainWordSearchTests(unittest.TestCase):
+    """A plain word is found by one lowercase check with the same ranking."""
+
+    def test_only_the_listed_characters_match_an_ascii_letter(self):
+        letters = re.compile("[a-z]", re.IGNORECASE)
+        special = [
+            char for char in map(chr, range(128, sys.maxunicode + 1))
+            if letters.search(char) or any(low.isascii() for low in char.lower())
+        ]
+        self.assertEqual("\u0130\u0131\u017f\u212a", "".join(special))
+
+    def test_scores_match_the_pattern_only_rule(self):
+        pieces = ["react", "React", "REACT", "skill", "\u017fkill", "\u212aey", "key", "\u0130n", "\u0131n", "in",
+                  "\u2014", "stra\u00dfe", "\U0001f600", "\n", " ", ".", "a.b", "c++"]
+        terms = ["react", "ReAct", "skill", "key", "in", ".", "a.b", "c++", "stra\u00dfe", "\u0130n", "\u017f",
+                 "re*t", "s?ill", "k", "i", " "]
+        source = random.Random(7)
+        hits = 0
+        for _ in range(1500):
+            record = {
+                key: "".join(source.choices(pieces, k=source.randrange(size)))
+                for key, size in (("name", 3), ("description", 5), ("category", 2), ("body", 8))
+            }
+            for term in terms:
+                score = score_match(record, compile_wildcard(term), term)
+                self.assertEqual(_score_with_patterns_only(record, term), score, (term, record))
+                hits += score > 0
+        self.assertGreater(hits, 1000)
+
+    def test_a_plain_word_never_runs_the_slow_pattern(self):
+        record = {"name": "demo", "description": "one \u2014", "category": "tools", "body": "two \u2014 React"}
+        for term, expected in (("react", 40), ("absent", 0)):
+            matcher = compile_wildcard(term)
+            with mock.patch.object(matcher, "_search") as pattern:
+                self.assertEqual(expected, score_match(record, matcher, term))
+            pattern.search.assert_not_called()
+
+    def test_a_missing_word_is_not_looked_for_twice(self):
+        matcher = compile_wildcard("absent")
+        for text in ("one", "one \u2014"):
+            with self.subTest(text=text):
+                self.assertFalse(matcher.lowercase_only(text, "n"))
+        self.assertTrue(matcher.lowercase_only("\u212aey", "key"))
 
 
 if __name__ == "__main__":

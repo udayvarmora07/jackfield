@@ -6,6 +6,25 @@
 Earlier archived entries are no longer in the tree; git history keeps them. The
 live queue is @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-23: Faster search and shortened descriptions
+
+**[SPEC]** A search for a plain word used to scan each description and body
+twice, once with an ignore-case pattern and once lowercased. An ASCII term
+without wildcards now needs one lowercase check (`search.PlainWord`). The
+pattern still decides texts with a dotted capital I, a dotless i, a long s or
+the Kelvin sign, the only characters where the two ways differ; a test checks
+every Unicode character. Scores and order are unchanged. Tables clean only the
+part of a long description they show.
+
+Medians of nine runs on a copy of the maintainer's agent folders (2,325
+skills): `search react --scope all` 1,105 to 918 ms, `search` without a match
+1,031 to 845 ms, `list --scope all` 979 to 872 ms. `stats` is unchanged, as
+expected. The output is identical apart from scan times.
+
+**[NOTE]** No large single cost is left in these commands. What remains is
+reading, hashing and parsing each file, and the link checks that keep linked
+skills inside managed folders.
+
 ## 2026-12-23: Sneck is the only name
 
 **[SPEC]** At the owner's request the documents and design records now use one

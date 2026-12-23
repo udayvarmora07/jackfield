@@ -13,6 +13,9 @@ __all__ = ["compile_wildcard", "score_match", "rank_results"]
 
 MAX_SEARCH_LENGTH = 200
 MAX_WILDCARD_STARS = 10
+# The non-ASCII characters that ignoring case can match with an ASCII letter:
+# dotted capital I, dotless i, long s and the Kelvin sign.
+_MATCH_ASCII_LETTERS = "\u0130\u0131\u017f\u212a"
 
 
 class WildcardPattern:
@@ -42,6 +45,40 @@ class WildcardPattern:
     def fullmatch(self, text: str) -> bool:
         return self._full.fullmatch(text) is not None
 
+    def lowercase_only(self, text: str, term: str) -> bool:
+        """Whether lowercasing finds *term* in a *text* that ``search`` missed."""
+        return term in text.lower()
+
+
+class PlainWord(WildcardPattern):
+    """An ASCII term without wildcards: one lowercase check gives the answer.
+
+    The pattern still decides texts with a character that matches an ASCII
+    letter in only one of the two ways.
+    """
+
+    def __init__(self, word: str) -> None:
+        super().__init__([word])
+        self._word = word.lower()
+
+    @staticmethod
+    def _needs_pattern(text: str) -> bool:
+        return not text.isascii() and any(char in text for char in _MATCH_ASCII_LETTERS)
+
+    def search(self, text: str) -> bool:
+        if self._needs_pattern(text):
+            return super().search(text)
+        return self._word in text.lower()
+
+    def lowercase_only(self, text: str, term: str) -> bool:
+        return self._needs_pattern(text) and super().lowercase_only(text, term)
+
+
+def _matcher(pattern: str) -> WildcardPattern:
+    if pattern.isascii() and "*" not in pattern and "?" not in pattern:
+        return PlainWord(pattern)
+    return WildcardPattern(pattern.split("*"))
+
 
 class SearchLimitError(StoreError, ValueError):
     """A query past the matcher's bounds."""
@@ -56,7 +93,7 @@ def compile_wildcard(pattern: str) -> WildcardPattern:
         raise SearchLimitError(
             f"wildcard pattern has too many '*' (max {MAX_WILDCARD_STARS})"
         )
-    return WildcardPattern(pattern.split("*"))
+    return _matcher(pattern)
 
 
 def score_match(record: dict, rx: WildcardPattern, term: str) -> int:
@@ -82,9 +119,9 @@ def score_match(record: dict, rx: WildcardPattern, term: str) -> int:
         return 30
     if rx.search(body):
         return 40
-    if term_l in description.lower():
+    if rx.lowercase_only(description, term_l):
         return 25
-    if term_l in body.lower():
+    if rx.lowercase_only(body, term_l):
         return 25
     return 0
 
