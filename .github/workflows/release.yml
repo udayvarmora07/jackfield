@@ -208,7 +208,10 @@ jobs:
         run: |
           set -euo pipefail
           binary="native/sneck-pick/target/$TARGET/release/sneck-pick"
-          minos="$(vtool -show-build "$binary" | awk '/minos / {print $2; exit}')"
+          # Programs for macOS before 10.14 name this field `version`, newer ones `minos`.
+          # In the newer form a later `version` line is the linker's, so the first match wins.
+          minos="$(vtool -show-build "$binary" \
+            | awk '!found && ($1 == "minos" || $1 == "version") {found = $2} END {print found}')"
           if [ -z "$minos" ]; then
             echo "could not read Mach-O minos for $binary" >&2
             exit 1

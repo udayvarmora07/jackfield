@@ -22,7 +22,8 @@ arm64, built.
 The Intel macOS package failed, and a real release would have stopped there.
 The program compiled, but the step "Check the macOS binary deployment target"
 could not read its oldest supported version. That step looks only for `minos`;
-programs for macOS before 10.14 store the number as `version`. Not fixed yet.
+programs for macOS before 10.14 store the number as `version`. It now reads
+both, and a test runs the workflow's own step on each form.
 
 **[?]** The Apple-chip package has not been built on GitHub: no machine was
 free. The checks of the finished set need every package, so they have not run

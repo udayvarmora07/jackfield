@@ -24,8 +24,8 @@
   - [x] Full CI run with the faster search: Linux, Windows, Intel macOS, browser
   - [ ] macOS run on Apple chips, before the release
   - [/] Release rehearsal without publishing: Linux and Windows packages built
-  - [ ] Fix the release check that cannot read the Intel macOS program's oldest
-    supported version, then rehearse again with both macOS packages
+  - [x] The release check reads the Intel macOS program's oldest supported version
+  - [ ] Rehearse again with both macOS packages and the finished-set checks
 
 - [/] Launch features (2026-12-21), approved by the owner; see
   @docs/69-launch-research-and-roadmap-2026-12-21.md and the progress log.
