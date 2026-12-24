@@ -131,6 +131,10 @@ from PyPI. The checksum requirement is the same.
 **[SPEC]** Before a release that ships `sneck`, remove the README's "from the
 next release" marks, because the README is also the PyPI page.
 
+**[SPEC]** Until PyPI has our `sneck`, both one-command installers install from GitHub `main` and refuse `--version`,
+so nobody who registers the name first can reach their users. Turn on `ON_PYPI` (`install.sh`) and `$OnPyPI`
+(`install.ps1`) right after publishing.
+
 The POSIX one-command installer records ownership of the virtual environment
 it creates. An installation from an older version can still be upgraded or
 removed using its original `--prefix` and `--bin-dir` if its

@@ -1,5 +1,9 @@
 # Task Checklist — Sneck
 
+- [/] Installers and the unclaimed PyPI name (2026-12-24); see `branding/sneck/RELEASE-STEPS.md`
+  - [x] Both installers use GitHub `main` until `sneck` is published, with tests
+  - [ ] Owner: add the PyPI and TestPyPI publishers and publish, then turn on `ON_PYPI` and `$OnPyPI`
+
 - [/] Skills market, X and future research (2026-12-24); see @docs/71-skills-market-x-and-future-research-2026-12-24.md
   - [x] X, Reddit, launch sites, GitHub count, sales history, future view, re-ranked ideas
   - [x] Ideas 2 and 3 built: skills Claude Code can't see, and out-of-date instruction lines, on Needs attention

@@ -6,6 +6,17 @@
 Earlier archived entries are no longer in the tree; git history keeps them. The
 live queue is @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-24: Installers use GitHub until sneck is on PyPI
+
+**[SPEC]** `main` was pushed to GitHub before `sneck` existed on PyPI, so the public one-line installers asked PyPI for
+a name anyone could register. `install.sh` and `install.ps1` now install from GitHub `main` by default and refuse
+`--version` until `ON_PYPI` / `$OnPyPI` is turned on after publishing. Running the private-environment method again now
+replaces an older copy of `main`; pip kept it before, because both copies say 1.1.0.
+
+**[NOTE]** Real installs on Linux with uv, pipx and the private environment worked. The PowerShell script was tested with
+PowerShell 7.5 on Linux against a fake Python, not on Windows. `pip install sneck` typed by hand is still unsafe until
+the name is published.
+
 ## 2026-12-24: Two more findings on Needs attention
 
 **[SPEC]** "Worth a look" now lists skills that are only in the shared `.agents/skills` folder, which Claude Code

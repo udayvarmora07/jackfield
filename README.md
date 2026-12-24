@@ -84,9 +84,9 @@ Sneck inventories copies in supported skill folders. It shows where they differ 
 
 ## Install
 
-`sneck` reaches PyPI with the next release. Until then, pass `--source` (see the
-options below) to install the current `main` branch. This guide also marks
-features that arrive in the next release. [Release history](https://github.com/udayvarmora07/sneck/releases)
+`sneck` reaches PyPI with the next release. Until then, the commands below install
+the current `main` branch from GitHub. This guide also marks features that arrive
+in the next release. [Release history](https://github.com/udayvarmora07/sneck/releases)
 
 ### One command
 
@@ -127,8 +127,8 @@ Prefer to read it first? Download [`install.sh`](https://github.com/udayvarmora0
 | Option (`install.sh` / `install.ps1`) | What it does |
 |---|---|
 | `--with-tiktoken` / `-WithTiktoken` | Also install `tiktoken` for exact token counts. It downloads one encoding file on first use. |
-| `--version X.Y.Z` / `-Version X.Y.Z` | Install that release instead of the latest. |
-| `--source` / `-Source` | Install the current `main` branch from GitHub instead of PyPI. |
+| `--version X.Y.Z` / `-Version X.Y.Z` | Install that release from PyPI instead of the latest. Refused until `sneck` is on PyPI. |
+| `--source` / `-Source` | Install the current `main` branch from GitHub. This is the default until `sneck` is on PyPI. |
 | `--from SPEC` / `-From SPEC` | Install from a local checkout, a URL or a wheel. |
 | `--method uv\|pipx\|venv` / `-Method …` | Pick the method instead of reusing an existing install or the first one available. |
 | `--dry-run` / `-DryRun` | Print the commands, change nothing. |
@@ -146,7 +146,8 @@ curl -fsSL https://raw.githubusercontent.com/udayvarmora07/sneck/main/install.sh
 
 ### With pipx or pip
 
-From the next release:
+Only from the next release. Do not run these before it: until then, a `sneck` on
+PyPI would not be ours.
 
 ```bash
 pipx install sneck   # isolated app environment

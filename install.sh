@@ -48,6 +48,9 @@ OLD_LOCK_SUFFIX=".skills-manager-lock"
 DIST="sneck"
 SNECK="sneck"
 SOURCE_ARCHIVE="https://github.com/udayvarmora07/sneck/archive/refs/heads/main.tar.gz"
+# Set to 1 once PyPI has our sneck. Before that anyone could register the name,
+# so this script installs from GitHub and never asks PyPI for it.
+ON_PYPI=0
 # Ownership records written into the folders this script creates.
 RECORD=".sneck-install"
 VENV_OWNER="sneck venv 1"
@@ -63,8 +66,10 @@ Install Sneck in one step.
 Usage: install.sh [options]
 
   --method M        uv, pipx or venv (default: reuse an existing install, else the first available)
-  --version V       install this PyPI release (1.1.0 or later) instead of the latest
-  --source          install the current GitHub main branch instead of PyPI
+  --version V       install this PyPI release (1.1.0 or later); refused until
+                    sneck is on PyPI
+  --source          install the current GitHub main branch (the default until
+                    sneck is on PyPI)
   --from SPEC       install from any pip spec: a local checkout, a URL, a wheel
   --with-tiktoken   also install tiktoken for exact token counts
                     (it downloads one encoding file the first time it is used)
@@ -973,7 +978,12 @@ install_venv() {
         fi
         create_venv
     fi
-    pip_install
+    if [ "$SPEC" = "$SOURCE_ARCHIVE" ]; then
+        # main keeps its version number between releases, so pip would keep an older copy.
+        pip_install --force-reinstall
+    else
+        pip_install
+    fi
     # The command is checked inside the environment before any link changes.
     if ! venv_launcher_works; then
         say "self-check failed; reinstalling once with --force-reinstall"
@@ -1268,6 +1278,7 @@ main() {
         case "$VERSION" in
             0|0[!0-9]*|1|1.0|1.0[!0-9]*) die "versions before 1.1.0 cannot be installed with this script" ;;
         esac
+        [ "$ON_PYPI" = 1 ] || die "sneck is not on PyPI yet, so --version has nothing to install; leave it out to install from GitHub"
         SPEC="$DIST==$VERSION"
     fi
     # A folder says its own package name; anything else is judged by its name.
@@ -1278,7 +1289,9 @@ main() {
             esac
         done
     fi
-    [ -n "$SPEC" ] || SPEC="$DIST"
+    if [ -z "$SPEC" ]; then
+        if [ "$ON_PYPI" = 1 ]; then SPEC="$DIST"; else SPEC="$SOURCE_ARCHIVE"; fi
+    fi
     case "$SPEC" in
         -*) die "a package spec cannot start with '-'" ;;
     esac

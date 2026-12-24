@@ -22,6 +22,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 INSTALL_SH = ROOT / "install.sh"
 INSTALL_PS1 = ROOT / "install.ps1"
+# What both scripts install until PyPI has our sneck.
+SOURCE_ARCHIVE = "https://github.com/udayvarmora07/sneck/archive/refs/heads/main.tar.gz"
+
+
+def released(script: Path, folder: Path) -> Path:
+    """A copy with the PyPI switch on, as both scripts will be after the release."""
+    text = script.read_text(encoding="utf-8")
+    for off, on in (("\nON_PYPI=0\n", "\nON_PYPI=1\n"), ("\n$OnPyPI = $false\n", "\n$OnPyPI = $true\n")):
+        text = text.replace(off, on)
+    assert text != script.read_text(encoding="utf-8"), f"{script.name} has no PyPI switch"
+    copy = folder / script.name
+    copy.write_text(text, encoding="utf-8")
+    return copy
+
+
 POWERSHELL = shutil.which(os.environ.get("SNECK_TEST_POWERSHELL", "pwsh"))
 
 # The only host programs install.sh may rely on besides the fakes.
@@ -325,7 +340,7 @@ class InstallShTests(unittest.TestCase):
         _write_exe(target, body)
 
     def run_sh(self, *args: str, expect: int | None = 0, extra_env: dict | None = None,
-               umask: int = -1) -> subprocess.CompletedProcess:
+               umask: int = -1, script: Path = INSTALL_SH) -> subprocess.CompletedProcess:
         env = {
             "PATH": str(self.bin),
             "HOME": str(self.home),
@@ -336,7 +351,7 @@ class InstallShTests(unittest.TestCase):
         if extra_env:
             env.update(extra_env)
         proc = subprocess.run(
-            ["/bin/sh", str(INSTALL_SH), *args],
+            ["/bin/sh", str(script), *args],
             env=env,
             capture_output=True,
             text=True,
@@ -490,7 +505,7 @@ class InstallShTests(unittest.TestCase):
     def test_uv_is_preferred_and_gets_python_and_extras(self):
         self.add_fake("uv", FAKE_UV)
         self.add_fake("pipx", FAKE_PIPX)
-        self.run_sh("--version", "1.1.0", "--with-tiktoken")
+        self.run_sh("--version", "1.1.0", "--with-tiktoken", script=released(INSTALL_SH, self.tmp))
         self.assertIn(
             "tool install --force --python >=3.11 --with tiktoken sneck==1.1.0",
             self.calls(),
@@ -503,7 +518,7 @@ class InstallShTests(unittest.TestCase):
         self.run_sh("--with-tiktoken")
         calls = self.calls()
         self.assertIn(
-            f"install --force --python {self.bin / 'python3'} sneck", calls
+            f"install --force --python {self.bin / 'python3'} {SOURCE_ARCHIVE}", calls
         )
         self.assertIn("inject sneck tiktoken", calls)
 
@@ -719,6 +734,7 @@ class InstallShTests(unittest.TestCase):
         self.add_fake("uv", FAKE_UV)
         checkout = self.tmp / "skill-control-plane"
         checkout.mkdir()
+        script = released(INSTALL_SH, self.tmp)
         for args, spec in (
             (("--version", "1.1.0"), "sneck==1.1.0"),
             (("--version", "1.10.0"), "sneck==1.10.0"),
@@ -726,8 +742,38 @@ class InstallShTests(unittest.TestCase):
         ):
             with self.subTest(args=args):
                 self.log.unlink(missing_ok=True)
-                self.run_sh(*args)
+                self.run_sh(*args, script=script)
                 self.assertIn(f"tool install --force --python >=3.11 {spec}", self.calls())
+
+    def test_pypi_is_never_asked_for_sneck_before_the_release(self):
+        for method, name, body in (("uv", "uv", FAKE_UV), ("pipx", "pipx", FAKE_PIPX), ("venv", "python3", FAKE_PYTHON)):
+            with self.subTest(method=method):
+                self.log.unlink(missing_ok=True)
+                self.add_fake(name, body)
+                self.run_sh("--method", method)
+                self.assertTrue(any(SOURCE_ARCHIVE in call.split() for call in self.calls()), self.calls())
+                self.assertFalse(any("install" in call and re.search(r" sneck(==|$)", call) for call in self.calls()),
+                                 self.calls())
+
+    def test_running_again_replaces_a_copy_of_main_with_the_same_version(self):
+        self.add_fake("python3", FAKE_PYTHON)
+        for args, forced in (((), True), (("--source",), True), (("--from", "./wheel.whl"), False)):
+            with self.subTest(args=args):
+                self.log.unlink(missing_ok=True)
+                self.run_sh("--method", "venv", *args)
+                installs = [call for call in self.calls() if call.startswith("pip -m pip install")]
+                self.assertEqual(["--force-reinstall" in call for call in installs], [forced])
+
+    def test_a_pypi_version_is_refused_before_the_release(self):
+        self.add_fake("uv", FAKE_UV)
+        proc = self.run_sh("--version", "1.1.0", expect=1)
+        self.assertIn("sneck is not on PyPI yet", proc.stderr)
+        self.assertEqual(self.calls(), [])
+
+    def test_the_release_switch_installs_from_pypi(self):
+        self.add_fake("uv", FAKE_UV)
+        self.run_sh(script=released(INSTALL_SH, self.tmp))
+        self.assertIn("tool install --force --python >=3.11 sneck", self.calls())
 
     # --- upgrading a virtual environment -------------------------------------
 
@@ -749,7 +795,7 @@ class InstallShTests(unittest.TestCase):
         out = self.run_sh().stdout
         self.assertIn("replacing the earlier install", out)
         self.assertEqual([c for c in self.calls() if c.startswith("pip ")], [
-            "pip -m pip install --upgrade --disable-pip-version-check sneck",
+            f"pip -m pip install --upgrade --disable-pip-version-check --force-reinstall {SOURCE_ARCHIVE}",
             "pip -m pip uninstall -y --disable-pip-version-check skill-control-plane",
         ])
         self.assert_only_new_venv(prefix)
@@ -765,8 +811,8 @@ class InstallShTests(unittest.TestCase):
     def test_reinstall_after_removing_the_old_package_repairs_a_shared_command(self):
         prefix = self.seed_venv("sneck-app")
         self.run_sh(extra_env={"FAKE_SHARED_COMMAND": "1"})
-        self.assertIn("pip -m pip install --upgrade --disable-pip-version-check --force-reinstall --no-deps sneck",
-                      self.calls())
+        self.assertIn("pip -m pip install --upgrade --disable-pip-version-check --force-reinstall --no-deps "
+                      + SOURCE_ARCHIVE, self.calls())
         self.assert_only_new_venv(prefix)
 
     def test_venv_upgrade_stopped_between_steps_is_repaired_by_running_again(self):
@@ -801,7 +847,7 @@ class InstallShTests(unittest.TestCase):
     def test_tiktoken_is_kept_when_the_environment_moves(self):
         self.seed_venv(extra=("tiktoken",))
         self.run_sh()
-        self.assertTrue(any(c.startswith("pip -m pip install") and c.endswith("sneck tiktoken") for c in self.calls()))
+        self.assertTrue(any(c.startswith("pip -m pip install") and c.endswith(f"{SOURCE_ARCHIVE} tiktoken") for c in self.calls()))
 
     def test_unrecorded_old_environment_is_recognised_by_its_launcher(self):
         old = self.seed_venv(record=False)
@@ -895,7 +941,7 @@ class InstallShTests(unittest.TestCase):
         self.seed_tool("uv")
         self.run_sh()
         calls = [c for c in self.calls() if c.startswith(("tool install", "tool uninstall"))]
-        self.assertEqual(calls, ["tool install --force --python >=3.11 sneck",
+        self.assertEqual(calls, [f"tool install --force --python >=3.11 {SOURCE_ARCHIVE}",
                                  "tool uninstall skill-control-plane"])
         self.assert_only_sneck_tool("uv")
 
@@ -1478,10 +1524,10 @@ class PowerShellInstallerRuntimeTests(unittest.TestCase):
         env.update(extra or {})
         return env
 
-    def run_ps(self, *args, expect=0, extra_env=None):
+    def run_ps(self, *args, expect=0, extra_env=None, script=INSTALL_PS1):
         chosen = any(str(a).startswith("-Method:") for a in args)
         proc = subprocess.run(
-            [POWERSHELL, "-NoProfile", "-File", str(INSTALL_PS1),
+            [POWERSHELL, "-NoProfile", "-File", str(script),
              *([] if chosen else ["-Method", "venv"]), *map(str, args)],
             env=self.env(extra_env),
             capture_output=True, text=True, timeout=120,
@@ -1554,6 +1600,27 @@ class PowerShellInstallerRuntimeTests(unittest.TestCase):
                 self.assertIn("versions before 1.1.0", proc.stdout + proc.stderr)
         self.assertEqual(self.calls(), [])
         self.assertFalse(self.local_app_data.exists())
+
+    def test_powershell_never_asks_pypi_for_sneck_before_the_release(self):
+        self.assertIn(f"installing {SOURCE_ARCHIVE} with venv", self.run_ps("-DryRun").stdout)
+        proc = self.run_ps("-Version", "1.1.0", expect=1)
+        self.assertIn("sneck is not on PyPI yet", proc.stdout + proc.stderr)
+        self.assertEqual(self.calls(), [])
+
+    @unittest.skipUnless(os.name == "posix", "uses a POSIX shell fake Python")
+    def test_powershell_running_again_replaces_a_copy_of_main(self):
+        self.add_fake_python()
+        self.run_ps()
+        self.run_ps()
+        installs = [call for call in self.pip_calls() if " install " in call]
+        self.assertEqual(len(installs), 2)
+        self.assertTrue(all(f"--force-reinstall {SOURCE_ARCHIVE}" in call for call in installs), installs)
+
+    def test_powershell_release_switch_installs_from_pypi(self):
+        script = released(INSTALL_PS1, self.root)
+        self.assertIn("installing sneck with venv", self.run_ps("-DryRun", script=script).stdout)
+        self.assertIn("installing sneck==1.1.0 with venv",
+                      self.run_ps("-DryRun", "-Version", "1.1.0", script=script).stdout)
 
     def test_unrelated_environment_entirely_preserved_on_install_and_uninstall(self):
         self.prefix.mkdir(parents=True)
@@ -1803,6 +1870,11 @@ class PowerShellInstallerRuntimeTests(unittest.TestCase):
 
 
 class NameTests(unittest.TestCase):
+    def test_both_installers_agree_on_whether_sneck_is_on_pypi(self):
+        shell = re.findall(r"^ON_PYPI=([01])$", INSTALL_SH.read_text(encoding="utf-8"), re.M)
+        windows = re.findall(r"^\$OnPyPI = \$(true|false)$", INSTALL_PS1.read_text(encoding="utf-8"), re.M)
+        self.assertIn((shell, windows), [(["0"], ["false"]), (["1"], ["true"])])
+
     def test_earlier_names_appear_only_in_the_labelled_block(self):
         pattern = re.compile(r"jackfield|skills[-_. ]?mgr|skills[-_]?manager|skill[-_]control|SKILLS_MGR",
                              re.IGNORECASE)
