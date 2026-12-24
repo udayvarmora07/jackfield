@@ -82,7 +82,7 @@
 | rulesync / ruler / ai-rulez | 1.6k / 3.0k / 166 | Generate per-agent config from one source |
 | snyk/agent-scan; cisco skill-scanner | 3.2k; 2.7k | Dedicated skill security scanners; detect and call them rather than clone |
 
-**[NOTE]** Where this tool differs: it is stdlib-only, loopback-only, filesystem-authoritative, and offers review-first update with snapshots and a read-only effective-resolution diagnostic. The positioning in @docs/14-competitive-product-business-strategy-2026-09-15.md still holds; the gap to close is lock-format interop (R11).
+**[NOTE]** Where this tool differs: it is stdlib-only, loopback-only, filesystem-authoritative, and offers review-first update with snapshots and a read-only effective-resolution diagnostic. The positioning in docs/14 still holds; the gap to close is lock-format interop (R11).
 
 ## Spec compliance
 

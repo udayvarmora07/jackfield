@@ -1,6 +1,6 @@
 # Roadmap
 
-Public direction for Sneck. Items move from Proposed → Accepted → Building → Shipped. Anything touching the [locked constraints](README.md#contributing) needs maintainer approval first. The dated competitive/product/business rationale and implementation-ready proposal live in [docs/14-competitive-product-business-strategy-2026-09-15.md](docs/14-competitive-product-business-strategy-2026-09-15.md) and [docs/15-product-ux-delivery-plan-2026-09-15.md](docs/15-product-ux-delivery-plan-2026-09-15.md); neither marks a proposal shipped.
+Public direction for Sneck. Items move from Proposed → Accepted → Building → Shipped. Anything touching the [locked constraints](README.md#contributing) needs maintainer approval first. The dated competitive/product/business rationale and implementation-ready proposal live in docs/14 (the maintainer's notes, kept outside this repository) and [docs/15-product-ux-delivery-plan-2026-09-15.md](docs/15-product-ux-delivery-plan-2026-09-15.md); neither marks a proposal shipped.
 
 ## Next (v1.1)
 
@@ -14,7 +14,7 @@ governance until those have dated evidence and approvals.
 
 The comparison-derived follow-ons are proposals only; implementation detail and
 approval labels live in [docs/15-product-ux-delivery-plan-2026-09-15.md](docs/15-product-ux-delivery-plan-2026-09-15.md),
-with strategy and architecture rationale in [docs/14-competitive-product-business-strategy-2026-09-15.md](docs/14-competitive-product-business-strategy-2026-09-15.md).
+with strategy and architecture rationale in docs/14.
 
 ### Now
 

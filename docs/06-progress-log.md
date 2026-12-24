@@ -6,6 +6,12 @@
 Earlier archived entries are no longer in the tree; git history keeps them. The
 live queue is @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-24: Business notes moved out of the repository
+
+**[NOTE]** At the owner's request the six business and market notes (docs/14, 27, 29, 64, 69 and 71) are no longer in the
+public repository; the owner keeps them locally. Links to them became plain mentions, and @docs/README.md says what a
+bare mention means. Earlier versions remain in Git history. No product code changed.
+
 ## 2026-12-24: Unneeded files removed from the repository
 
 **[NOTE]** Every tracked file was checked for a reader in code, tests, CI, packaging or docs. Eight are not needed
@@ -47,7 +53,7 @@ of rules makes the line check slow (43 seconds with 20,000 rules and 2,000 missi
 
 ## 2026-12-24: Skills market, X and future research
 
-**[NOTE]** @docs/71-skills-market-x-and-future-research-2026-12-24.md covers the sources docs/70 could not reach, corrects
+**[NOTE]** docs/71 covers the sources docs/70 could not reach, corrects
 its SkillPass entry and re-ranks the open ideas. Tested in a temporary home folder: Sneck lists a skill inside a
 shared-format plugin folder but does not report the plugin or its hooks, and gives no warning when a plugin and a
 folder give Claude Code the same skill. The new first idea is a guided clean-slate trial. No product code changed.
@@ -458,7 +464,7 @@ and one browser scenario. See @docs/08-web-ui.md.
 ## 2026-12-21: Launch features, first group
 
 **[NOTE]** The owner approved the launch items in
-@docs/69-launch-research-and-roadmap-2026-12-21.md. This entry covers the
+docs/69. This entry covers the
 finished parts. Nothing here is committed or published yet.
 
 **[SPEC]** One-command install. `install.sh` and `install.ps1` reuse an
@@ -576,7 +582,7 @@ measured +3.5% and another -6.1%.
 
 ## 2026-12-21: Launch research and ranked feature list
 
-**[NOTE]** @docs/69-launch-research-and-roadmap-2026-12-21.md records two
+**[NOTE]** docs/69 records two
 research loops and a ranked, unapproved feature list. It found that the
 per-project `native-profile` engine has no web screen, that archive import
 does not run the skill validator or risk scan, and that a source update
@@ -2003,7 +2009,7 @@ dependency changed.
 
 ## 2026-12-07 — Business model and customer analysis
 
-**[NOTE]** Added @docs/64-business-model-and-customer-2026-12-07.md: buyer is the
+**[NOTE]** Added docs/64: buyer is the
 owner of a 5–50 developer team's multi-agent setup; first income from setup audits,
 first recurring product a Skill CI GitHub Action; 30/90-day kill rules. Measured
 today: 1 GitHub star, about 300 all-time PyPI downloads, no real pilot participant.

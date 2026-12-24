@@ -2,7 +2,7 @@
 
 **Version 0.1.1**
 
-**AI manifest**: Research from 2026-12-24 on the agent-skill ecosystem, the skills.sh malware campaign, businesses that sell skills, and what each means for Sneck. It adds to @docs/69-launch-research-and-roadmap-2026-12-21.md and does not repeat it. Every recommendation is a proposal until the owner approves it.
+**AI manifest**: Research from 2026-12-24 on the agent-skill ecosystem, the skills.sh malware campaign, businesses that sell skills, and what each means for Sneck. It adds to docs/69 and does not repeat it. Every recommendation is a proposal until the owner approves it.
 
 ## Short version
 

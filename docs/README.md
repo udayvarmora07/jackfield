@@ -4,13 +4,14 @@
 
 **AI manifest**: Entry point to the project docs. Every doc **in this tree** follows HADS: H1 title, version line, AI manifest, then `[SPEC]`/`[NOTE]`/`[?]` block markers on their own bold lines — and `check_docs.py` now enforces those three header facts for every `docs/*.md`, plus valid local links/anchors, table integrity, and the surface-parity checks below. Project files that live at the repository root (`README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `SECURITY.md`, the threat model) carry their own header conventions and are deliberately outside the HADS contract. The index was refreshed on 2026-10-05; flag stale facts in `06-progress-log.md`.
 
+**[NOTE]** `docs/14`, `27`, `29`, `64`, `69` and `71` are the maintainer's own business and market notes. Since
+2026-12-24 they are kept outside this repository; a bare mention such as "docs/29 H2" names a source, not a file here.
+
 ## Document map
 
 | Doc | Covers | Load when |
 |---|---|---|
-| @docs/71-skills-market-x-and-future-research-2026-12-24.md | X, Reddit, launch sites, a count of 17,285 GitHub repositories, month-by-month sales of skill sellers and a sample of Capafy, the verdict on "OnlyFans for agent skills", where skills are heading, and a re-ranked idea list | Before choosing the next feature after docs/70, considering paid skills or writing the launch post |
 | @docs/70-skill-ecosystem-research-2026-12-24.md | The December 2026 skills.sh attack and what Sneck's scan misses, verified revenue of businesses that sell skills, the "OnlyFans for agent skills" idea, and seven ranked ideas | Before changing the risk scan, planning the launch post or considering paid skills |
-| @docs/69-launch-research-and-roadmap-2026-12-21.md | Two loops of public research on user needs, rivals and launch readiness, ten feature ideas tested against the code, and a ranked feature list | Before choosing the next feature or preparing a launch |
 | @docs/67-code-scanning-triage-2026-12-17.md | What each of the 131 code scanning alerts of 2026-12-17 turned out to be, what was fixed and what was not checked | Before triaging or dismissing a code scanning alert |
 | @docs/67-automatic-skill-selection-research-2026-12-17.md | Why installed skills go unused, what has been measured about fixing it, open-source routers, and a measurement on this machine | Before designing skill routing, a prompt hook or a listing-budget change |
 | @docs/66-grok-build-and-antigravity-2026-12-13.md | Where Grok Build (formerly Cursor), Antigravity and Gemini CLI load skills now, which copy wins, what is unknown, and the proposed app changes | Before changing the `cursor`, `gemini` or `antigravity` agent rows |
@@ -30,7 +31,6 @@
 | @docs/ADR-001-localhost-mutation-token.md | Decision not to add a per-process mutation token | Any localhost request-boundary change |
 | @docs/12-agent-root-discovery-2026-09-08.md | Official discovery-root inventory, precedence/reload notes, and explicit uncertainties | Before changing supported consumer roots |
 | @docs/13-audit-remediation-status-2026-09-11.md | Per-finding disposition (`FIXED`/`PARTIAL`/`OPEN`) for every ID in the 2026-09-11 deep audit, plus the remaining-work grouping and provenance | Before starting or resuming any deep-audit remediation work |
-| @docs/14-competitive-product-business-strategy-2026-09-15.md | Dated competitor research, positioning, customer segments, monetization, GTM, metrics, and strategic decisions | Before changing product positioning, packaging, or business model |
 | @docs/15-product-ux-delivery-plan-2026-09-15.md | Target IA and UX, phased workstreams, acceptance criteria, experiments, dependencies, and approval gates | Before cutting a product/UX/business roadmap milestone |
 | @docs/16-product-baseline-2026-09-18.md | Synthetic DEL-01 fixtures, 100/1,000/10,000 full-inventory REST timings, and consent-safe measurement status | Before changing UI loading/grouping behavior |
 | @docs/17-adoption-and-distribution.md | DEL-11 positioning, migration, proof-story, release claims, and design-partner protocol | Before publishing product or adoption claims |
@@ -54,7 +54,6 @@
 | @docs/58-ai-authoring-and-skill-lifecycle-research-2026-11-22.md | User reports, comparable products, shipped AI inventory, and ranked authoring, evaluation and maintenance proposals | Before selecting the next AI feature or changing the skill authoring flow |
 | @docs/59-ai-everywhere-research-2026-11-22.md | Per-surface AI coverage map and ranked post-authoring proposals: library health, model-upgrade recheck, honest test statistics, per-hunk accept, grounded drafting | Before choosing AI work beyond the shipped authoring flow |
 | @docs/60-ai-features-research-loop-2026-11-22.md | Three-round multi-platform research loop (Reddit, X, YouTube, GitHub, HN, Bilibili, products, literature) with a fact-check, consolidated G1–G15 catalogue and proposed slice 2; raw reports in @docs/research/2026-11-22-ai-loop/README.md | Before choosing AI work after slice 1 |
-| @docs/64-business-model-and-customer-2026-12-07.md | Who the product is for, what it is for, revenue models compared, prices to test, revenue-ranked changes and 30/90-day kill rules | Before pricing, positioning or choosing work for revenue |
 | @docs/63-codebase-untangling-2026-12-04.md | Refactor decisions, Claude continuation, behavior fixes and deferred decisions | Before extending the storage, AI or frontend refactor |
 | @docs/07-context-strategy.md | Hot/warm/cold loading model, compaction anchors | Long sessions, context management |
 | @docs/SESSION-CONTEXT.md | Fast re-anchor cache: current state, common tasks, gotchas | Start of any session (preferred over re-reading source) |
@@ -92,8 +91,7 @@ GOAT API setup and the real HTTP routing experiment:
 ## Open questions
 
 - `[?]` None for this index. Product, pricing, persistence, hosted-service, and
-  distribution questions are owned by
-  @docs/14-competitive-product-business-strategy-2026-09-15.md and
+  distribution questions are owned by docs/14 (kept outside this repository) and
   @docs/15-product-ux-delivery-plan-2026-09-15.md. Architecture-specific
   questions remain in their ADRs. Resolved questions are recorded in
   06-progress-log.md.

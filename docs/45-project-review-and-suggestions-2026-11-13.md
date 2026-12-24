@@ -2,7 +2,7 @@
 
 **Version 0.1.0**
 
-**AI manifest**: Ranked suggestions from a whole-project review on 2026-11-13: a read of the docs, a first-time-user run of the CLI and web UI in an isolated home, and five research passes (competitors, agent-vendor changes, user voice, security and quality research, distribution). The original review contains proposals; later dated implementation notes record completed items. Every item that touches a locked constraint is flagged. It extends @docs/28-project-review-and-recommendations-2026-11-06.md and @docs/29-user-demand-and-competitor-analysis-2026-11-06.md; where it repeats them, the newer measurement stands.
+**AI manifest**: Ranked suggestions from a whole-project review on 2026-11-13: a read of the docs, a first-time-user run of the CLI and web UI in an isolated home, and five research passes (competitors, agent-vendor changes, user voice, security and quality research, distribution). The original review contains proposals; later dated implementation notes record completed items. Every item that touches a locked constraint is flagged. It extends @docs/28-project-review-and-recommendations-2026-11-06.md and docs/29; where it repeats them, the newer measurement stands.
 
 ## 1. Method and limits
 

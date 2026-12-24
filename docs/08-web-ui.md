@@ -417,7 +417,7 @@ desktop presentation of that same UI, with the browser remaining the fallback.
 Tauri is not a reason to rewrite the frontend in React or Rust; it is only a
 future DEC-09 experiment if installer, tray, keychain, or signed-updater demand
 is evidenced and the packaging prerequisites are approved. See
-@docs/14-competitive-product-business-strategy-2026-09-15.md and
+docs/14 (kept outside this repository) and
 @docs/15-product-ux-delivery-plan-2026-09-15.md for the comparison and gates.
 
 The Install modal also exposes the skills.sh registry through the existing

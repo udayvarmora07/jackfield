@@ -1,12 +1,13 @@
 # Task Checklist — Sneck
 
 - [x] Remove unneeded files from the repository (2026-12-24); see `docs/06-progress-log.md`
+  - [x] Business and market notes kept outside the repository, at the owner's request
 
 - [/] Installers and the unclaimed PyPI name (2026-12-24); see `branding/sneck/RELEASE-STEPS.md`
   - [x] Both installers use GitHub `main` until `sneck` is published, with tests
   - [ ] Owner: add the PyPI and TestPyPI publishers and publish, then turn on `ON_PYPI` and `$OnPyPI`
 
-- [/] Skills market, X and future research (2026-12-24); see @docs/71-skills-market-x-and-future-research-2026-12-24.md
+- [/] Skills market, X and future research (2026-12-24); see docs/71
   - [x] X, Reddit, launch sites, GitHub count, sales history, future view, re-ranked ideas
   - [x] Ideas 2 and 3 built: skills Claude Code can't see, and out-of-date instruction lines, on Needs attention
   - [ ] Owner: choose the next idea from docs/71 (it replaces the order in docs/70)
@@ -45,7 +46,7 @@
   - [x] The picker remembers its suggestions on Linux ARM
 
 - [/] Launch features (2026-12-21), approved by the owner; see
-  @docs/69-launch-research-and-roadmap-2026-12-21.md and the progress log.
+  docs/69 and the progress log.
   - [x] README commands work with the published 1.0.2
   - [x] One-command install (Linux run; macOS and Windows not run yet)
   - [x] Check before import
@@ -320,7 +321,7 @@ history.
 ## Business model (2026-12-07)
 
 - [x] Record customer, positioning and revenue-model analysis in
-  @docs/64-business-model-and-customer-2026-12-07.md. Proposals only.
+  docs/64. Proposals only.
 - [ ] Maintainer decision: run the 30-day plan in docs/64 §7 (PyPI rename,
   Health Report, 50 conversations, first audits).
 

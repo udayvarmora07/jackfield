@@ -36,7 +36,7 @@
 
 ## Deferred: owner decisions
 
-**[NOTE]** These shape what the product *is* or how it earns money. The evidence in @docs/26-user-research-skills-context-2026-10-30.md, @docs/27-monetization-five-pass-analysis-2026-10-30.md and @docs/29-user-demand-and-competitor-analysis-2026-11-06.md (D-table) does not settle them, and choosing them for the owner would be a guess presented as a decision.
+**[NOTE]** These shape what the product *is* or how it earns money. The evidence in @docs/26-user-research-skills-context-2026-10-30.md, docs/27 and docs/29 (D-table) does not settle them, and choosing them for the owner would be a guess presented as a decision.
 
 | Item | Status and the next step that would unblock it |
 |---|---|

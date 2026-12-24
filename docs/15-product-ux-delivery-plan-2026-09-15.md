@@ -3,7 +3,7 @@
 **Version 1.2.0**
 
 **AI manifest**: Implementation-ready planning companion to
-@docs/14-competitive-product-business-strategy-2026-09-15.md. It translates
+docs/14. It translates
 the research into a target information architecture, user journeys, phased
 workstreams, acceptance criteria, dependencies, verification, release gates,
 experiments, and approval checkpoints. It does not mark proposed work shipped
@@ -870,7 +870,7 @@ A release note must state:
 
 | Change area | Owning document to update |
 |---|---|
-| Product strategy, segment, packaging | @docs/14-competitive-product-business-strategy-2026-09-15.md |
+| Product strategy, segment, packaging | docs/14 |
 | Public shipped/proposed delivery status | root `ROADMAP.md` |
 | Active execution checklist | root `task.md` |
 | Architecture/data model | @docs/01-architecture.md and relevant ADR |
