@@ -25,6 +25,7 @@ from .hygiene_locks import lockfile_path_findings, lockfile_section, source_lock
 from .hygiene_codex import codex_config_section, codex_listing_section
 from .hygiene_opencode import autoinvoke_conflict_findings, opencode_size_findings
 from .hygiene_plugins import MAX_SKILLS_DIR_PLUGINS, plugin_member_findings, skills_dir_plugins_section
+from .installed_code import CATEGORY as INSTALLED_CODE, UNREAD_CATEGORY, installed_code_section
 
 
 MAX_PAIRS = 100_000
@@ -42,6 +43,7 @@ _NAME_WEIGHT, _DESCRIPTION_WEIGHT, _HEADING_WEIGHT = 0.50, 0.35, 0.15
 _TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 _HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*$", re.MULTILINE)
 _CATEGORY_ORDER = (
+    INSTALLED_CODE,
     "missing-document",
     "unreadable-document",
     "document-conflict",
@@ -50,6 +52,7 @@ _CATEGORY_ORDER = (
     "broken-reference",
     "activation-description",
     "ignored-frontmatter",
+    UNREAD_CATEGORY,
     "context-over-limit",
     "opencode-output-truncation",
     "opencode-autoinvoke-conflict",
@@ -1023,6 +1026,24 @@ def hygiene_hints(records: list[dict], *, scope: str, max_instances: int = 10_00
     }
 
 
+def installed_code_report(records: list[dict], *, scope: str, max_instances: int = 10_000) -> dict:
+    """Only the hidden-code check, equal to that part of :func:`hygiene_report`."""
+    token = RESOLVED_IDENTITIES.set({})
+    try:
+        prepared, degraded = _prepare_records(records, max_instances, _no_validation)
+        section, findings = installed_code_section(prepared)
+    finally:
+        RESOLVED_IDENTITIES.reset(token)
+    return {
+        "version": 1,
+        "scope": bounded_text(scope, 128),
+        "view": "code",
+        "findings": sorted(findings, key=_finding_sort_key)[:MAX_FINDINGS],
+        "installed_code": section,
+        "degraded": degraded,
+    }
+
+
 def hygiene_report(
     records: list[dict],
     *,
@@ -1108,6 +1129,8 @@ def _hygiene_report(
     findings.extend(project_findings)
     grouped_personal, grouped_findings = _grouped_personal_section(scope, home, unavailable)
     findings.extend(grouped_findings)
+    installed_code, code_findings = installed_code_section(prepared)
+    findings.extend(code_findings)
     findings.sort(key=_finding_sort_key)
     full_summary = _summary(findings, len(records), len(prepared), len({str(r.get("name", "")) for r in prepared}))
     full_summary["unavailable"] += len(unavailable)
@@ -1122,6 +1145,7 @@ def _hygiene_report(
         "category_counts": category_counts,
         "findings": findings[:MAX_FINDINGS],
         "largest_instances": largest,
+        "installed_code": installed_code,
         "lockfiles": lock_evidence,
         "claude_listing": claude_listing,
         "agents_bridge": agents_bridge,
@@ -1159,4 +1183,5 @@ __all__ = [
     "near_duplicate_candidates",
     "hygiene_report",
     "hygiene_hints",
+    "installed_code_report",
 ]

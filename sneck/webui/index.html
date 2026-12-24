@@ -78,11 +78,11 @@
       @tracking-action="tableTracking($event)" @manage-agents="goTo('#/settings/tracking')" @first-launch-done="showTableFirst()"
       @batch="tableBatch($event)" @refresh="refresh({ showChanges: true })"></jf-skills-screen>
     <jf-attention v-else-if="route.page === 'inbox'" :groups="attentionGroups" :detail="attentionDetail"
-      :count="attentionToFix.length" :busy="busy" :loading="loading" :error="loadError || attentionError" :checked="attentionChecked" :ai-available="aiOn"
+      :count="attentionToFix.length" :reviews="attentionReviews.length" :scanning="!installedCode && !installedCodeError" :busy="busy" :loading="loading" :error="loadError || attentionError" :checked="attentionChecked" :ai-available="aiOn"
       @ask-ai="openAiPanel($event.tool, { target: $event.target, seed: $event.seed })"
       @select="attentionSelect($event)" @choose="attentionChoose($event)" @fix="attentionFix()" @skip="attentionSkip()"
       @recheck="attentionRecheck()" @compare="attentionCompare = $event"
-      @retry-comparison="retryBodies(attentionReads)"></jf-attention>
+      @retry-comparison="retryBodies(attentionReads)" @copy-for-claude="attentionCopyForClaude"></jf-attention>
     <jf-trash-screen v-else-if="route.page === 'recovery'" :rows="mergedTrash" :trash-errors="mergedTrashErrors"
       :trash-loading="loading || trashLoading || agentTrashLoading"
       :can-empty="!!trash.length && !trashError && !trashLoading" :library-trash-error="!!trashError" :library-trash-count="trash.length" :busy="busy" :restored="restoredTrash"

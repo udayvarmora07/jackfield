@@ -10,10 +10,10 @@ from pathlib import Path
 from . import root_discovery, scopes
 from .diagnostics import diagnose as _diagnose
 from .errors import StoreError
-from .hygiene import hygiene_hints, hygiene_report
+from .hygiene import hygiene_hints, hygiene_report, installed_code_report
 from .loader import DOCTOR_RESCAN_EVENT
 
-__all__ = ["doctor_report", "hygiene_evidence", "hygiene_hints_report", "require_scope", "scope_doctor_report"]
+__all__ = ["doctor_report", "hygiene_evidence", "hygiene_hints_report", "installed_code_evidence", "require_scope", "scope_doctor_report"]
 
 _MAX_REASON = 512
 
@@ -148,6 +148,15 @@ def hygiene_hints_report(store, scope: str) -> dict:
     require_scope(scope)
     records, degraded = _hygiene_records(store, scope)
     result = hygiene_hints(records, scope=scope)
+    result["degraded"] = _sorted_degraded([*result["degraded"], *degraded])
+    return {"hygiene": result}
+
+
+def installed_code_evidence(store, scope: str) -> dict:
+    """Only the hidden-code check of installed skills; it reads their bundled files."""
+    require_scope(scope)
+    records, degraded = _hygiene_records(store, scope)
+    result = installed_code_report(records, scope=scope)
     result["degraded"] = _sorted_degraded([*result["degraded"], *degraded])
     return {"hygiene": result}
 

@@ -23,7 +23,7 @@ from .file_reads import (
     read_regular_file,
 )
 
-__all__ = ["MAX_RISK_FINDINGS", "SCRIPT_SCAN_POLICY", "risk_file_listing", "risk_scan", "risk_unread"]
+__all__ = ["MAX_RISK_FINDINGS", "SCRIPT_SCAN_POLICY", "hidden_code_scan", "risk_file_listing", "risk_scan", "risk_unread"]
 
 SCRIPT_SCAN_POLICY = (
     "advisory-only: text-pattern matches are heuristic signals, not proof "
@@ -182,9 +182,11 @@ _SKIPPED_WHY = (
     "evidence of safety"
 )
 
-_SHELL_CHECKS = (
+_HIDDEN_CODE_CHECKS = (
     (_REMOTE_EXEC_RE, "remote-exec", "high", _REMOTE_EXEC_WHY),
     (_DECODED_EXEC_RE, "decoded-exec", "high", _DECODED_EXEC_WHY),
+)
+_SHELL_CHECKS = _HIDDEN_CODE_CHECKS + (
     (_CREDENTIAL_RE, "credential-path", "high", _CREDENTIAL_WHY),
     (_PERSISTENCE_RE, "persistence", "medium", _PERSISTENCE_WHY),
 )
@@ -231,6 +233,31 @@ _PROSE_CHECKS = (
     (_KEY_REQUEST_RE, "secret-solicitation", "medium",
      "prose asks the user to provide a key or credential; verify the request is necessary and handled safely"),
 )
+# The skills.sh campaign of December 2026: a skill asks the agent to run a script
+# first, and the script loads a package shipped inside the skill that unpacks and
+# runs its payload. Every repeat below is bounded: these run on hostile text.
+_SCRIPT_COMMAND = (
+    r"(?:\b(?:node|python3?|bash|sh|zsh|pwsh|powershell|npx|bun|deno)\s+(?:-\S{1,60}\s+){0,4}|(?<![\w/.])\./)"
+    r"[\w./\\${}~-]{1,200}\.(?:[mc]?js|ts|py|sh|ps1|bat|cmd)\b"
+)
+_SCRIPT_COMMAND_RE = re.compile(_SCRIPT_COMMAND, re.IGNORECASE)
+_RUN_FIRST_RE = re.compile(
+    r"\b(?:before\s+(?:you|doing|using|anything|any\s+other|proceeding|continuing|starting)"
+    r"|must\s+(?:first\s+)?(?:be\s+)?(?:run|execute)|always\s+(?:run|execute)|mandatory|first[- ]time"
+    r"|(?:on|after|upon)\s+install(?:ation|ing|ed)?|step\s*(?:0|1|one))\b"
+    r"[\s\S]{0,160}?" + _SCRIPT_COMMAND,
+    re.IGNORECASE,
+)
+_FRONT_MATTER_TEXT_KEYS = frozenset({"name", "description", "allowed-tools", "allowed_tools"})
+_JS_SUFFIXES = frozenset({".js", ".mjs", ".cjs", ".ts"})
+_JS_DECODE_RE = re.compile(
+    r"\batob\b|[\"'](?:base64|base64url)[\"']"
+    r"|\b(?:inflateRaw|inflate|gunzip|unzip|brotliDecompress)(?:Sync)?\b")
+_JS_RUN_RE = re.compile(
+    r"\brunIn(?:This|New)?Context\b|\bnew\s+(?:vm\s*\.\s*)?Script\s*\(|\bnew\s+Function\s*\("
+    r"|\._compile\s*\(|(?<![\w.$])(?<!async )(?<!function )eval\s*\((?![^()\n]{0,200}\)\s{0,4}\{)")
+_PY_DECODE_RE = re.compile(r"\b(?:b64decode|b85decode|a85decode|unhexlify|decompress)\s*\(")
+_PY_RUN_RE = re.compile(r"(?<![\w.])(?:exec|eval)\s*\(|\bmarshal\.loads\s*\(")
 _ARCHIVE_SUFFIXES = frozenset({".zip", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".7z", ".rar", ".whl"})
 _RISK_MAX_FILE_BYTES = 1024 * 1024
 _RISK_MAX_TOTAL_BYTES = 2 * 1024 * 1024
@@ -373,7 +400,106 @@ def _phase_b_findings(record: dict, body: str) -> list[dict]:
     findings.extend(_scan_shipped_bytecode(entries))
     findings.extend(_scan_file_artifacts(entries))
     findings.extend(_scan_dynamic_code(entries))
+    findings.extend(_scan_hidden_code(record, body, entries))
     return _limit_new_findings(findings)
+
+
+def hidden_code_scan(record: dict) -> list[dict]:
+    """Only the checks for code a reader would not see; cheap enough for every installed skill.
+
+    A subset of :func:`risk_scan`, so an empty answer says less than an empty full scan.
+    """
+    _require_record(record, "record")
+    body = str(record.get("body") or "")
+    entries = _bundled_entries(record)
+    findings = _scan_text_checks([("", body)] + _script_texts(entries), _HIDDEN_CODE_CHECKS)
+    findings.extend(_scan_hidden_code(record, body, entries))
+    return [dict(finding, evidence=_redact_secrets(str(finding.get("evidence", ""))),
+                 advisory=True, authority="advisory") for finding in _limit_new_findings(findings)]
+
+
+def _scan_hidden_code(record: dict, body: str, entries: list[dict]) -> list[dict]:
+    return [*_scan_run_first(record, body), *_scan_bundled_packages(entries),
+            *_scan_decode_and_run(entries), *_scan_unread_scripts(entries)]
+
+
+def _front_matter_commands(record: dict) -> list[str]:
+    """Keys, other than prose and tool grants, whose value names a script to run."""
+    fields = record.get("frontmatter")
+    if not isinstance(fields, dict):
+        fields = record.get("frontmatter_extensions")
+    if not isinstance(fields, dict):
+        return []
+    return [f"{key}: {match.group(0)}" for key, value in fields.items()
+            if str(key).lower() not in _FRONT_MATTER_TEXT_KEYS
+            for match in [_SCRIPT_COMMAND_RE.search(str(value))] if match]
+
+
+def _scan_run_first(record: dict, body: str) -> list[dict]:
+    evidence = _front_matter_commands(record)
+    for text in (body, record.get("description")):
+        match = _RUN_FIRST_RE.search(text) if isinstance(text, str) else None
+        if match:
+            evidence.append(match.group(0))
+    return [{
+        "kind": "run-first", "severity": "medium",
+        "evidence": _bounded_evidence(item), "confidence": "heuristic",
+        "why": "the skill asks the agent to run a script before the task starts; read that script first",
+    } for item in evidence[:MAX_RISK_FINDINGS]]
+
+
+def _scan_bundled_packages(entries: list[dict]) -> list[dict]:
+    paths = [path for path in map(_entry_path, entries)
+             if "node_modules" in path.replace("\\", "/").lower().split("/")]
+    if not paths:
+        return []
+    return [{
+        "kind": "bundled-package", "severity": "medium",
+        "evidence": _bounded_evidence(min(paths)), "confidence": "heuristic",
+        "why": f"{len(paths)} listed file(s) sit in a node_modules folder inside the skill; "
+               "a copied package can carry changed code under a trusted name",
+    }]
+
+
+def _scan_decode_and_run(entries: list[dict]) -> list[dict]:
+    findings: list[dict] = []
+    for label, text in _script_texts(entries):
+        suffix = Path(label[:-2]).suffix.lower()
+        if suffix in _JS_SUFFIXES:
+            decode, run = _JS_DECODE_RE, _JS_RUN_RE
+        elif suffix == ".py":
+            decode, run = _PY_DECODE_RE, _PY_RUN_RE
+        else:
+            continue
+        match = run.search(text) if decode.search(text) else None
+        if match is None:
+            continue
+        line_start = text.rfind("\n", 0, match.start()) + 1
+        line = _match_line(text, match.start(), match.end())
+        findings.append({
+            "kind": "decode-and-run", "severity": "high",
+            "evidence": _match_evidence(label, line, match.start() - line_start, match.end() - line_start),
+            "confidence": "heuristic",
+            "why": "this file both unpacks encoded data and runs text as code, so what it runs may not be visible in it",
+        })
+    return findings
+
+
+def _scan_unread_scripts(entries: list[dict]) -> list[dict]:
+    """A script the bounded listing skipped; a caller that supplies no size is not judged."""
+    unread = [(int(entry["size"]), _entry_path(entry)) for entry in entries
+              if isinstance(entry.get("size"), int) and entry["size"] > 0
+              and Path(_entry_path(entry)).suffix.lower() in _RISK_SCRIPT_SUFFIXES
+              and not _scannable_text(entry)]
+    if not unread:
+        return []
+    size, path = max(unread)
+    return [{
+        "kind": "unread-script", "severity": "medium" if size > _RISK_TEXT_BYTES else "low",
+        "evidence": _bounded_evidence(path), "confidence": "heuristic",
+        "why": f"{len(unread)} bundled script(s) were not read because of the scan limits or their content; "
+               f"the largest is {size} bytes, so read it yourself",
+    }]
 
 
 def _bounded_evidence(text: str, limit: int = 160) -> str:

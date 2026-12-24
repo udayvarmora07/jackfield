@@ -15,6 +15,11 @@ const meaningful = (word) => !FILLER_WORDS.has(word);
 /* Medians of the request below at 200/500/1,000/2,000 synthetic skills were 73/186/352/735 ms (2 rounds of
  * 5 warm reads, 2026-12-23); the first read at 1,000 took about 0.9 s. */
 const READER_HINTS_AUTO_MAX_SKILLS = 1000;
+const LOOK_BADGES = { overlap: { status: "linked", label: "May overlap" }, budget: { status: "different", label: "Over budget" },
+  code: { status: "different", label: "Hidden code" }, "code-failed": { status: "different", label: "Not checked" },
+  unseen: { status: "missing", label: "Not seen" }, lines: { status: "different", label: "Out of date" },
+  "lines-failed": { status: "different", label: "Not checked" } };
+const MAX_LISTED = 50;
 
 function attentionTitle(item) {
   if (item.type === "split") return item.name + " has two versions, evenly split";
@@ -29,12 +34,14 @@ function attentionOption(id, label, fixLabel, source, targets, holders = []) {
 Jack.feature({
   watch: {
     attentionReadKey() { if (this.route.page === "inbox") this.ensureBodies(this.attentionReads); },
-    attentionHintKey() { this.loadAttentionHints(); },
+    attentionHintKey() { this.loadAttentionHints(); this.loadInstalledCode(); this.loadProjectLines(); },
     readerHintsAutoKey() { if (this.readerHintsAutoKey) this.checkReaderSimilar(); },
   },
   data() {
     return { attentionSkipped: [], attentionFixed: [], attentionChoice: null, attentionCompare: "", attentionError: "",
-      attentionHints: null, attentionHintsError: false, attentionHintsKey: "", attentionHintsLoadingKey: "", attentionHintsGen: 0 };
+      attentionHints: null, attentionHintsError: false, attentionHintsKey: "", attentionHintsLoadingKey: "", attentionHintsGen: 0,
+      installedCode: null, installedCodeError: false, installedCodeGen: 0,
+      projectLines: null, projectLinesError: false, projectLinesGen: 0 };
   },
   computed: {
     attentionItems() {
@@ -96,9 +103,8 @@ Jack.feature({
         partial: (report.degraded || []).some((x) => x.section === "near-duplicate") };
     },
     attentionLooks() {
-      const report = this.attentionHints;
-      if (!report) return [];
-      const looks = [];
+      const looks = [...this.installedCodeLooks, ...this.claudeUnseenLooks, ...this.projectLineLooks], report = this.attentionHints;
+      if (!report) return looks;
       for (const finding of report.findings || []) {
         if (finding.category !== "near-duplicate" || (finding.instances || []).length !== 2) continue;
         const [a, b] = finding.instances;
@@ -110,16 +116,46 @@ Jack.feature({
       }
       return looks;
     },
+    /* A check that did not finish is listed too, so silence never reads as "nothing found". */
+    installedCodeLooks() {
+      if (this.installedCodeError) return [{ id: "look:installed-code", look: true, kind: "code-failed", name: "Installed skills" }];
+      return (this.installedCode?.findings || [])
+        .filter((finding) => finding.category === "installed-hidden-code" && finding.instances?.length)
+        .map((finding) => ({ id: "look:" + finding.id, look: true, kind: "code", name: finding.instances[0].name, finding }));
+    },
+    /* Claude Code reads its own folders, not the shared one (anthropics/claude-code#31005). */
+    claudeUnseen() {
+      const claude = this.tableColumns.find((column) => column.id === "claude-code");
+      if (!claude) return [];
+      return this.shelfSkills.flatMap((row) => {
+        const shared = row.squareCopies.filter((copy) => copy.scope === "agents");
+        if (shared.length !== 1 || !["on", "link"].includes(shared[0].state) || Model.squareStatus(row, claude) !== "missing") return [];
+        return [{ name: row.name, source: shared[0], href: Router.skillHref(row.name), canCopy: !!claude.writable && !!tableSource(shared[0]) }];
+      });
+    },
+    claudeUnseenLooks() {
+      const count = this.claudeUnseen.length;
+      return count ? [{ id: "look:claude-unseen", look: true, kind: "unseen", name: this.plural(count, "skill") + " Claude Code can’t see" }] : [];
+    },
+    projectLineLooks() {
+      const projects = this.projectLines || [], failed = projects.filter((project) => project.not_checked);
+      const looks = projects.filter((project) => project.lines.length)
+        .map((project) => ({ id: "look:lines:" + project.folder, look: true, kind: "lines", name: project.name + "’s instructions", project }));
+      if (this.projectLinesError || failed.length) looks.push({ id: "look:lines-failed", look: true, kind: "lines-failed", name: "Project instructions", failed });
+      return looks;
+    },
+    /* A possible hidden script is not a hint: until it is skipped the page must not say all clear. */
+    attentionReviews() { return this.installedCodeLooks.filter((item) => !this.attentionSkipped.includes(item.id)); },
     attentionLooksShown() { return this.attentionLooks.filter((item) => !this.attentionSkipped.includes(item.id)); },
     attentionGroups() {
       const skippedIds = new Set(this.attentionSkipped);
-      const skipped = this.attentionItems.filter((item) => skippedIds.has(item.id));
+      const skipped = [...this.attentionItems, ...this.installedCodeLooks].filter((item) => skippedIds.has(item.id));
       const active = new Set(this.tableProblems.map((item) => item.id));
       const fixed = this.attentionFixed.filter((item) => !active.has(item.id));
       return [["To fix", this.attentionToFix], ["Worth a look", this.attentionLooksShown], ["Skipped", skipped], ["Fixed", fixed]]
         .filter(([title, items]) => items.length || (title === "To fix" && skipped.length))
         .map(([title, items]) => ({ id: title, title: title + " · " + items.length, items: items.map((item) => item.look
-          ? { id: item.id, name: item.name, status: item.kind === "overlap" ? "linked" : "different", label: item.kind === "overlap" ? "May overlap" : "Over budget" }
+          ? { id: item.id, name: item.name, ...LOOK_BADGES[item.kind] }
           : {
             id: item.id, name: item.name, agent: item.agent && { ...item.agent, path: "" },
             status: title === "Fixed" ? "on" : item.type === "split" ? "version-1" : item.type,
@@ -140,7 +176,7 @@ Jack.feature({
           (legacy[1] === "bad" ? item.type === "unreadable" : item.type !== "unreadable"));
         if (item) return item;
       }
-      return this.attentionToFix[0] || this.attentionItems[0] || null;
+      return this.attentionToFix[0] || this.attentionReviews[0] || this.attentionItems[0] || null;
     },
     attentionItemIsFixed() {
       return !!this.attentionItem && this.attentionFixed.some(({ id }) => id === this.attentionItem.id) &&
@@ -256,6 +292,45 @@ Jack.feature({
         if (gen === this.attentionHintsGen && this.attentionHintsLoadingKey === key) this.attentionHintsLoadingKey = "";
       }
     },
+    /* Reads the scripts inside installed skills, so it is slower than the hints and never delays them. */
+    async loadInstalledCode() {
+      const gen = ++this.installedCodeGen;
+      if (!this.attentionHintKey) return;
+      let report = null;
+      try {
+        report = (await api("/api/doctor?scope=all&hygiene=1&code=1")).hygiene || null;
+      } catch (error) { /* Shown as "Not checked". */ }
+      if (gen !== this.installedCodeGen) return;
+      this.installedCode = report;
+      this.installedCodeError = !report?.installed_code;
+    },
+    /* Reads the instruction files of tracked projects; no model is used. */
+    async loadProjectLines() {
+      const gen = ++this.projectLinesGen;
+      if (!this.attentionHintKey) return;
+      let projects = null;
+      try {
+        projects = (await api("/api/doctor?scope=all&hygiene=1&lines=1")).hygiene?.projects || null;
+      } catch (error) { /* Shown as "Not checked". */ }
+      if (gen !== this.projectLinesGen) return;
+      this.projectLines = projects;
+      this.projectLinesError = !projects;
+    },
+    attentionCopyForClaude(names) {
+      const chosen = this.claudeUnseen.filter((skill) => skill.canCopy && names.includes(skill.name));
+      if (!chosen.length || chosen.length > Model.BATCH_LIMIT || this.busy || this.loading || this.loadError) return;
+      this.attentionError = "";
+      return this.change("copy", { sources: chosen.map(({ source }) => source), scopes: ["claude-code"], originals: [],
+        keys: chosen.map(({ name }) => tableKey(name, "claude-code")), failureTitle: "Couldn’t copy for Claude Code",
+        message: (chosen.length === 1 ? chosen[0].name : chosen.length + " skills") + " copied for Claude Code.",
+        /* The pressed button is gone once its skill is copied. */
+        onVerified: () => { this.$nextTick(() => document.getElementById("attention-detail-heading")?.focus()); },
+        onError: (failure) => {
+          if (this.route.page !== "inbox") return false;
+          this.attentionError = failure;
+          return true;
+        } });
+    },
     /* The reader's Similar skills card calls this when the user asks; the explicit Needs
      * attention page still loads on arrival. A report already read for this library version
      * is reused, and a request in flight is shared rather than sent twice. */
@@ -268,7 +343,7 @@ Jack.feature({
     /* The free evidence for one "worth a look" item, and the AI step that goes with it. */
     attentionLookDetail(item) {
       const list = (values) => (Array.isArray(values) ? values.map(String).slice(0, 8) : []);
-      const base = { id: item.id, status: item.kind === "overlap" ? "linked" : "different", fixed: false, options: [], targets: [], canFix: false, needsChoice: false, manual: "",
+      const base = { id: item.id, status: LOOK_BADGES[item.kind].status, fixed: false, options: [], targets: [], canFix: false, needsChoice: false, manual: "",
         skipped: this.attentionSkipped.includes(item.id) };
       if (item.kind === "budget") {
         const { listing_chars: chars, chars_to_free: over, budget } = item.listing;
@@ -280,8 +355,28 @@ Jack.feature({
             ], links: [{ label: "Open Quality", href: Router.toolHref("quality") }],
             ask: { tool: "ai-budget", label: "Fit with AI", target: null, seed: "" } } };
       }
+      if (item.kind === "code-failed") {
+        return { ...base, title: "Installed skills weren’t checked for hidden code", label: "Not checked",
+          line: "Sneck couldn’t finish reading the scripts inside your installed skills. Check again, or open Quality.",
+          look: { evidence: [], links: [{ label: "Open Quality", href: Router.toolHref("quality") }] } };
+      }
+      if (item.kind === "unseen") return { ...base, ...this.claudeUnseenDetail() };
+      if (item.kind === "lines") return { ...base, ...this.projectLinesDetail(item.project) };
+      if (item.kind === "lines-failed") {
+        return { ...base, title: "Some project instructions weren’t checked", label: "Not checked",
+          line: "Sneck couldn’t check every CLAUDE.md, AGENTS.md and GEMINI.md in your projects for out-of-date lines.",
+          look: { evidence: item.failed.slice(0, MAX_LISTED).map((project) => project.name + ": " + project.not_checked), links: [] } };
+      }
       const [a, b] = item.finding.instances;
       const evidence = item.finding.evidence || {};
+      if (item.kind === "code") {
+        const found = (evidence.signals || []).map((signal) => `${signal.text} ${signal.evidence}`);
+        return { ...base, title: `${a.name} may run code you can’t see`, label: "Hidden code",
+          line: "This skill matches a pattern used to hide code. Ordinary skills can match too, so read these lines before an agent uses it.",
+          look: { evidence: [...new Set(found), "In " + (a.scope_label || a.scope) + (a.disabled ? ", turned off." : ".")],
+            links: [{ label: "Open " + a.name, href: Router.skillHref(a.name) }],
+            ask: { tool: "ai-explain", label: "Explain with AI", target: { scope: a.scope, name: a.name }, seed: "" } } };
+      }
       const lines = [`${Math.round((Number(evidence.similarity) || 0) * 100)}% text match. This is a guess from names, descriptions and headings, not a confirmed duplicate.`];
       if (list(evidence.shared_name_features).length) lines.push("Their names share: " + list(evidence.shared_name_features).join(", ") + ".");
       if (list(evidence.shared_description_tokens).length) lines.push("Their descriptions share: " + list(evidence.shared_description_tokens).join(", ") + ".");
@@ -291,6 +386,21 @@ Jack.feature({
           links: [{ label: "Open " + a.name, href: Router.skillHref(a.name) }, { label: "Open " + b.name, href: Router.skillHref(b.name) }],
           ask: { tool: "ai-overlap", label: "Ask AI to judge", target: { scope: a.scope, name: a.name },
             seed: a.scope === b.scope ? JSON.stringify([a.name, b.name]) : "" } } };
+    },
+    claudeUnseenDetail() {
+      const skills = this.claudeUnseen, copyable = skills.filter((skill) => skill.canCopy);
+      return { title: "Claude Code can’t see " + this.plural(skills.length, "skill"), label: "Not seen",
+        line: "They are in the shared folder, .agents/skills in your home folder, and not in Claude Code’s own. Claude Code doesn’t read the shared folder. Copy the ones you want it to use.",
+        look: { evidence: [], links: [], note: "Each copy is separate, takes room in Claude Code’s skill list, and can be undone. The shared folder doesn’t change.",
+          copies: skills.slice(0, MAX_LISTED).map(({ name, href, canCopy }) => ({ name, href, canCopy })), more: Math.max(0, skills.length - MAX_LISTED),
+          copyAll: copyable.length > 1 && copyable.length <= Model.BATCH_LIMIT ? copyable.map(({ name }) => name) : null } };
+    },
+    projectLinesDetail(project) {
+      const lines = new Set(project.lines.map((row) => row.source + ":" + row.line)).size;
+      const found = [...new Set(project.lines.map((row) => `${row.source}, line ${row.line}: “${row.reference}”, ${row.reason}.`))];
+      return { title: this.plural(lines, "line") + " in " + project.name + " may be out of date", label: "Out of date",
+        line: "The project’s instructions name something it doesn’t have. Agents tend to follow such lines, so correct or remove them in the file.",
+        look: { evidence: found.slice(0, MAX_LISTED).concat(found.length > MAX_LISTED ? [`And ${found.length - MAX_LISTED} more.`] : []), links: [] } };
     },
     attentionOptionKey(option) {
       const evidence = (copy) => [this.bodyKey(copy), copyFileState(copy)];

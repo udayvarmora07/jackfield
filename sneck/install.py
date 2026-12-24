@@ -313,6 +313,7 @@ def _inspect_staged(name: str, staged: Path, failure: str) -> tuple:
         "allowed_tools": validation.data.get("allowed-tools"),
         "description": validation.data.get("description"),
         "files": risk_file_listing(staged),
+        "frontmatter": validation.data,
     })
     return validation, {"policy": _RISK_POLICY, "findings": findings}
 

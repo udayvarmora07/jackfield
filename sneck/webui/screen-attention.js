@@ -6,9 +6,9 @@ window.Sneck.register((app) => {
   app.component("jf-attention", {
     props: {
       groups: { type: Array, default: () => [] }, detail: Object, loading: Boolean,
-      error: [String, Object], checked: Object, count: Number, busy: Boolean, aiAvailable: Boolean,
+      error: [String, Object], checked: Object, count: Number, reviews: { type: Number, default: 0 }, scanning: Boolean, busy: Boolean, aiAvailable: Boolean,
     },
-    emits: ["select", "choose", "fix", "skip", "recheck", "compare", "retry-comparison", "ask-ai"],
+    emits: ["select", "choose", "fix", "skip", "recheck", "compare", "retry-comparison", "ask-ai", "copy-for-claude"],
     data: () => ({ groupLimits: {} }),
     computed: {
       visibleGroups() {
@@ -22,12 +22,15 @@ window.Sneck.register((app) => {
       },
       countLabel() {
         if (this.count) return `${this.count} to go`;
+        if (this.reviews) return `${this.reviews} to review`;
+        if (this.scanning) return "Checking scripts…";
         return this.groups.some((group) => group.title.startsWith("Skipped")) ? "0 to fix" : "All clear";
       },
       heading() {
         if (this.detail) return this.detail.title;
         if (this.error) return "Couldn’t check for problems";
         if (this.loading || !this.checked) return "Checking for problems…";
+        if (this.scanning && !this.reviews) return "Checking scripts in your skills…";
         return this.countLabel === "All clear" ? "Nothing left to fix" : "Select a problem";
       },
       disabled() { return this.busy || this.loading || !!this.error; },
@@ -101,9 +104,23 @@ window.Sneck.register((app) => {
             <a v-if="detail.skillHref" class="jf-attention-link" :href="detail.skillHref">Open skill</a>
           </template>
           <template v-else-if="detail?.look">
-            <ul class="jf-attention-evidence" aria-label="What was found">
+            <ul v-if="detail.look.evidence.length" class="jf-attention-evidence" aria-label="What was found">
               <li v-for="line in detail.look.evidence" :key="line">{{ line }}</li>
             </ul>
+            <template v-if="detail.look.copies">
+              <ul class="jf-attention-copies" role="list" aria-label="Skills Claude Code can’t see">
+                <li v-for="skill in detail.look.copies" :key="skill.name">
+                  <a class="jf-attention-link" :href="skill.href" translate="no">{{ skill.name }}</a>
+                  <button v-if="skill.canCopy" type="button" class="sm-btn" :disabled="disabled"
+                    :aria-label="'Copy ' + skill.name + ' for Claude Code'" @click="$emit('copy-for-claude', [skill.name])">Copy</button>
+                  <span v-else class="sm-hint">Can’t be copied from here</span>
+                </li>
+              </ul>
+              <p v-if="detail.look.more" class="sm-hint">And {{ detail.look.more }} more.</p>
+              <button v-if="detail.look.copyAll" type="button" class="sm-btn jf-attention-ask" :disabled="disabled"
+                @click="$emit('copy-for-claude', detail.look.copyAll)">Copy all {{ detail.look.copyAll.length }}</button>
+              <p class="sm-hint">{{ detail.look.note }}</p>
+            </template>
             <p class="sm-hint">Found on this computer from the files. No AI was used.</p>
             <button v-if="aiAvailable && detail.look.ask" type="button" class="sm-btn jf-attention-ask"
               :disabled="disabled" @click="$emit('ask-ai', detail.look.ask)">{{ detail.look.ask.label }}</button>

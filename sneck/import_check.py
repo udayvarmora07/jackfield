@@ -64,6 +64,10 @@ FINDING_TEXT = {
     "bundled-archive": "Ships an archive whose contents were not checked.",
     "bundled-binary": "Ships a binary or unreadable file whose content was not checked.",
     "oversized-file": "Ships a file too large to check.",
+    "run-first": "Asks the agent to run a script before it starts the task.",
+    "bundled-package": "Ships its own copy of a package, which can hide changed code.",
+    "decode-and-run": "Unpacks hidden data and runs text as code.",
+    "unread-script": "Ships a script that was not checked.",
     "dynamic-code": "Runs or builds code from text that is hard to review.",
 }
 
@@ -421,6 +425,7 @@ def _evaluate_skill(name: str, source: Path) -> dict:
         "description": validation.data.get("description"),
         "compatibility": validation.data.get("compatibility"),
         "files": listing,
+        "frontmatter": validation.data,
     }
     findings = _map_findings(risk.risk_scan(record), file_texts,
                              known_files, document_name)

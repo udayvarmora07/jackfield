@@ -255,6 +255,23 @@ def render_codex_project_text(section):
         print(f"  Codex project: include_instructions={declared}; "
               f"{int(section.get('total', 0))} rules declared (session effect unknown)")
 
+def render_installed_code_text(section: dict | None) -> None:
+    if not section or not section.get("skills"):
+        return
+    partly, skipped = (int((section.get(key) or {}).get("total", 0)) for key in ("partly_checked", "not_checked"))
+    print(f"  Hidden code check: {int(section['checked'])} of {int(section['skills'])} skills read, "
+          f"{int(section['flagged'])} to review; {partly} only partly read, {skipped} not read "
+          "(finding nothing does not mean safe)")
+
+
+def _render_signals(finding: dict) -> None:
+    if finding.get("category") != "installed-hidden-code":
+        return
+    for signal in (finding.get("evidence") or {}).get("signals", []):
+        print(f"    [{_display(str(signal.get('severity', '')))}] {_display(str(signal.get('kind', '')))}: "
+              f"{_home_display(str(signal.get('evidence', '')))}")
+
+
 def _render_hygiene_findings(findings: list) -> None:
     groups: dict[tuple[str, str], list] = {}
     order: list[tuple[str, str]] = []
@@ -281,6 +298,7 @@ def _render_hygiene_findings(findings: list) -> None:
             f"{_display(str(finding.get('title', '')))}"
         )
         print(f"    {_home_display(str(finding.get('explanation', '')))}")
+        _render_signals(finding)
         for instance in finding.get("instances", []):
             location = instance.get("physical_path") or instance.get("path") or "path unavailable"
             print(
@@ -302,6 +320,7 @@ def render_hygiene_text(report: dict) -> None:
         "  findings: {finding_count} (errors {errors}, warnings {warnings}, info {informational}, "
         "unavailable {unavailable})".format(**summary)
     )
+    render_installed_code_text(report.get("installed_code"))
     render_lockfile_text(report.get("lockfiles"))
     render_claude_listing_text(report.get("claude_listing"))
     render_agents_bridge_text(report.get("agents_bridge"))

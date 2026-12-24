@@ -3427,6 +3427,101 @@ async function takeStyleSnapshot(page, label) {
       assert(response.ok());
     }
   });
+  await test('Needs attention shows installed skills that may hide code, and says so when that check fails', async () => {
+    const code = url => url.pathname === '/api/doctor' && url.searchParams.get('code') === '1';
+    const found = {id:'fixture-code', category:'installed-hidden-code', severity:'warning', confidence:'heuristic', title:'x',
+      instances:[{name:'same-everywhere', scope:'claude-code', scope_label:'Claude Code'}],
+      evidence:{signals:[{kind:'decode-and-run', severity:'high', text:'Unpacks hidden data and runs text as code.', evidence:'node_modules/p/index.js: <b>run</b>'}]}};
+    let failing = false;
+    const answer = route => failing ? route.fulfill({status:500, json:{error:'fixture failure'}})
+      : route.fulfill({json:{hygiene:{version:1, view:'code', findings:[found], installed_code:{skills:1, checked:1, flagged:1}, degraded:[]}}});
+    await page.route(code, answer);
+    try {
+      await go('skills');
+      await go('attention');
+      const list = page.getByRole('navigation', {name:'Problems'});
+      const flagged = list.getByRole('button', {name:/Hidden code\s*same-everywhere/});
+      await flagged.click();
+      const detail = page.locator('.jf-attention-detail');
+      await detail.getByRole('heading', {name:'same-everywhere may run code you can’t see'}).waitFor();
+      const text = await detail.innerText();
+      assert(text.includes('Unpacks hidden data and runs text as code. node_modules/p/index.js: <b>run</b>'), text);
+      assert.equal(await page.locator('.jf-attention-heading').getByText('All clear').count(), 0);
+      await detail.getByRole('button', {name:'Skip for now', exact:true}).click();
+      await list.getByRole('region', {name:/^Skipped/}).getByRole('button', {name:/same-everywhere/}).first().waitFor();
+      failing = true;
+      await go('skills');
+      await page.reload();
+      await go('attention');
+      await list.getByRole('button', {name:/Not checked\s*Installed skills/}).click();
+      await detail.getByRole('heading', {name:'Installed skills weren’t checked for hidden code'}).waitFor();
+    } finally {
+      await page.unroute(code, answer);
+    }
+  });
+  await test('Needs attention copies skills Claude Code can’t see, with Undo', async () => {
+    const shared = path.join(home, '.agents/skills'), claude = path.join(home, '.claude/skills');
+    const names = ['unseen-one', 'unseen-two'];
+    const text = name => `---\nname: ${name}\ndescription: Use this fixture for ${name}.\n---\n# ${name}\n`;
+    for (const name of names) {
+      fs.mkdirSync(path.join(shared, name), {recursive:true});
+      fs.writeFileSync(path.join(shared, name, 'SKILL.md'), text(name));
+    }
+    const copied = name => fs.existsSync(path.join(claude, name, 'SKILL.md'));
+    try {
+      await go('skills');
+      await page.reload();
+      await go('attention');
+      const list = page.getByRole('navigation', {name:'Problems'}), detail = page.locator('.jf-attention-detail');
+      const item = list.getByRole('button', {name:/Not seen\s*\d+ skills? Claude Code can’t see/});
+      await item.click();
+      const listed = detail.getByRole('list', {name:'Skills Claude Code can’t see'});
+      for (const name of names) await listed.getByRole('link', {name, exact:true}).waitFor();
+      assert.equal(await listed.getByRole('link', {name:'same-everywhere', exact:true}).count(), 0);
+      await detail.getByRole('button', {name:'Copy unseen-one for Claude Code', exact:true}).click();
+      await page.getByRole('button', {name:'Undo', exact:true}).waitFor();
+      assert(copied('unseen-one') && !copied('unseen-two'));
+      assert.equal(await listed.getByRole('link', {name:'unseen-one', exact:true}).count(), 0);
+      assert.equal(await page.evaluate(() => document.activeElement?.id), 'attention-detail-heading');
+      await page.getByRole('button', {name:'Undo', exact:true}).click();
+      await listed.getByRole('link', {name:'unseen-one', exact:true}).waitFor();
+      assert(!copied('unseen-one'));
+      for (const name of names) assert.equal(fs.readFileSync(path.join(shared, name, 'SKILL.md'), 'utf8'), text(name));
+    } finally {
+      for (const name of names) for (const root of [shared, claude]) fs.rmSync(path.join(root, name), {recursive:true, force:true});
+      await go('skills');
+      await page.reload();
+    }
+  });
+  await test('Needs attention shows out-of-date instruction lines, and says so when that check fails', async () => {
+    const lines = url => url.pathname === '/api/doctor' && url.searchParams.get('lines') === '1';
+    const row = (line, reference, reason) => ({source:'AGENTS.md', line, reference, reason, quote:'x', basis:'deterministic'});
+    let failing = false;
+    const answer = route => failing ? route.fulfill({status:500, json:{error:'fixture failure'}})
+      : route.fulfill({json:{hygiene:{version:1, view:'lines', degraded:[], projects:[
+        {folder:'~/shop', name:'shop', status:'ok', not_checked:null, lines:[row(3, 'docs/<b>gone</b>.md', 'not found in the project'), row(3, 'make ship', 'the project has no readable Makefile')]},
+        {folder:'~/quiet', name:'quiet', status:'ok', not_checked:null, lines:[]}]}}});
+    await page.route(lines, answer);
+    try {
+      await go('skills');
+      await page.reload();
+      await go('attention');
+      const list = page.getByRole('navigation', {name:'Problems'}), detail = page.locator('.jf-attention-detail');
+      await list.getByRole('button', {name:/Out of date\s*shop’s instructions/}).click();
+      await detail.getByRole('heading', {name:'1 line in shop may be out of date'}).waitFor();
+      const text = await detail.innerText();
+      assert(text.includes('AGENTS.md, line 3: “docs/<b>gone</b>.md”, not found in the project.'), text);
+      assert.equal(await list.getByRole('button', {name:/quiet/}).count(), 0);
+      failing = true;
+      await go('skills');
+      await page.reload();
+      await go('attention');
+      await list.getByRole('button', {name:/Not checked\s*Project instructions/}).click();
+      await detail.getByRole('heading', {name:'Some project instructions weren’t checked'}).waitFor();
+    } finally {
+      await page.unroute(lines, answer);
+    }
+  });
   await test('Needs attention lists overlap and listing-budget items with their free evidence and an AI next step', async () => {
     const endpoint = base + '/api/tracking';
     const original = (await (await page.request.get(endpoint)).json()).settings;

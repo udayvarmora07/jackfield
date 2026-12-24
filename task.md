@@ -1,5 +1,15 @@
 # Task Checklist — Sneck
 
+- [/] Skills market, X and future research (2026-12-24); see @docs/71-skills-market-x-and-future-research-2026-12-24.md
+  - [x] X, Reddit, launch sites, GitHub count, sales history, future view, re-ranked ideas
+  - [x] Ideas 2 and 3 built: skills Claude Code can't see, and out-of-date instruction lines, on Needs attention
+  - [ ] Owner: choose the next idea from docs/71 (it replaces the order in docs/70)
+
+- [x] Skill ecosystem research (2026-12-24); see @docs/70-skill-ecosystem-research-2026-12-24.md
+  - [x] Research, test against a harmless look-alike, seven ranked ideas
+  - [x] Owner approved the installed-skill check and new scan rules (2026-12-24)
+  - [x] Built in the scan, `doctor --hygiene`, Quality and Needs attention, with tests
+
 - [/] Sneck is the only name (2026-12-23), owner request; see the progress log
   - [x] Documents and design records: earlier names removed or replaced, dead
         records deleted

@@ -17,6 +17,7 @@ import sys
 import tempfile
 import threading
 import time
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
@@ -24,7 +25,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 # The AI modules are imported by the routes that use them: they were over half
 # of the start-up imports, and most visits never open an AI tool.
-from . import (batch, doctor, effective, evals, install, pause_all, problem_skill, project_sets,
+from . import (batch, doctor, effective, evals, install, pause_all, problem_skill, project_lines, project_sets,
                rules_to_skills, scopes, tracking)
 from .documents import document_text
 from .editor_copy import save_copies, undo_copy
@@ -444,14 +445,19 @@ def _doctor_payload(store: Store, qs: dict, diagnostics_roots=None) -> dict:
     return report
 
 
+_REPORT_PARTS = {"hints": doctor.hygiene_hints_report, "code": doctor.installed_code_evidence,
+                 "lines": project_lines.tracked_project_lines}
+
+
 def _doctor_response(store: Store, qs: dict, diagnostics_roots=None) -> dict:
-    """``hints=1`` asks only for what the attention page and the skill reader show."""
-    if not _flag(qs, "hints"):
+    """``hints=1``, ``code=1`` and ``lines=1`` each ask for one part of the report the attention page shows."""
+    parts = list(filter(partial(_flag, qs), _REPORT_PARTS))
+    if not parts:
         return _doctor_payload(store, qs, diagnostics_roots)
     scope, hygiene_requested, _consumer = _validated_doctor_query(qs)
-    if not hygiene_requested or _text_param(qs, "project"):
-        raise StoreError("hints needs hygiene=1 and no project")
-    return doctor.hygiene_hints_report(store, scope)
+    if (len(parts), hygiene_requested, _text_param(qs, "project")) != (1, True, ""):
+        raise StoreError(f"{parts[0]} needs hygiene=1, no project and no other part")
+    return _REPORT_PARTS[parts[0]](store, scope)
 
 
 def _enrich_rows_with_tokens(store: Store, rows: list[dict], label: str) -> None:

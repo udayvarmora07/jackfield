@@ -164,6 +164,27 @@ displayed rows and counts identical while shrinking the response by about
 `lockfiles` section stays as it is (it drives the APM link), and every other
 hygiene field is unchanged.
 
+**[SPEC]** `GET /api/doctor?scope=SCOPE&hygiene=1&code=1` (2026-12-24) returns
+only the hidden-code check of installed skills (`installed_code` and its
+findings), equal to that part of the full report. It reads bundled files, so it
+is a separate request from `hints=1`; asking for both, or adding `project`, is
+an error.
+
+**[SPEC]** `GET /api/doctor?scope=all&hygiene=1&lines=1` (2026-12-24) returns
+`{hygiene: {version, scope, view: "lines", projects, degraded}}`: one row per
+tracked project with `folder`, `name`, `status`, `lines` (the `stale_references`
+rows of `ai conflicts`, without a model) and `not_checked`, a sentence or null.
+Only project instruction files are read, never one linked from outside the
+project. All projects in a request share a limit of 200,000 entries. Another
+scope, a `project`, or a second part is an error.
+
+**[SPEC]** Needs attention, "Worth a look" (2026-12-24). *Not seen* lists skills
+that are on in `~/.agents/skills` and have no copy in Claude Code's own folder,
+only while Claude Code is tracked. Copy and Copy all use the ordinary reviewed
+sync and its Undo; the shared folder is never changed. *Out of date* lists the
+rows above per project. If that request fails or a project could not be fully
+read, the page shows *Not checked*. Neither changes the "to go" count.
+
 **[SPEC]** `GET /api/doctor?scope=SCOPE&hygiene=1&hints=1` (2026-12-23) returns
 only `{hygiene: {version, scope, view: "hints", findings, claude_listing,
 degraded}}`, where `findings` holds the similar-skill findings. Each part equals
@@ -1315,7 +1336,9 @@ and migration aliases. Live rules remain in `styles.css` and `tools.css`.
   with `fill-description`: choosing a proposal fills the field and saves nothing
   until the editor saves. Needs attention reads the hygiene report once per check
   and lists near-duplicate pairs and an over-budget Claude Code listing under
-  "Worth a look" (free evidence, not counted in "to go"); with AI on, "Ask AI to
+  "Worth a look" (free evidence, not counted in "to go"). Skills flagged by the
+  hidden-code check come first there: the page says "N to review" instead of "All
+  clear", and a check that fails is listed as "Not checked". With AI on, "Ask AI to
   judge" opens `ai-overlap` with the pair chosen and "Fit with AI" opens
   `ai-budget`. An AI tool with no service connected shows an inline "Connect an AI
   service" form (the Settings fields, via `POST /api/ai/settings`) and carries on

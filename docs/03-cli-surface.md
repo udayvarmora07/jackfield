@@ -419,12 +419,15 @@ count `\n`, `\r\n` and `\r` only, and inputs dropped by size bounds are listed i
 `inputs_limited`. The report also counts directive lines per instruction file
 (`density`, `dense` above 150, `with_reason` for lines that state a reason,
 `conditional` for "if/when…" and `prohibitive` for "never/don't…" lines) and, with `--project`, lists `stale_references`:
-code spans in the project's instruction files naming a path, a
-`npm`/`pnpm`/`yarn`/`bun` script, a `make` target or a Python file that does not
-exist in the project. Only spans resolving inside the project are checked; a
-bare file name is stale only when no file of that name exists in the project
-(trees over 50,000 entries are not judged). Writes nothing except the saved run
-evidence.
+code spans in the project's instruction files naming a path, a package script
+(`npm run NAME`, `npm test`), a `make` target or a Python file that does not
+exist in the project. Since 2026-12-24 unclear cases are left out: a path whose
+first folder the project does not have (`origin/main`, `owner/repo`), a file or
+script found in a subfolder, a path `.gitignore` names, a lone document or
+settings name (`SKILL.md`), and lines that give an example, say the file was
+removed, or tell the agent to create it or leave it alone. A project with over
+50,000 entries, an unreadable folder or an unreadable manifest gets no verdict
+that depends on it. Writes nothing except the saved run evidence.
 
 ### `init [--json]`
 Create the data directory layout and initialize the SQLite index.
@@ -645,6 +648,13 @@ failure returns exit 1. `--hygiene` and `--explain` are incompatible and
 produce a clean exit-1 error. In terminal output only, `validation` findings
 are grouped by severity and explanation, with one summary line per group and
 its count; the JSON report keeps every finding.
+
+The report's `installed_code` section and the `installed-hidden-code` warning
+(2026-12-24) check the scripts inside installed skills for known ways to hide
+code, and the text output prints one `Hidden code check:` line with how many
+skills were read, flagged, only partly read and not read. The matched lines are
+printed under each warning. Plugin and MCP-served skills are not covered, and
+finding nothing does not mean a skill is safe. See @docs/02-modules.md.
 
 The report's `claude_listing` section estimates what the Claude Code skill
 listing puts in front of the model: one entry per listed skill from the

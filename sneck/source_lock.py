@@ -679,7 +679,8 @@ def _validation_evidence(source: Path, name: str) -> tuple[dict, list[dict]]:
         "warnings": [{"level": item.level, "key": item.key, "message": item.message} for item in result.warnings],
     }
     record = {"name": name, "body": result.body, "allowed_tools": result.data.get("allowed-tools"),
-              "description": result.data.get("description"), "files": risk_file_listing(source)}
+              "description": result.data.get("description"), "files": risk_file_listing(source),
+              "frontmatter": result.data}
     return validation, risk_scan(record)
 
 

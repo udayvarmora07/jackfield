@@ -6,6 +6,51 @@
 Earlier archived entries are no longer in the tree; git history keeps them. The
 live queue is @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-24: Two more findings on Needs attention
+
+**[SPEC]** "Worth a look" now lists skills that are only in the shared `.agents/skills` folder, which Claude Code
+does not read, with Copy, Copy all and Undo. It also lists lines in tracked projects' CLAUDE.md, AGENTS.md and
+GEMINI.md that name a file, script or make target the project does not have. `GET /api/doctor` takes `lines=1`; no
+command, Store method or schema changed. These are ideas 2 and 3 of docs/71.
+
+**[NOTE]** The line check was in `ai conflicts` already, but on 39 local projects most of its 149 reports were false
+alarms such as `origin/main` and `4.2/5`. It is now stricter, for `ai conflicts` and the AI page too: 5 reports on the
+same projects, all naming files that are absent, and none on nine public repositories. With 248 real references
+broken on purpose in 12 of these projects it caught 190. One project with an unreadable folder accounts for many of
+the misses, because the check stays silent there. A reference into a folder that was removed whole is not reported.
+
+Review before the commit found that a folder nobody may open stopped this check for every tracked project on Python
+3.11 to 3.13. It now stays with its own project, which says it was not fully checked. Tests also cover a script
+named only in a skill's header, in import, install and update. Known limit: a `.gitignore` with tens of thousands
+of rules makes the line check slow (43 seconds with 20,000 rules and 2,000 missing paths).
+
+## 2026-12-24: Skills market, X and future research
+
+**[NOTE]** @docs/71-skills-market-x-and-future-research-2026-12-24.md covers the sources docs/70 could not reach, corrects
+its SkillPass entry and re-ranks the open ideas. Tested in a temporary home folder: Sneck lists a skill inside a
+shared-format plugin folder but does not report the plugin or its hooks, and gives no warning when a plugin and a
+folder give Claude Code the same skill. The new first idea is a guided clean-slate trial. No product code changed.
+
+## 2026-12-24: Check installed skills for hidden code
+
+**[SPEC]** The risk scan has four new rules for the skills.sh attack of this week: a script the skill asks to run
+first, a package shipped inside the skill, a file that unpacks data and runs it as code, and a script that was not
+read. Import, install, folder update and AI explain use them. `doctor --hygiene`, Quality and Needs attention now
+also check skills that are already installed; no command, Store method or schema changed. Needs attention says
+"N to review" instead of "All clear" while such a skill is listed, and shows "Not checked" if the check fails.
+
+**[NOTE]** The harmless look-alike that had no finding now has four in `update preview` and one warning in the health
+report. On the owner's 207 distinct skill folders the check flagged none, listed 7 with unread scripts and took
+2.6 to 3.4 seconds; 10,000 small synthetic skills took 4.1 seconds. The real malware was not downloaded, so this is
+not a measured detection rate. Plugin folders, MCP-served skills, files without a script extension and
+code hidden in other ways are not covered.
+
+## 2026-12-24: Skill ecosystem research
+
+**[NOTE]** @docs/70-skill-ecosystem-research-2026-12-24.md records research on the skills.sh malware campaign,
+businesses that sell skills, and launch lessons. A harmless look-alike of the attack gets no risk finding from
+`update preview`, while a `curl | sh` control does. No product code changed. X and Reddit could not be read.
+
 ## 2026-12-24: Full GitHub run and first complete release rehearsal
 
 **[SPEC]** The code of local `main` at `fac307c8`, with the faster search and the

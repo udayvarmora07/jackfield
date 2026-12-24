@@ -50,6 +50,8 @@ sneck/
     report_text.py   # bounded text for untrusted report strings
     markdown_blocks.py # which Markdown lines are fenced code
     conflicts.py     # deterministic contradiction candidates
+    stale_lines.py   # instruction lines the project contradicts
+    project_lines.py # that check over every tracked project
     authoring.py     # bounded informational authoring hints
     discovery_diagnostics.py # bounded personal skill-folder observations
     project_config.py # one project's Codex skill declarations

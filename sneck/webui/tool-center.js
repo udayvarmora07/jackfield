@@ -102,6 +102,8 @@
   };
   /* Plain words for the common findings: label, sentence, action. Anything else shows its own title. */
   const FINDING_WORDS = {
+    'installed-hidden-code': ['Hidden code', 'It may run code you can’t see. Read the lines in Details first.'],
+    'installed-code-unread': ['Not checked', 'Some of its scripts were not read.'],
     'unreadable-document': ['Can’t read', 'Sneck can’t read this file cleanly, so agents may skip it.', 'Fix it'],
     validation: ['Invalid', 'It has errors against the skill format.', 'Fix it'],
     'activation-description': ['Description', 'Its description is short, vague or says nothing about when to use it, so agents may pick it less often.', 'Improve it'],

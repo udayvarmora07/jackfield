@@ -533,6 +533,19 @@ counted (Codex marks it `hidden_from_prompt`); such skills are named under
 `explicit_only` (bounded to 50) with one `codex-explicit-only-skill` info
 finding, because the model may say they do not exist (openai/codex#23454).
 
+**[SPEC] `installed-hidden-code` (2026-12-24).** `installed_code_section()` reads
+every prepared instance's real folder once, turned-off skills included, through
+`risk_file_listing()` and `risk.hidden_code_scan()`, a narrow part of
+`risk_scan()` that is cheap enough for a whole library. One warning per skill
+appears for `remote-exec`, `decoded-exec`, `decode-and-run` or
+`bundled-package` above low severity, or for `run-first` together with a
+script that was not read. `run-first` alone is ordinary and is not listed.
+Skills with an unread script or a cut-off listing share one
+`installed-code-unread` info finding. The section counts `checked`, `flagged`,
+`partly_checked` and `not_checked`; reading stops at 128 MiB or 50,000 files.
+Plugin folders, skills served by MCP servers and obfuscation beyond these
+patterns are not covered, and an empty answer is not a safety verdict.
+
 **[SPEC] `opencode-output-truncation` (2026-11-13, round 2).** An enabled
 instance in a scope OpenCode reads (`opencode`, `agents`, `claude-code`)
 whose `SKILL.md` exceeds 2,000 lines or 50 KiB gets one warning: OpenCode
@@ -578,6 +591,12 @@ writes anything.
   bridge (`agents_bridge_section`).
 - `hygiene_codex.py`: the Codex config file and skill-listing budget
   (`codex_config_section`, `codex_listing_section`).
+- `installed_code.py`: the hidden-code check over installed skills (`installed_code` section).
+- `stale_lines.py`: instruction lines naming a file, script or make target the
+  project does not have (`ProjectFacts`, `stale_references`), shared by
+  `ai conflicts` and `project_lines.py`. An unclear case is left out.
+- `project_lines.py`: that check over every tracked project, for Needs attention
+  (`tracked_project_lines`).
 - `hygiene_opencode.py`: OpenCode document size and the auto-invoke conflict.
 - `hygiene_plugins.py`: plugin-owned skills, Claude Code plugin discovery for
   the listing estimate, and grouped personal skill folders.
@@ -1179,6 +1198,13 @@ through atomic sibling-temp writes. Bounds: `MAX_CASES = 100`, `MAX_EVALS_FILE_B
 `MAX_PATTERN_LENGTH = 200`, `MAX_REGEX_INPUT = 50000`. `EVAL_POLICY` records
 the standing rule: results are workspace files, never SQLite rows, and never
 gate installs or edits, and results sort deterministically.
+
+**[SPEC] Hidden-code rules (2026-12-24, @docs/70-skill-ecosystem-research-2026-12-24.md).**
+`run-first` (medium): the instructions or a front matter value ask for a script
+to run before the task. `bundled-package` (medium): files under `node_modules`.
+`decode-and-run` (high): one JavaScript or Python file both unpacks encoded data
+and runs text as code. `unread-script` (medium over 256 KiB, else low): a script
+the bounded listing did not read. Callers pass parsed front matter as `frontmatter`.
 
 **[SPEC] `risk_scan()` also runs nine single-purpose Phase B checks over
 caller-supplied data only** (`name`, `description`, `body`, and an optional

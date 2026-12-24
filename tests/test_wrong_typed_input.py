@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from sneck import ai, ai_budget, ai_explain, ai_port, ai_settings, ai_transport, conflicts, evals, source_update, tracking
+from sneck import ai, ai_budget, ai_explain, ai_port, ai_settings, ai_transport, evals, source_update, stale_lines, tracking
 from sneck import backup_sync, registry, registry_provenance, review_artifacts, sidecar_binding, source_lock
 from sneck.ai_errors import AiError
 from sneck.catalog import CatalogError, update_tags
@@ -190,7 +190,7 @@ class DeeplyNestedFileTests(unittest.TestCase):
 
     def test_a_projects_package_file(self):
         self.deep("package.json")
-        self.assertIsNone(conflicts._package_scripts(self.root))
+        self.assertIsNone(stale_lines.ProjectFacts(self.root).scripts)
 
     def test_output_checked_as_json(self):
         graded = evals.grade_output({"id": 1, "assertions": [{"type": "is_json"}]}, TOO_DEEP)
