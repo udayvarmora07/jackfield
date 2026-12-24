@@ -34,4 +34,15 @@ Thumbs.db
 
 # Local tooling marker; the progress log records it as untracked by policy.
 .autogit
+
+# One developer's Command Code settings; project skills there stay visible.
+.commandcode/*
+!.commandcode/skills/
+
+# The design skills' working status board, kept on the maintainer's machine.
+/project-status.md
+/project-status.html
+
+# Built by designs/wireframe/build.mjs from the committed boards.
+designs/wireframe/sneck-wireframe.html
 node_modules/

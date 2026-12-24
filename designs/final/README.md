@@ -55,7 +55,7 @@ The build spec that uses these boards is `docs/61-redesign-build-spec-2026-11-27
 
 ## Wireframe
 
-`designs/wireframe/sneck-wireframe.html` is a clickable walk-through of every current screen
+`designs/wireframe/sneck-wireframe.html` (built, not committed) is a clickable walk-through of every current screen
 on this list, with guided tours. It is built from these files (`node designs/wireframe/build.mjs`):
 each screen runs its board's own markup, styles and logic, so it looks exactly as on the canvas; a
 "Lo-fi" switch shows the same boards greyscale. Open it in a browser; it needs no server. See `designs/wireframe/README.md`.

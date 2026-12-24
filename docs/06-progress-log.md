@@ -6,6 +6,16 @@
 Earlier archived entries are no longer in the tree; git history keeps them. The
 live queue is @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-24: Unneeded files removed from the repository
+
+**[NOTE]** Every tracked file was checked for a reader in code, tests, CI, packaging or docs. Eight are not needed
+by the product or by contributors: the design skills' working status board (`project-status.md`,
+`project-status.html`), one developer's Command Code settings and preferences (`.commandcode/`), a logo concept sheet for
+a dropped name, a leftover UI reading list under `.specs/`, and the 5.3 MB built page
+`designs/wireframe/sneck-wireframe.html`. The status board, the settings (except a `.commandcode/skills/` folder) and
+the built page are now ignored, so local copies can stay. `node designs/wireframe/build.mjs` rebuilt the page byte for
+byte before it was removed. No product code changed. Git history keeps all eight.
+
 ## 2026-12-24: Installers use GitHub until sneck is on PyPI
 
 **[SPEC]** `main` was pushed to GitHub before `sneck` existed on PyPI, so the public one-line installers asked PyPI for
@@ -3283,7 +3293,7 @@ recorded in @docs/redesign-build/build-progress.md.
 **[NOTE]** Updated the project status board to show Phase 2 on `main`, the
 four-artifact corrections in the working tree, and the Skill page as the first
 Phase 3 task. The build plan lists the four browser flows required to close
-Phase 3. See @project-status.md.
+Phase 3. See `project-status.md` (now only in Git history).
 
 ## 2026-11-27 — Paper and tracking corrections from the four-artifact review
 
@@ -5287,7 +5297,7 @@ research pass (studio process: brief, volume, reduction, choosing by function;
 2024–26 clichés: sparkles, gradients, circle-with-hole, hexagons, node
 networks, documents with badges, toggles) informed five concepts drawn in
 parallel with the vetted MIT `logo-designer` skill. Each was rendered at 128,
-32 and 16 px, in 1-bit and on dark (board: `docs/images/logo-concepts-2026-11-19.png`).
+32 and 16 px, in 1-bit and on dark (board: `docs/images/logo-concepts-2026-11-19.png`, now only in Git history).
 The S monogram was legible but generic; the bars read as a sort icon; the
 stepped and pixel S read as "5". The winner is **the switchboard**: rows are
 skills, columns are agents, one row has slipped out of step and its last copy

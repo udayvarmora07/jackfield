@@ -1,6 +1,6 @@
 # Sneck wireframe
 
-`sneck-wireframe.html` is one clickable page that walks the finalized design: every screen,
+`sneck-wireframe.html` (built with `node designs/wireframe/build.mjs`, not committed) is one clickable page that walks the finalized design: every screen,
 state, dialog and AI step, with a site map, notes per screen, an "AI actions" switch, a phone
 width, a "Lo-fi" switch and six guided demo tours. Every screen looks exactly as on the canvas:
 same colours, fonts, layout and states, because it *is* the canvas board, run live. Open it in a browser; it needs no server. It is published

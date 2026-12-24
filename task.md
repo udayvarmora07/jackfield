@@ -1,5 +1,7 @@
 # Task Checklist — Sneck
 
+- [x] Remove unneeded files from the repository (2026-12-24); see `docs/06-progress-log.md`
+
 - [/] Installers and the unclaimed PyPI name (2026-12-24); see `branding/sneck/RELEASE-STEPS.md`
   - [x] Both installers use GitHub `main` until `sneck` is published, with tests
   - [ ] Owner: add the PyPI and TestPyPI publishers and publish, then turn on `ON_PYPI` and `$OnPyPI`

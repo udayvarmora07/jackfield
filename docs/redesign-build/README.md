@@ -30,4 +30,3 @@ codes (A01…A16, ATA-01…09, and the dark D…/ATD… twins) are the files in
   by phase.
 - [UX review](ux-review.md) records the Paper walkthrough, fixes and
   remaining acceptance checks.
-- [Project status](../../project-status.md) shows the wider project timeline.
