@@ -6,6 +6,13 @@
 Earlier archived entries are no longer in the tree; git history keeps them. The
 live queue is @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-24: Two security updates to the check tools
+
+**[NOTE]** The CodeQL action moved from 4.39.6 to 4.39.7 in all three places at once, with its reviewed pin; it fixes
+GHSA-r4rr-x8p7-qv2x (tokens exposed to later job steps). urllib3 moved from 2.8.0 to 2.8.1 in
+`requirements-security.txt`, which fixes four advisories. Pins and hashes were compared with GitHub and PyPI. Both are
+used only by CI, never by an installed Sneck.
+
 ## 2026-12-24: Installer tests no longer depend on free process numbers
 
 **[NOTE]** A macOS CI job failed because an installer test named its leftover folder after process 999. The installer

@@ -29,7 +29,7 @@ EXPECTED_FIRST_PARTY_SHAS = {
     "actions/attest-build-provenance": "4d101475d8b20a2381f78447822ac1eab6504dd8",
     "actions/attest-sbom": "c604332985a26aa8cf1bdc465b92731239ec6b9e",
     # One SHA for every sub-action (init, analyze, upload-sarif).
-    "github/codeql-action": "819595899d1cfe1cc8699600736abce75d59edb3",
+    "github/codeql-action": "536ab0cf61cdc964bbc218ac93b5274e7c297b2c",
 }
 
 # The dash is optional: ``uses:`` may sit on the line after ``- name:``. A
