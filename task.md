@@ -318,13 +318,6 @@ pending, `[/]` in progress, `[x]` completed. Historical milestones, including
 older duplicates of this queue, are kept in git
 history.
 
-## Business model (2026-12-07)
-
-- [x] Record customer, positioning and revenue-model analysis in
-  docs/64. Proposals only.
-- [ ] Maintainer decision: run the 30-day plan in docs/64 §7 (PyPI rename,
-  Health Report, 50 conversations, first audits).
-
 ## Codebase untangling (2026-12-04)
 
 - [x] Recover the paused Claude session and review all 26 saved subagent
@@ -1146,10 +1139,6 @@ section. Participant research remains in the pilot protocol.
 
 - [x] Review v2 visually and with keyboard, accessibility-tree and Orca evidence.
   Keep the earlier forced-colors and actual 200%/400% browser-zoom evidence.
-
-- [x] Resolve docs/27 MON-Q1…MON-Q5. Start with a services pilot for multi-agent
-  operators. Keep the skills scope and English UI, defer the public catalog
-  report, and keep Pro and Team as hypotheses. See docs/27.
 
 - [x] Accept the redesign through the maintainer-delegated review and retain
   the classic interface. Review decisions, scope and limitations are in

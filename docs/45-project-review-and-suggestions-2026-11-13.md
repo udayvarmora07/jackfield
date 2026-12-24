@@ -39,7 +39,7 @@ Suggestions, in order:
 3. **Lead with a measured claim.** The launch posts that did well on Hacker News in 2026 had one number or one concrete job in the title. "N of your skills are invisible to Claude Code or Codex", taken from the listing-budget check, fits better than "manage skills".
 4. **Use the cheap channels.** A Claude Code plugin whose skill wraps the CLI; a "validate skills" GitHub Action built on @docs/36-skill-ci-recipe-2026-11-08.md; the awesome-lists. Homebrew is lower priority. **[?]** Whether the awesome-lists accept tools (not skills) was not confirmed.
 
-**[NOTE]** Nobody in any channel read said they would pay for a skill manager. The services-first reading in docs/27 stays the only supported revenue path.
+**[NOTE]** Nobody in any channel read said they would pay for a skill manager.
 
 ## 3. First-run problems found hands-on
 

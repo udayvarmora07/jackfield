@@ -10,7 +10,8 @@ live queue is @task.md. Retained historical sections are explicitly labeled belo
 
 **[NOTE]** At the owner's request the six business and market notes (docs/14, 27, 29, 64, 69 and 71) are no longer in the
 public repository; the owner keeps them locally. Links to them became plain mentions, and @docs/README.md says what a
-bare mention means. Earlier versions remain in Git history. No product code changed.
+bare mention means. The few lines elsewhere that summarized those notes went too. Earlier versions remain in Git
+history. No product code changed.
 
 ## 2026-12-24: Unneeded files removed from the repository
 
@@ -2006,14 +2007,6 @@ still shows the group heading, now with the tool's title and description and a l
 naming the other tools that turning the group on brings back (settings are kept).
 The browser suite asserts both for Doctor. No CLI command, Store method, schema or
 dependency changed.
-
-## 2026-12-07 — Business model and customer analysis
-
-**[NOTE]** Added docs/64: buyer is the
-owner of a 5–50 developer team's multi-agent setup; first income from setup audits,
-first recurring product a Skill CI GitHub Action; 30/90-day kill rules. Measured
-today: 1 GitHub star, about 300 all-time PyPI downloads, no real pilot participant.
-Proposals only; no code, command, Store method or schema changed.
 
 ## 2026-12-07 — Acceptance run on the AI-in-context surfaces
 
