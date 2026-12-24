@@ -3,6 +3,8 @@
 - [x] Remove unneeded files from the repository (2026-12-24); see `docs/06-progress-log.md`
   - [x] Business and market notes kept outside the repository, at the owner's request
 
+- [x] Installer tests no longer fail when a made-up process number is in use (2026-12-24)
+
 - [/] Installers and the unclaimed PyPI name (2026-12-24); see `branding/sneck/RELEASE-STEPS.md`
   - [x] Both installers use GitHub `main` until `sneck` is published, with tests
   - [ ] Owner: add the PyPI and TestPyPI publishers and publish, then turn on `ON_PYPI` and `$OnPyPI`

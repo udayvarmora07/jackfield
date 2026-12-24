@@ -55,6 +55,9 @@ OLD_RECORD = ".skills-manager-install"
 OLD_VENV_OWNER = "skill-control-plane venv 1\n"
 OLD_PYTHON_OWNER = "skill-control-plane python 1\n"
 RECORD = ".sneck-install"
+# The installer keeps a leftover folder while the process numbered in its name runs.
+# No system hands out a number this large, so these folders always count as abandoned.
+NO_PID = 99999999
 ALIAS_COMMENT = "@rem Created by the Sneck installer."
 
 
@@ -1295,7 +1298,7 @@ class InstallShTests(unittest.TestCase):
         self.add_fake("tar", "#!/bin/sh\ntouch \"$FAKE_STATE/tar-ran\"\nexit 0\n")
         data = self.home / ".local/share/sneck-app"
         data.mkdir(parents=True)
-        leftover = data / ".python.sneck-tmp.999"
+        leftover = data / f".python.sneck-tmp.{NO_PID}"
         leftover.mkdir()
         (leftover / "junk").write_text("x", encoding="utf-8")
         proc = self.run_sh(expect=1)
@@ -1314,7 +1317,7 @@ class InstallShTests(unittest.TestCase):
         self.add_fake("sha256sum", "#!/bin/sh\necho 'x  -'\n")
         data = self.home / ".local/share/sneck-app"
         data.mkdir(parents=True)
-        leftover = data / ".python.sneck-tmp.42"
+        leftover = data / f".python.sneck-tmp.{NO_PID}"
         leftover.mkdir()
         proc = self.run_sh(expect=23)
         self.assertIn("failed", proc.stderr.lower())
@@ -1344,7 +1347,7 @@ class InstallShTests(unittest.TestCase):
         )
         data = self.home / ".local/share/sneck-app"
         data.mkdir(parents=True)
-        leftover = data / ".python.sneck-tmp.7"
+        leftover = data / f".python.sneck-tmp.{NO_PID}"
         leftover.mkdir()
         out = self.run_sh().stdout
         pydir = data / "python"
@@ -1380,8 +1383,8 @@ class InstallShTests(unittest.TestCase):
 
     def test_uninstall_clears_an_interrupted_download_but_keeps_a_chosen_parent(self):
         app = self.home / ".local/share/sneck-app"
-        (app / ".python.sneck-tmp.123").mkdir(parents=True)
-        (app / ".python.sneck-tmp.123" / "python.tar.gz").write_bytes(b"partial")
+        (app / f".python.sneck-tmp.{NO_PID}").mkdir(parents=True)
+        (app / f".python.sneck-tmp.{NO_PID}" / "python.tar.gz").write_bytes(b"partial")
         chosen = self.home / "my envs"
         (chosen / "venv").mkdir(parents=True)
         (chosen / "venv" / OLD_RECORD).write_text(OLD_VENV_OWNER, encoding="utf-8")
@@ -1395,13 +1398,13 @@ class InstallShTests(unittest.TestCase):
         self.add_fake("curl", "#!/bin/sh\nexit 23\n")
         self.add_fake("sha256sum", "#!/bin/sh\necho 'x  -'\n")
         app = self.home / ".local/share/sneck-app"
-        old = app / ".python.sneck-old.99999999"
+        old = app / f".python.sneck-old.{NO_PID}"
         old.mkdir(parents=True)
         (old / RECORD).write_text(self._python_owner(), encoding="utf-8")
         (old / "previous").write_text("only copy", encoding="utf-8")
         for name in (".python.sneck-old.88888888", ".python.sneck-tmp.user", f".python.sneck-tmp.{os.getpid()}"):
             (app / name).mkdir()
-        (app / ".python.sneck-tmp.99999999").mkdir()
+        (app / f".python.sneck-tmp.{NO_PID}").mkdir()
         self.run_sh(expect=23)
         self.assertEqual((app / "python/previous").read_text(encoding="utf-8"), "only copy")
         self.assertEqual(sorted(path.name for path in app.glob(".python.sneck-*")), sorted((

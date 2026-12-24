@@ -6,6 +6,12 @@
 Earlier archived entries are no longer in the tree; git history keeps them. The
 live queue is @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-24: Installer tests no longer depend on free process numbers
+
+**[NOTE]** A macOS CI job failed because an installer test named its leftover folder after process 999. The installer
+keeps such a folder while that process runs, so the test failed whenever 999 was in use. Four tests had this
+assumption; they now use a number no system hands out. The installer did not change.
+
 ## 2026-12-24: Business notes moved out of the repository
 
 **[NOTE]** At the owner's request the six business and market notes (docs/14, 27, 29, 64, 69 and 71) are no longer in the
