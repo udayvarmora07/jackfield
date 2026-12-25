@@ -6,6 +6,21 @@
 Earlier archived entries are no longer in the tree; git history keeps them. The
 live queue is @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-25: A pipe in place of SKILL.md no longer hangs Sneck
+
+**[SPEC]** `documents.read_skill_text` opened a skill document without checking what it was, so a named pipe called
+`SKILL.md` or `SKILL.md.disabled` made Sneck wait forever. It now reads through `file_reads.read_whole_regular_file`,
+which opens without waiting and refuses pipes, sockets and devices with an ordinary `OSError`. The skill is listed as
+malformed with "cannot be read (Not a regular file)" in the library, agent folders, project folders and synced skills.
+For such a file, `validate` and the header check of `doctor --explain` say that it cannot be read instead of that it is
+missing. Links, encodings, other error texts and files of any size read as before.
+
+**[NOTE]** With a pipe in every skill folder, 71 of 102 tried commands hung before and none do now; the 60 web requests
+tried also answer. The other code that reads skill documents already checks for a regular file first, and so does the
+Rust picker. On 3,000 skills the scan's CPU time did not measurably change. `tests/test_special_skill_documents.py`
+reads pipes only in a child process with a time limit; its pipe tests fail within that limit on the old reader.
+Left as it was: the library `doctor` counts every unreadable document as "not valid UTF-8", also for a permission error.
+
 ## 2026-12-25: Cloud check for Claude Code skills
 
 **[SPEC]** Sneck now says whether a skill reaches Claude's cloud sessions, on "Why isn't it running?", in

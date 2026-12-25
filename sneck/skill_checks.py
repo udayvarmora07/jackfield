@@ -997,15 +997,24 @@ def _header_finding(level: str, word: str, text: str, fix: str | None, line, sou
     return {"level": level, "word": word, "text": text, "fix": fix, "line": line, "source": source}
 
 
+def _no_document_check(copy: dict, source) -> dict:
+    path = copy.get("path")
+    evidence = _evidence(path, None, source)
+    if path and documents.holds_special_document(Path(str(path))):
+        return _check("header", "fail", "Can’t open file",
+                      "The skill file is a pipe or another special file, so it can’t be read",
+                      "Replace it with an ordinary SKILL.md file", evidence)
+    return _check("header", "fail", "No skill file",
+                  "This folder has no SKILL.md file", "Add a SKILL.md file to the folder", evidence)
+
+
 def _header_doc_check(copy: dict | None, doc: dict | None, label: str, source) -> dict | None:
     if copy is None:
         return _check("header", "unknown", "Unknown",
                       f"Sneck found no copy of this skill to read for {label}",
                       None, _evidence(None, None, source))
     if doc is None or doc.get("status") == "missing":
-        return _check("header", "fail", "No skill file",
-                      "This folder has no SKILL.md file", "Add a SKILL.md file to the folder",
-                      _evidence(copy.get("path"), None, source))
+        return _no_document_check(copy, source)
     if doc.get("status") == "linked":
         return _check("header", "unknown", "Unknown",
                       "This copy is a link outside the folders Sneck reads, so its header was not read",

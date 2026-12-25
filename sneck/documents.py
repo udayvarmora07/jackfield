@@ -15,6 +15,7 @@ from pathlib import Path
 
 from .atomic_io import IS_WINDOWS, WINDOWS_RETRY_DELAY, mutation_lock
 from .errors import SkillNotFound, StoreError
+from .file_reads import read_whole_regular_file
 
 ACTIVE_DOCUMENT = "SKILL.md"
 DISABLED_DOCUMENT = "SKILL.md.disabled"
@@ -30,6 +31,7 @@ __all__ = [
     "document_path",
     "document_text",
     "has_document",
+    "holds_special_document",
     "read_skill_text",
     "read_skill_text_strict",
     "reject_conflicting_documents",
@@ -54,10 +56,10 @@ def read_skill_text(path: Path | str) -> tuple[str, str | None]:
     """``(text, decode_error)``; invalid UTF-8 stays readable with U+FFFD (issue #13).
 
     Write paths must use :func:`read_skill_text_strict`, so replacement
-    characters are never written back.
+    characters are never written back. A pipe or other special file raises
+    ``OSError`` instead of blocking.
     """
-    with open(path, "rb") as handle:
-        raw = handle.read()
+    raw = read_whole_regular_file(path)
     try:
         return raw.decode("utf-8"), None
     except UnicodeDecodeError as exc:
@@ -199,6 +201,18 @@ def _read_document_once(skill_dir: Path, lossy: bool) -> str | None:
 def has_document(skill_dir: Path) -> bool:
     """Whether a document file exists, even one the loader will refuse as a link escape."""
     return _lexical_document_path(skill_dir) is not None
+
+
+def holds_special_document(skill_dir: Path) -> bool:
+    """Whether a document name is a pipe, socket or device, which is never read."""
+    for filename in (ACTIVE_DOCUMENT, DISABLED_DOCUMENT):
+        try:
+            mode = os.stat(skill_dir / filename).st_mode
+        except (OSError, ValueError):
+            continue
+        if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+            return True
+    return False
 
 
 def conflicting_documents(skill_dir: Path) -> bool:

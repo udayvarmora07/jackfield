@@ -11,7 +11,7 @@ from urllib.parse import unquote
 
 from . import frontmatter
 from .content_memo import ContentMemo
-from .documents import document_path, read_skill_text
+from .documents import document_path, holds_special_document, read_skill_text
 from .names import MAX_NAME, NAME_RE, validate_skill_name
 from .observations import PORTABLE_FRONTMATTER_KEYS
 from .tokens import count_tokens
@@ -537,11 +537,17 @@ def _reference_candidates(reference: str) -> tuple[str, ...]:
     return tuple(candidates)
 
 
+def _no_document_message(skill_dir: Path) -> str:
+    if holds_special_document(skill_dir):
+        return f"cannot read SKILL.md: not a regular file in {skill_dir}"
+    return f"missing SKILL.md in {skill_dir}"
+
+
 def validate_skill(name: str, skill_dir: Path) -> ValidationResult:
     result = ValidationResult()
     skill_file = document_path(skill_dir)
     if skill_file is None:
-        result.add("error", f"missing SKILL.md in {skill_dir}")
+        result.add("error", _no_document_message(skill_dir))
         return result
     try:
         text, decode_error = read_skill_text(skill_file)

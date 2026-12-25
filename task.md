@@ -1,5 +1,7 @@
 # Task Checklist — Sneck
 
+- [x] A pipe named `SKILL.md` no longer hangs Sneck; it is listed as unreadable (2026-12-25); see `docs/06-progress-log.md`
+
 - [/] Cloud check (2026-12-25), approved by the owner; see `docs/06-progress-log.md`
   - [x] Claude Code: skill page checks, `doctor --explain`, `doctor --hygiene`, tests and docs
   - [ ] Codex and Cursor clouds

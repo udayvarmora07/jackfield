@@ -262,6 +262,8 @@ objects) and completed reads are never cached.
 `file_reads.py` acquires a regular-file descriptor and reads no more than the
 caller's byte limit plus one detection byte. Native settings, evals and
 lockfiles retain their separate parsers, limits, error shapes and link policies.
+`read_whole_regular_file` has no size limit and follows links; skill documents are
+read through it, so a pipe or device raises `OSError` instead of blocking.
 
 ## `doctor.py`, `batch.py`
 

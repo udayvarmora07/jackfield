@@ -136,6 +136,8 @@ All notable changes to this project are recorded here. Format follows [Keep a Ch
 
 ### Fixed
 
+- Sneck no longer hangs when a skill folder holds a named pipe called `SKILL.md`. The skill is listed as one that
+  cannot be read.
 - **Data loss:** if a skill in your library is a link to another library skill, removing, purging, editing or
   switching off the link no longer does that to the other skill. The change is refused, and the message says which
   skill the link points to and where the link is.

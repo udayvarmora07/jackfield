@@ -1,4 +1,4 @@
-"""Bounded reads from checked regular-file descriptors."""
+"""Reads from checked regular-file descriptors."""
 
 from __future__ import annotations
 
@@ -92,6 +92,26 @@ def read_regular_file_with_stat(
         return read_bounded(descriptor, limit, path), opened
     finally:
         os.close(descriptor)
+
+
+def _regular_file_opener(path: str, flags: int) -> int:
+    """An ``open()`` opener that never waits for a pipe's writer."""
+    descriptor = os.open(path, flags | getattr(os, "O_NONBLOCK", 0))
+    try:
+        mode = os.fstat(descriptor).st_mode
+        # ``open()`` refuses a folder itself, with its usual error.
+        if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+            raise OSError(errno.EINVAL, "Not a regular file", str(path))
+    except BaseException:
+        os.close(descriptor)
+        raise
+    return descriptor
+
+
+def read_whole_regular_file(path: Path | str) -> bytes:
+    """Read a file of any size, following links; every refusal is an ``OSError``."""
+    with open(path, "rb", buffering=0, opener=_regular_file_opener) as handle:
+        return handle.read()
 
 
 def read_child_file(

@@ -60,7 +60,7 @@ sneck/
     context.py       # active Store binding per context
     clock.py         # UTC record and artifact timestamps
     read_flights.py  # concurrent read sharing without a completed-result cache
-    file_reads.py    # bounded regular-file descriptor reads
+    file_reads.py    # regular-file descriptor reads
     insights.py      # documented advisory compatibility API
     tokens.py        # token/context estimation
     archive.py       # archive preflight, extraction, staged commit policy
