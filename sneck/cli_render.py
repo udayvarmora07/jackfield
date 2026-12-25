@@ -131,6 +131,21 @@ def render_agents_bridge_text(section: dict | None) -> None:
         f"(copy it with: {_display(str(copy))})"
     )
 
+def render_cloud_reach_text(section: dict | None) -> None:
+    if not section or section.get("state") not in {"observed", "partial"} or not section.get("total"):
+        return
+    counts = section["counts"]
+    parts = [f"{int(counts['reaches'])} of {int(section['total'])} skills reach cloud sessions"]
+    for status, wording in (("local_only", "only on this computer"), ("not_pushed", "committed but not pushed"),
+                            ("unknown", "can't tell")):
+        if counts[status]:
+            names = ", ".join(_display(str(name)) for name in section["names"][status][:3])
+            parts.append(f"{int(counts[status])} {wording} ({names}{', ...' if counts[status] > 3 else ''})")
+    print(f"  Claude cloud check: {'; '.join(parts)}")
+    if not section.get("account_sync_seen"):
+        print("    No complete claude.ai sync was found here, so your account may have more skills")
+
+
 def render_codex_config_text(section: dict | None) -> None:
     """codex#51044."""
     if not section or not section.get("total"):
@@ -324,6 +339,7 @@ def render_hygiene_text(report: dict) -> None:
     render_lockfile_text(report.get("lockfiles"))
     render_claude_listing_text(report.get("claude_listing"))
     render_agents_bridge_text(report.get("agents_bridge"))
+    render_cloud_reach_text(report.get("cloud_reach"))
     render_codex_config_text(report.get("codex_config"))
     render_codex_listing_text(report.get("codex_listing"))
     render_antigravity_listing_text(report.get("antigravity_listing"))

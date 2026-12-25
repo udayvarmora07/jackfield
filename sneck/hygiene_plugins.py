@@ -723,6 +723,22 @@ def _synced_plugin_records(home_path: Path, effective: dict, flags: dict,
     return records
 
 
+def synced_skill_folders(home, project_root) -> tuple[Path, list[Path], bool]:
+    """``(base, folders, complete)`` for claude.ai skills Claude Code synced to this computer.
+
+    ``complete`` is false when syncing is turned off, because the folder then
+    keeps an old list, or when settings or the folder could not be read in full.
+    """
+    home_path = Path(str(home)).expanduser()
+    config_dir = agents.config_root("claude-code", home_path)
+    project_path = Path(str(project_root)).expanduser() if project_root is not None else None
+    _effective, flags, settings_ok = _claude_settings(config_dir, project_path, [], "")
+    base = config_dir / "skills" / "synced"
+    entries, ok = _synced_folders(base, [], "", want_manifest=False)
+    complete = ok and settings_ok and flags.get("syncClaudeAiSkills") is not False
+    return base, [folder for folder, _manifest, _in_use in entries], complete
+
+
 def _synced_skill_records(config_dir: Path, flags: dict, degraded: list[dict],
                           home_prefix: str, summary: dict) -> list[dict]:
     synced = summary["synced_skills"]

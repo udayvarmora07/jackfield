@@ -153,7 +153,7 @@
 .jf-why-breadcrumb a { color: inherit; }
 .jf-why-heading p, .jf-why-unknown p { color: var(--ink-2); }
 .jf-why-next, .jf-why-no-failure { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-4); margin-bottom: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); }
-.jf-why-next h2, .jf-why-problems h2, .jf-why-hints h2, .jf-why-unknowns h2, .jf-why-checks h2, .jf-why-unknown h2 { font: 600 var(--fs-title)/1.35 var(--font-sans); margin: 0 0 var(--space-1); color: var(--ink); }
+.jf-why-next h2, .jf-why-problems h2, .jf-why-hints h2, .jf-why-unknowns h2, .jf-why-cloud h2, .jf-why-checks h2, .jf-why-unknown h2 { font: 600 var(--fs-title)/1.35 var(--font-sans); margin: 0 0 var(--space-1); color: var(--ink); }
 .jf-why-next-copy, .jf-why-no-failure p { flex: 1 1 min(100%, 320px); min-width: 0; }
 .jf-why-next-copy p { margin: var(--space-1) 0 0; color: var(--ink-2); font-size: var(--fs-small); line-height: 1.5; }
 .jf-why-next-copy code { display: inline-block; margin-top: var(--space-2); color: var(--mute); font-size: var(--type-path-size); overflow-wrap: anywhere; }
@@ -167,8 +167,9 @@
 .jf-why-problem-link { display: inline-flex; align-items: center; min-height: 32px; margin-top: 2px; font-size: var(--fs-small); font-weight: 600; }
 .jf-why-missing { margin: var(--space-3) 0; color: var(--mute); font-size: var(--fs-small); line-height: 1.5; }
 .jf-why-missing a { display: inline; margin-inline-start: 3px; font-weight: 600; }
-.jf-why-hints, .jf-why-unknowns { margin: var(--space-4) 0; }
-.jf-why-hints h2, .jf-why-unknowns h2 { margin-bottom: var(--space-1); }
+.jf-why-hints, .jf-why-unknowns, .jf-why-cloud { margin: var(--space-4) 0; }
+.jf-why-hints h2, .jf-why-unknowns h2, .jf-why-cloud h2 { margin-bottom: var(--space-1); }
+.jf-why-cloud p { margin: 0; color: var(--ink-2); font-size: var(--fs-small); line-height: 1.5; }
 .jf-why-hints ul, .jf-why-unknowns ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); color: var(--ink-2); font-size: var(--fs-small); line-height: 1.5; }
 .jf-why-fine { margin: var(--space-3) 0; color: var(--ink-2); font-size: var(--fs-ui); }
 .jf-why-checks { margin-top: var(--space-6); }

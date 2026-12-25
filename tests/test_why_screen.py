@@ -128,6 +128,27 @@ class WhyScreenAnswersTests(unittest.TestCase):
                          "this project’s .agents folder and your own folders for Claude Code and Codex")
         self.assertEqual(out["plain"], "Codex")
 
+    def test_cloud_answer_uses_the_project_when_it_could_be_read(self):
+        out = _node_why(BASIC_SCOPE + """
+          const inProject=scope({id:'project-claude',label:'Project .claude',kind:'project',path:'/work/app/.claude/skills'});
+          const cloud=(state,word)=>({id:'cloud',state,word,text:word+'.',fix:null,evidence:null});
+          const show=(own,theirs,records,over)=>{const reports=new Map();
+            if(own)reports.set(query('claude-code',false),{consumer:'claude-code',checks:[own]});
+            if(theirs)reports.set(query('claude-code',false,'/work/app'),{consumer:'claude-code',checks:[theirs]});
+            const ctx=makeCtx(Object.assign({scopes:[scope(),inProject],records,project:'/work/app',reports},over||{}));
+            ctx.pending=C.pending.call(ctx);const check=C.cloud.call(ctx);return check&&check.word;};
+          const mine=[rec()], both=[rec(),rec({scope:'project-claude'})];
+          const wont=cloud('info','Won’t reach the cloud'), yes=cloud('ok','Reaches the cloud');
+          const unread=cloud('unknown','Unknown');
+          return {project:show(wont,yes,both), unreadNoCopy:show(wont,unread,mine),
+            unreadCopy:show(wont,unread,both), unreadButAccount:show(yes,unread,both),
+            none:show(null,null,mine), busy:show(yes,null,mine,{checking:true})};
+        """)
+        self.assertEqual(out, {
+            "project": "Reaches the cloud", "unreadNoCopy": "Won’t reach the cloud",
+            "unreadCopy": "Can’t tell", "unreadButAccount": "Reaches the cloud",
+            "none": None, "busy": None})
+
     def test_unknown_check_beats_hint_and_shows_both(self):
         out = _node_why(BASIC_SCOPE + """
           const checks=[

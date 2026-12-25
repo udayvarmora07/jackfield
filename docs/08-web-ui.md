@@ -1,6 +1,6 @@
 # Web UI — Sneck
 
-**Version 0.12.2**
+**Version 0.12.3**
 
 **AI manifest**: The GUI of Sneck is a **local web UI** (browser frontend + Python stdlib backend). It replaces the former GTK4 GUI. This doc is the single source of truth for the web UI: how it runs, what endpoints exist, and how the frontend is structured. Do not re-read source to answer questions this doc already answers.
 
@@ -1293,6 +1293,9 @@ and migration aliases. Live rules remain in `styles.css` and `tools.css`.
   folders. A partial result lists each confirmed write, keeps those files and
   requires checking uncertain destinations before another attempt.
 - “Why isn’t it running?” shows what the app observed on disk and in settings.
+  “In Claude’s cloud sessions” says whether the skill reaches the cloud. It uses
+  the project’s answer when the page may read that project (an added one). Otherwise
+  the personal copy’s answer stands, or “Can’t tell” if the project has its own copy.
   Its project settings row uses the explain `settings` check (what the native
   settings declare, or Unknown with the reason) instead of a separate guess;
   the route reads a tracked project folder only while `<data>/tracking.json` lists it.

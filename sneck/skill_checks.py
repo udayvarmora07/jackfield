@@ -13,7 +13,7 @@ import re
 import unicodedata
 from pathlib import Path
 
-from . import documents, key_support, names, native_state, paths, setting_checks, validator
+from . import cloud_reach, documents, key_support, names, native_state, paths, setting_checks, validator
 from .hygiene_base import THIN_DESCRIPTION_CHARS
 from .report_text import bounded_text
 from .tokens import DEFAULT_WINDOW
@@ -21,7 +21,7 @@ from .tokens import DEFAULT_WINDOW
 SPEC_SOURCE = "https://agentskills.io/specification"
 LISTING_CONSUMERS = frozenset({"claude-code", "codex", "antigravity"})
 CODEX_DESCRIPTION_CAP = 1024  # hygiene_codex._CODEX_DESCRIPTION_CAP (openai/codex#19679)
-CHECK_ORDER = ("winner", "settings", "name", "header", "paths", "description", "listing")
+CHECK_ORDER = ("winner", "settings", "name", "header", "paths", "description", "cloud", "listing")
 _LINE_RE = re.compile(r"\bline (\d+)\b")
 _DUPLICATE_RE = re.compile(r"duplicate frontmatter key: '([^']*)'")
 _STATE_RANK = {"fail": 5, "warn": 4, "unknown": 3, "info": 2, "ok": 1}
@@ -1659,6 +1659,21 @@ def _merge_copy_checks(entries: list[tuple[dict | None, str | None]], multi: boo
     return base
 
 
+def _cloud_check(consumer: str, skill: str, project, copies: list[dict]) -> dict | None:
+    """Whether a Claude cloud session can load the skill; no other agent is covered yet."""
+    if consumer != "claude-code":
+        return None
+    folders: dict[bool, list[Path]] = {True: [], False: []}
+    for copy in copies:
+        if copy.get("path"):
+            folders[copy.get("tier") == "personal"].append(Path(str(copy["path"])))
+    if not copies and skill not in cloud_reach.account_skills(project=project)["all"]:
+        return None
+    state, word, text, fix = cloud_reach.describe(
+        skill, folders[True], folders[False], project_root=project)
+    return _check("cloud", state, word, text, fix, _evidence(None, None, cloud_reach.SOURCE))
+
+
 def _unread(copies: list[dict]) -> list[tuple[dict, dict | None]]:
     """Copies past the read limit; settings can still name them by path."""
     return [(copy, None) for copy in copies]
@@ -1692,6 +1707,7 @@ def build_checks(consumer: str, spec: dict, project, skill: str, report: dict, *
         merged = _merge_copy_checks(copy_entries(run), multi)
         if merged is not None:
             checks.append(merged)
+    checks.extend(filter(None, [_cloud_check(consumer, skill, project, every_copy)]))
     if include_listing:
         copy = copies[0] if copies else None
         doc = docs[0][1] if docs else None
@@ -1718,18 +1734,20 @@ def _settings_ids(consumer: str) -> list[str]:
 def unknown_checks(consumer: str, spec: dict, skill: str, reason: str, *,
                    include_listing: bool = True) -> list[dict]:
     """Checks for a report that could not read the project at all."""
-    source = spec.get("source")
+    sources = {"header": SPEC_SOURCE, "cloud": cloud_reach.SOURCE}
     ids = ["winner"]
     ids.extend(_settings_ids(consumer))
     if _name_rule(consumer):
         ids.append("name")
     ids.extend(["header", "description"])
+    if consumer == "claude-code":
+        ids.append("cloud")
     if include_listing and consumer in LISTING_CONSUMERS:
         ids.append("listing")
     text = _sentence(reason)
     return [
         _check(check_id, "unknown", "Unknown", text, None,
-               _evidence(None, None, source if check_id != "header" else SPEC_SOURCE))
+               _evidence(None, None, sources.get(check_id, spec.get("source"))))
         for check_id in ids
     ]
 

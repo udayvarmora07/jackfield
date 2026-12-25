@@ -257,6 +257,26 @@
     });
   }
 
+  /* One answer for the skill. A project report also covers this computer's own folder,
+     but the page may read only added projects; then the own-folder answer stands,
+     unless the project holds a copy that could reach the cloud. */
+  function cloudCheck(scopes, records, project, name, reports) {
+    const claude = placesIn(scopes).filter((scope) => scope.consumer === "claude-code");
+    const answer = (kind) => claude.filter((scope) => (scope.kind === "project") === (kind === "project"))
+      .map((scope) => reports.get(discoveryQuery(scope, project, name, false)))
+      .flatMap((report) => Array.isArray(report?.checks) ? report.checks : [])
+      .find((check) => check?.id === "cloud") || null;
+    const inProject = answer("project");
+    if (inProject && inProject.word !== "Unknown") return inProject;
+    const own = answer("own");
+    const projectCopy = claude.some((scope) => scope.kind === "project" &&
+      records.some((record) => record.name === name && record.scope === scope.id));
+    if (own?.state === "ok" || !projectCopy) return own || (projectCopy ? inProject : null);
+    return { id: "cloud", state: "unknown", word: "Can’t tell",
+      text: "This project has its own copy, and Sneck checks only projects you have added.",
+      fix: "Add this project folder on the Skills page, then check again." };
+  }
+
   function sentencePlace(place, start = false) {
     const name = String(place && place.name || "");
     if ((place && place.id === "agents") || /^shared folder$/i.test(name)) return (start ? "The" : "the") + " shared folder";
@@ -427,6 +447,7 @@
       computed: {
         observations() { return { name: this.name, scopes: this.scopes, records: this.records, project: this.project }; },
         places() { return checkedPlaces(this.name, this.scopes, this.records, this.project, this.reports, this.listingState); },
+        cloud() { return this.error || this.pending ? null : cloudCheck(this.scopes, this.records, this.project, this.name, this.reports); },
         extraRows() {
           return checkRows.filter((row) => this.places.some((place) => place.extra?.[row.id]));
         },
@@ -717,6 +738,12 @@
         </section>
 
         <p v-if="fineNames.length" class="jf-why-fine"><strong>Sneck found nothing that stops it in</strong> {{ joinNames(fineNames) }}.</p>
+
+        <section v-if="cloud" class="jf-why-cloud" aria-labelledby="jf-why-cloud-title">
+          <h2 id="jf-why-cloud-title">In Claude’s cloud sessions</h2>
+          <p><strong>{{ cloud.word }}.</strong> {{ cloud.text }}</p>
+          <p v-if="cloud.fix" class="jf-why-check-fix">{{ cloud.fix }}</p>
+        </section>
 
         <section v-if="unknownAnswers.length" class="jf-why-unknowns" aria-labelledby="jf-why-unknowns-title">
           <h2 id="jf-why-unknowns-title">Couldn’t check</h2>

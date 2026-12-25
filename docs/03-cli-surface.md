@@ -1,6 +1,6 @@
 # CLI Surface — Sneck
 
-**Version 0.6.6**
+**Version 0.6.7**
 
 **AI manifest**: Authoritative inventory of every command, alias, flag, and exit code of the `sneck` CLI. Facts verified against the parser/handler modules (`cli_parser.py`, `cli_handlers.py`, `cli_output.py` behind the stable `cli.py` adapter) plus live invocations on 2026-09-22. Usage consent, archive lifecycle and reviewed project changes are CLI-only. See @docs/08-web-ui.md for the shared web surface. Do not add commands or flags without updating this doc and @docs/02-modules.md.
 
@@ -600,7 +600,7 @@ guess. An unknown consumer returns
 `missing-project` and exit 1. Diagnostics that legitimately resolve nothing
 (`no-merge`, `undocumented-precedence`, `no-instances`) exit 0. `--skill NAME`
 narrows the report to one name and adds `checks`: one entry per finding with
-`id` (`winner`, `settings`, `name`, `header`, `paths`, `description`, `listing`), `state`
+`id` (`winner`, `settings`, `name`, `header`, `paths`, `description`, `cloud`, `listing`), `state`
 (`ok`, `fail`, `warn`, `info`, `unknown`), short `word`, sentence `text`,
 `fix` or null, and `evidence` (`path`, `line`, `source_url`) or null. Checks
 reuse the existing resolution, validator, `key_support.py` and the hygiene
@@ -784,6 +784,22 @@ drops the plugin around it (vercel-labs/skills#2609). An
 `opencode-autoinvoke-conflict` warning names a skill whose
 `disable-model-invocation` and `metadata.opencode/autoinvoke` disagree, since
 OpenCode lets the second win (sst/opencode#52747). All are read-only.
+
+The report's `cloud_reach` section (`--scope claude-code` or `all`) and the
+`cloud` check of `--explain claude-code --skill NAME` say which Claude Code
+skills a cloud session can load. Per the Claude Code docs, checked 2026-12-25,
+cloud sessions do not read `~/.claude/skills`; they load skills enabled on the
+claude.ai account and skills committed to the repository's `.claude/skills`.
+`counts` and up to 50 `names` are grouped as `reaches` (synced from claude.ai,
+or on the branch's upstream), `not_pushed` (committed, but not on a pushed
+branch), `local_only` and `unknown`. Sneck cannot see the account, only the
+last sync to this computer: `account_sync_seen` is false when nothing was
+synced, `syncClaudeAiSkills` is off or a folder could not be read, and a
+missing skill is then `unknown`. `--explain` also says when the synced copy
+differs from the personal one. The pushed state is the last one Git fetched;
+no network request is made. Plugins, self-hosted environments and project
+threads that skip repository skills are not covered, nor are other agents'
+clouds. Nothing is changed.
 
 The report's `agents_bridge` section (docs/29 H2, explain-only) names enabled,
 readable skills that exist in `~/.agents/skills` but have no copy or link in

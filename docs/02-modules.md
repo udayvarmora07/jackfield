@@ -1,6 +1,6 @@
 # Modules — Sneck
 
-**Version 0.11.6**
+**Version 0.11.7**
 
 **AI manifest**: Module-by-module inventory of `sneck/`. The 2026-11-09
 module boundaries are recorded in @docs/37-codebase-untangling-2026-11-09.md.
@@ -106,7 +106,14 @@ in a paused project. `native_profiles._group_fields` accepts the optional
 method, SQLite change or runtime dependency.
 `skill_checks.py` builds the per-agent checks behind "Why isn't this skill
 used?" and `doctor --explain --skill`; it holds the table of documented agent
-rules with their sources. `import_check.py` runs the validator and the local
+rules with their sources. `cloud_reach.py` answers whether a Claude cloud
+session can load a skill, for that page, `doctor --explain --skill` and the
+`cloud_reach` section of `doctor --hygiene`. It compares project copies with
+Git's `HEAD` and upstream branch (`ls-tree`, 5 seconds, no transport allowed,
+so an untrusted partial clone cannot start its own program) and reads the
+claude.ai skills already synced under `~/.claude/skills/synced`. It cannot see
+the account, so without a complete sync it answers "can't tell".
+`import_check.py` runs the validator and the local
 risk scan over an archive's skills for the import preview.
 See @docs/54-usage-lifecycle-lock-native-profiles-2026-11-20.md.
 

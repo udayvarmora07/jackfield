@@ -6,6 +6,18 @@
 Earlier archived entries are no longer in the tree; git history keeps them. The
 live queue is @task.md. Retained historical sections are explicitly labeled below.
 
+## 2026-12-25: Cloud check for Claude Code skills
+
+**[SPEC]** Sneck now says whether a skill reaches Claude's cloud sessions, on "Why isn't it running?", in
+`doctor --explain claude-code --skill NAME` and as one line in `doctor --hygiene`. No new command, no setting, no
+network request, and nothing is written. `cloud_reach.py` holds the rules and their source.
+
+**[NOTE]** Found while building: a link pointing to itself made the first version loop forever; Git in an untrusted
+partial clone could have started a program the project chose, so every transport is blocked and a test proves the
+control case; and the page may not read projects that were not added, so it falls back to the personal answer. On a
+copy of the owner's skill files, 15 of 468 skills reach the cloud. The rules come from the documentation; no cloud
+session was started to confirm them. Codex and Cursor clouds are not covered.
+
 ## 2026-12-24: Two security updates to the check tools
 
 **[NOTE]** The CodeQL action moved from 4.39.6 to 4.39.7 in all three places at once, with its reviewed pin; it fixes

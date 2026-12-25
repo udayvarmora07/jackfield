@@ -6,7 +6,7 @@ import os
 import unicodedata
 from pathlib import Path
 
-from . import loader, native_state
+from . import cloud_reach, loader, native_state
 from .report_text import bounded_text
 from .tokens import DEFAULT_WINDOW, WINDOWS, count_tokens
 from .hygiene_base import MAX_BRIDGE_NAMES, MAX_GROUP_INSTANCES, MAX_LISTING_CANDIDATES, MAX_LISTING_OVER_CAP, THIN_DESCRIPTION_CHARS, make_finding, frontmatter_value, current_home_prefix, record_identity, memoized_identity, record_scopes, record_sort_key, redacted_path
@@ -705,6 +705,16 @@ _BRIDGE_REMEDIES = (
         ),
     },
 )
+
+
+def claude_cloud_section(prepared: list[dict], *, scope: str, home, project_root) -> dict:
+    """Which Claude Code skills a cloud session can load (see ``cloud_reach``)."""
+    covered = scope in {_CLAUDE_PERSONAL_SCOPE, "all"}
+    personal, project = _claude_listing_records(prepared, project_root, []) if covered else ([], [])
+    return cloud_reach.cloud_reach_section(
+        [str(record.get("name", "")) for record in personal],
+        [(str(record.get("name", "")), Path(str(record["path"]))) for record in project if record.get("path")],
+        scope=scope, home=home, project_root=project_root)
 
 
 def _bridge_candidate(record: dict) -> bool:
