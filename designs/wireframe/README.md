@@ -55,7 +55,7 @@ node designs/wireframe/compare.cjs
 - `check.cjs` visits every view and state (desktop and phone, at 1440px and 375px), every AI-off
   fallback and every tour step, and clicks inside boards. It fails on a script error, a board link
   with no screen, a tour highlight or note anchor that finds nothing, or sideways scrolling.
-- `compare.cjs` renders each board and state with the generator's `render.js` at the same frame
+- `compare.cjs` renders each board and state with `render.js` at the same frame
   size and compares every element's box (±1px), computed colours, borders, shadows and fonts, and
   the page text with the live wireframe frame.
 

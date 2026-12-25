@@ -2,6 +2,7 @@
 
 - [x] Remove unneeded files from the repository (2026-12-24); see `docs/06-progress-log.md`
   - [x] Business and market notes kept outside the repository, at the owner's request
+  - [x] Old board scripts, the GTK plan and unsent email drafts (2026-12-25)
 
 - [x] Installer tests no longer fail when a made-up process number is in use (2026-12-24)
 

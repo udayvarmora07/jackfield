@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent
 DOCS = ROOT / "docs"
 
 # These docs describe the current contract.  In particular, do not apply
-# current UI/command checks to the superseded GTK plan or append-only history.
+# current UI/command checks to append-only history.
 CURRENT_DOCS = (
     "AGENTS.md",
     "README.md",
@@ -284,12 +284,6 @@ def check_current_claims(root: Path = ROOT) -> list[str]:
             errors.append("docs/01-architecture.md: current web architecture is missing")
         if "GTK4, in progress" in text or "GUI toolkit: GTK4" in text:
             errors.append("docs/01-architecture.md: stale GTK architecture claim")
-
-    gui_plan = root / "docs/05-gui-plan.md"
-    if gui_plan.is_file():
-        text = gui_plan.read_text(encoding="utf-8")
-        if "SUPERSEDED" not in text or "historical" not in text.lower():
-            errors.append("docs/05-gui-plan.md: superseded GTK plan is not marked historical")
 
     cli_doc = root / "docs/03-cli-surface.md"
     if cli_doc.is_file():

@@ -1,7 +1,7 @@
 // Side-by-side check: each wireframe screen against its board (developer-only; Playwright + Chrome).
 // usage: node designs/wireframe/compare.cjs [--shots DIR]
-// For every desktop view and state, the board is rendered statically by the generator's own
-// renderer (designs/generator-round-7/render.js) at the same frame size as the wireframe shows it,
+// For every desktop view and state, the board is rendered statically by
+// designs/wireframe/render.js at the same frame size as the wireframe shows it,
 // and every element's box, computed colours, borders, shadows and fonts, and the page text are
 // compared with the live wireframe frame (in its default, full-colour mode).
 // With --shots, it also writes board.png / wire.png pairs for looking at by eye.
@@ -12,7 +12,7 @@ const { execFileSync } = require('node:child_process');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const here = __dirname;
 const page = 'file://' + path.join(here, 'sneck-wireframe.html');
-const render = path.join(here, '..', 'generator-round-7', 'render.js');
+const render = path.join(here, 'render.js');
 const finalDir = path.join(here, '..', 'final', 'light');
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wf-compare-'));

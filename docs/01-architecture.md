@@ -331,7 +331,7 @@ adding new public entities or SQLite state. Discovery research is recorded in
 
 ## GUI relationship
 
-**[NOTE]** The GUI is the local web UI (`sneck/webapp.py` + vendored Vue; see @docs/08-web-ui.md). It uses Store/scopes public behavior and surfaces `StoreError`/`SkillNotFound` as clean JSON/UI errors, never raw tracebacks. The GTK proposal remains historical in @docs/05-gui-plan.md.
+**[NOTE]** The GUI is the local web UI (`sneck/webapp.py` + vendored Vue; see @docs/08-web-ui.md). It uses Store/scopes public behavior and surfaces `StoreError`/`SkillNotFound` as clean JSON/UI errors, never raw tracebacks.
 
 ## Constraints
 

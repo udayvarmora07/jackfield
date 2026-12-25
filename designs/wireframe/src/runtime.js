@@ -26,7 +26,7 @@
   }
   const Component = new Function('DCLogic', B.js + '\nreturn Component;')(DCLogic);
 
-  /* ---- template -> tree (same grammar as designs/generator-round-7/render.js) */
+  /* ---- template -> tree (same grammar as designs/wireframe/render.js) */
   const toks = B.tpl.split(/(<sc-if\b[^>]*>|<\/sc-if>|<sc-for\b[^>]*>|<\/sc-for>)/);
   let ti = 0;
   function parse(endTag) {

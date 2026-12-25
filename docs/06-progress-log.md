@@ -36,6 +36,11 @@ a dropped name, a leftover UI reading list under `.specs/`, and the 5.3 MB built
 the built page are now ignored, so local copies can stay. `node designs/wireframe/build.mjs` rebuilt the page byte for
 byte before it was removed. No product code changed. Git history keeps all eight.
 
+**[NOTE]** On 2026-12-25 three more items followed: the old design-board scripts (`designs/generator-round-7/`), the
+abandoned GTK plan (`docs/05`) and unsent permission-request drafts. Run in a copy, none of the 50 boards the scripts
+wrote matched the current ones. `render.js`, which the wireframe comparison uses, moved to `designs/wireframe/`. Ruff
+now checks every folder.
+
 ## 2026-12-24: Installers use GitHub until sneck is on PyPI
 
 **[SPEC]** `main` was pushed to GitHub before `sneck` existed on PyPI, so the public one-line installers asked PyPI for

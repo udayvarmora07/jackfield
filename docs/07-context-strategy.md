@@ -35,7 +35,7 @@
 | Any change to `store.py` | @docs/04-store-api.md + run `python3 smoke_store.py` |
 | Any change to `webapp.py` / a REST endpoint | @docs/08-web-ui.md + run `python3 smoke_web.py` |
 | Any CLI work / GUI mirroring | @docs/03-cli-surface.md |
-| GUI build or testing | @docs/08-web-ui.md + @docs/04-store-api.md (the GTK plan in @docs/05-gui-plan.md is a labelled historical record) |
+| GUI build or testing | @docs/08-web-ui.md + @docs/04-store-api.md |
 | Any edit to `sneck/` internals | @docs/02-modules.md |
 | Anything touching paths/data | @docs/01-architecture.md (data-dir layout, symlink policy, locking model) |
 | Long session or after compaction | `AGENTS.md` (re-anchor) + @docs/07-context-strategy.md + @docs/06-progress-log.md |

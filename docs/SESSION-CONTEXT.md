@@ -180,7 +180,7 @@ advisory eval harness, both shipped by extending existing surfaces only — see
   - `export()` / `backup()` return a **Path**, not a dict.
   - `db_rebuild()` returns `{"added", "updated", "removed"}` (no `"skills"` key).
   - `doctor()` returns `ok`/`db_integrity` etc. (no `trash_mismatch`/`db_rebuilt` keys).
-- **GUI**: **local web UI** (see @docs/08-web-ui.md). Replaced GTK4 (`gui.py` deleted 2026-08-14; @docs/05-gui-plan.md kept as a labelled historical record). `webui` is the command, `gui` is its alias.
+- **GUI**: **local web UI** (see @docs/08-web-ui.md). Replaced GTK4 (`gui.py` deleted 2026-08-14). `webui` is the command, `gui` is its alias.
   - Backend: `sneck/webapp.py` (stdlib `ThreadingHTTPServer`, 127.0.0.1, port 8765 default) + private policy modules `web_security.py` / `web_serialization.py` / `web_upload.py`.
   - Frontend: `sneck/webui/`. `preferences.js` applies theme and text size
     before the stylesheets load. `domain.js` loads before `app.js`. Vue 3.5.13
